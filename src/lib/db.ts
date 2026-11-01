@@ -16,37 +16,40 @@ const sqlConfig: sql.config = {
   }
 };
 
-const pools = new Map<string, sql.ConnectionPool>();
+const pools = new Map<string, Promise<sql.ConnectionPool>>();
+
+function openPool(dbName: string): Promise<sql.ConnectionPool> {
+  const pool = new sql.ConnectionPool({
+    ...sqlConfig,
+    database: dbName,
+  });
+  const originalClose = pool.close.bind(pool);
+
+  pool.on('error', (err) => {
+    console.error(`[db] Connection pool error (${dbName}):`, err);
+    pools.delete(dbName);
+  });
+
+  pool.close = (() => {
+    pools.delete(dbName);
+    return originalClose();
+  }) as typeof pool.close;
+
+  return pool.connect().then(() => pool).catch((err) => {
+    pools.delete(dbName);
+    throw err;
+  });
+}
 
 /**
- * Gets a connection pool for a specific database.
- * This reuses the pool if it already exists, preventing memory leaks in Next.js
+ * Reuses one pool per database. The promise is stored before connect finishes
+ * so parallel requests do not open several pools at once.
  */
-export async function getDbConnection(dbName: string): Promise<sql.ConnectionPool> {
-  if (!pools.has(dbName)) {
-    const poolConfig: sql.config = {
-      ...sqlConfig,
-      database: dbName,
-    };
-    
-    const pool = new sql.ConnectionPool(poolConfig);
-    const originalClose = pool.close.bind(pool);
-
-    // Prevent unhandled background connection errors from crashing the process
-    pool.on('error', (err) => {
-      console.error(`[db] Connection pool error (${dbName}):`, err);
-      pools.delete(dbName);
-    });
-
-    // Auto-remove from map on close
-    pool.close = (() => {
-      pools.delete(dbName);
-      return originalClose();
-    }) as typeof pool.close;
-
-    await pool.connect();
-    pools.set(dbName, pool);
+export function getDbConnection(dbName: string): Promise<sql.ConnectionPool> {
+  let pending = pools.get(dbName);
+  if (!pending) {
+    pending = openPool(dbName);
+    pools.set(dbName, pending);
   }
-  
-  return pools.get(dbName)!;
+  return pending;
 }

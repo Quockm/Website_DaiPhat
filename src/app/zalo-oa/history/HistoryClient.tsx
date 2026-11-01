@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useState, useMemo } from "react";
-import { Clock, CheckCircle2, XCircle, Download } from "lucide-react";
+import { CheckCircle2, XCircle, Download } from "lucide-react";
 import * as XLSX from 'xlsx';
 
 export default function HistoryClient({ initialHistory }: { initialHistory: any[] }) {
@@ -51,16 +51,6 @@ export default function HistoryClient({ initialHistory }: { initialHistory: any[
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
-          <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
-            <Clock className="w-6 h-6" />
-          </div>
-          Lịch sử Gửi tin ZNS
-        </h1>
-        <p className="text-slate-600 mt-2 text-base font-medium">Theo dõi trạng thái các thông báo Zalo đã phát hành.</p>
-      </div>
-
       <Card className="shadow-md border-slate-200">
         <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

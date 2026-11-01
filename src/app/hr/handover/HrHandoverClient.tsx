@@ -65,7 +65,7 @@ export default function HrHandoverClient({
 
     const timer = setTimeout(async () => {
       setLoading(true);
-      const res = await getCars(carPage, 50, carSearch, "all", "handover");
+      const res = await getCars(carPage, 50, carSearch, "all", "handover", "", "all", "docs");
       setCars(res.data);
       setCarTotal(res.totalRecords);
       setCarPages(res.totalPages);
@@ -87,7 +87,7 @@ export default function HrHandoverClient({
 
     const timer = setTimeout(async () => {
       setLoading(true);
-      const res = await getTeachers(teacherPage, 50, teacherSearch, "all", "all", "Đại Phát", "Giáo viên", true);
+      const res = await getTeachers(teacherPage, 50, teacherSearch, "all", "all", "all", "all", true);
       setTeachers(res.data);
       setTeacherTotal(res.totalRecords);
       setTeacherPages(res.totalPages);
@@ -104,7 +104,7 @@ export default function HrHandoverClient({
     const res = await updateCar(id, { [field]: value });
     if (!res.success) {
       alert("Lỗi khi cập nhật: " + res.error);
-      const freshRes = await getCars(carPage, 50, carSearch, "all", "handover");
+      const freshRes = await getCars(carPage, 50, carSearch, "all", "handover", "", "all", "docs");
       setCars(freshRes.data);
     } else {
       fetchCounts();
@@ -117,7 +117,7 @@ export default function HrHandoverClient({
     const res = await updateTeacher(id, { [field]: value });
     if (!res.success) {
       alert("Lỗi khi cập nhật: " + res.error);
-      const freshRes = await getTeachers(teacherPage, 50, teacherSearch, "all", "all", "Đại Phát", "Giáo viên", true);
+      const freshRes = await getTeachers(teacherPage, 50, teacherSearch, "all", "all", "all", "all", true);
       setTeachers(freshRes.data);
     } else {
       fetchCounts();
@@ -126,12 +126,6 @@ export default function HrHandoverClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">Danh sách Bàn giao</h1>
-          <p className="text-slate-500 text-sm mt-1">Phòng Nhân sự xác nhận hồ sơ nhận từ phòng Đào tạo</p>
-        </div>
-      </div>
       
       {/* Tabs */}
       <div className="flex space-x-2 bg-slate-200/50 p-1.5 rounded-lg w-max">
@@ -201,7 +195,7 @@ export default function HrHandoverClient({
             </div>
           )}
           
-          <div className="overflow-x-auto min-h-[400px]">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
                 {activeTab === "cars" ? (

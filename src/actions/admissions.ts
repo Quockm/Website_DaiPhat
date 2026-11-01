@@ -117,26 +117,28 @@ export async function getCourseDetailsForAdmissions(maKhoa: string) {
       pool.request()
         .input('MaKhoa', sql.NVarChar, maKhoa)
         .query(`
-          SELECT MaDK as Id, HoTen, NgaySinh, CCCD, SDT as SoDienThoai, NgayNhap, GiaoVien, DauMoi, NguoiNop, TienThu, HinhThucThu, DaNop, ConNo
+          SELECT MaDK as Id, HoTen, NgaySinh, CCCD, SDT as SoDienThoai, NgayNhap, 
+                 LTRIM(RTRIM(GiaoVien)) as GiaoVien, LTRIM(RTRIM(DauMoi)) as DauMoi, 
+                 NguoiNop, TienThu, HinhThucThu, DaNop, ConNo
           FROM App_HocVien_V2
-          WHERE MaKhoa = @MaKhoa
+          WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
           ORDER BY NgayNhap DESC
         `),
       pool.request()
         .input('MaKhoa', sql.NVarChar, maKhoa)
         .query(`
-          SELECT pg.MaGV as id, g.HoTen as name
+          SELECT pg.MaGV as id, ISNULL(g.HoTen, N'Chưa có tên GV') as name
           FROM App_PhanCong_GV pg
-          JOIN App_GiaoVien g ON pg.MaGV = CAST(g.Id AS NVARCHAR)
-          WHERE pg.MaKhoa = @MaKhoa
+          LEFT JOIN App_GiaoVien g ON LTRIM(RTRIM(pg.MaGV)) = LTRIM(RTRIM(CAST(g.Id AS NVARCHAR)))
+          WHERE LTRIM(RTRIM(pg.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
         `),
       pool.request()
         .input('MaKhoa', sql.NVarChar, maKhoa)
         .query(`
-          SELECT px.BienSoXe as bienSo, x.ChuXe as chuXe
+          SELECT px.BienSoXe as bienSo, ISNULL(x.ChuXe, N'Chưa có chủ xe') as chuXe
           FROM App_PhanCong_Xe px
-          JOIN App_PhuongTien x ON px.BienSoXe = x.BienSo
-          WHERE px.MaKhoa = @MaKhoa
+          LEFT JOIN App_PhuongTien x ON LTRIM(RTRIM(px.BienSoXe)) = LTRIM(RTRIM(x.BienSo))
+          WHERE LTRIM(RTRIM(px.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
         `),
       getConfigRates(),
       getFeeNorms(),
@@ -144,7 +146,7 @@ export async function getCourseDetailsForAdmissions(maKhoa: string) {
 
     // pool.close(); // Managed by db.ts
 
-    return {
+    const resultObj = {
       students: studentsRes.recordset.map(r => ({
         id: r.Id,
         hoTen: r.HoTen,
@@ -161,16 +163,17 @@ export async function getCourseDetailsForAdmissions(maKhoa: string) {
         conNo: r.ConNo
       })),
       teachers: teachersRes.recordset.map(r => ({
-        id: r.id,
-        name: r.name
+        id: r.id?.trim(),
+        name: r.name?.trim()
       })),
       cars: carsRes.recordset.map(r => ({
-        bienSo: r.bienSo,
-        chuXe: r.chuXe
+        bienSo: r.bienSo?.trim(),
+        chuXe: r.chuXe?.trim()
       })),
       rates,
       feeNorms
     };
+    return resultObj;
   } catch (err: any) {
     console.error("Error getting details", err);
     return { students: [], teachers: [], cars: [], rates: {}, feeNorms: {} };
@@ -310,6 +313,7 @@ export async function submitCourseForApproval(maKhoa: string) {
     // pool.close(); // Managed by db.ts
     revalidatePath('/admissions/list');
     revalidatePath('/admissions/approval');
+    revalidatePath('/courses/approval');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err.message };
@@ -336,7 +340,7 @@ export async function getPendingApprovalCourses() {
         ISNULL(a.DuyetHoSo, 0) as duyetHoSo
       FROM App_DieuChinh_Khoa k
       LEFT JOIN App_Khoa a ON k.MaKhoa = a.MaKhoa
-      WHERE a.TinhTrang = N'Chờ duyệt'
+      WHERE a.TinhTrang IN (N'Chờ duyệt', N'Mới tạo')
       ORDER BY k.NgayHoc ASC
     `);
     // pool.close(); // Managed by db.ts
@@ -375,13 +379,9 @@ export async function approveCourse(maKhoa: string) {
       const { hangXe, dx, dg, dh } = checkRes.recordset[0];
       const isMoto = hangXe === 'A' || hangXe === 'A1';
       
-      if (isMoto) {
-        if (!dh) {
-          throw new Error("Vui lòng duyệt Hồ sơ trước khi mở khóa.");
-        }
-      } else {
-        if (!dx || !dg || !dh) {
-          throw new Error("Vui lòng duyệt đầy đủ Xe, Giáo viên và Hồ sơ trước khi mở khóa.");
+      if (!isMoto) {
+        if (!dx || !dg) {
+          throw new Error("Vui lòng duyệt đầy đủ Xe và Giáo viên trước khi mở khóa.");
         }
       }
     }
@@ -390,11 +390,12 @@ export async function approveCourse(maKhoa: string) {
       .input('MaKhoa', sql.NVarChar, maKhoa)
       .query(`
         UPDATE App_Khoa 
-        SET TinhTrang = N'Đang đào tạo' 
+        SET TinhTrang = N'Đang tuyển sinh' 
         WHERE MaKhoa = @MaKhoa
       `);
     // pool.close(); // Managed by db.ts
     revalidatePath('/admissions/approval');
+    revalidatePath('/courses/approval');
     revalidatePath('/courses');
     return { success: true };
   } catch (err: any) {
@@ -429,30 +430,38 @@ export async function getApprovalDetails(maKhoa: string) {
     const carsRes = await pool.request()
       .input('MaKhoa', sql.NVarChar, maKhoa)
       .query(`
-        SELECT x.BienSo, x.HangXe, x.HanGPTL
+        SELECT x.BienSo, x.HangXe, x.HanGPTL, x.ChuXe, x.LoaiXe, x.HanDangKiem, x.HanPhiDAT
         FROM App_PhanCong_Xe px
-        JOIN App_PhuongTien x ON px.BienSoXe = x.BienSo
-        WHERE px.MaKhoa = @MaKhoa
+        JOIN App_PhuongTien x ON LTRIM(RTRIM(px.BienSoXe)) = LTRIM(RTRIM(x.BienSo))
+        WHERE LTRIM(RTRIM(px.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
       `);
     const cars = carsRes.recordset.map(r => ({
       bienSo: r.BienSo,
       hangXe: r.HangXe,
-      hanGPTL: r.HanGPTL
+      hanGPTL: r.HanGPTL,
+      chuXe: r.ChuXe,
+      loaiXe: r.LoaiXe,
+      hanDangKiem: r.HanDangKiem,
+      hanPhiDAT: r.HanPhiDAT
     }));
 
     // Get teachers
     const teachersRes = await pool.request()
       .input('MaKhoa', sql.NVarChar, maKhoa)
       .query(`
-        SELECT g.HoTen, g.HangGPLX, g.HanGPLX
+        SELECT g.HoTen, g.HangGPLX, g.HanGPLX, g.SDT, g.NgaySinh, g.CCCD, g.HangGVTH
         FROM App_PhanCong_GV pg
-        JOIN App_GiaoVien g ON pg.MaGV = CAST(g.Id AS NVARCHAR)
-        WHERE pg.MaKhoa = @MaKhoa
+        JOIN App_GiaoVien g ON LTRIM(RTRIM(pg.MaGV)) = LTRIM(RTRIM(CAST(g.Id AS NVARCHAR)))
+        WHERE LTRIM(RTRIM(pg.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
       `);
     const teachers = teachersRes.recordset.map(r => ({
       hoTen: r.HoTen,
       hangGPLX: r.HangGPLX,
-      hanGPLX: r.HanGPLX
+      hanGPLX: r.HanGPLX,
+      sdt: r.SDT,
+      ngaySinh: r.NgaySinh,
+      cccd: r.CCCD,
+      hangGVTH: r.HangGVTH
     }));
 
     // Get students
@@ -461,7 +470,7 @@ export async function getApprovalDetails(maKhoa: string) {
       .query(`
         SELECT MaDK, HoTen, CCCD, SDT, NguoiNop
         FROM App_HocVien_V2
-        WHERE MaKhoa = @MaKhoa
+        WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
       `);
     const students = studentsRes.recordset.map(r => ({
       maDK: r.MaDK,
@@ -495,6 +504,7 @@ export async function updateSubApproval(maKhoa: string, type: 'XE' | 'GV' | 'HOS
       `);
     // pool.close(); // Managed by db.ts
     revalidatePath(`/admissions/approval/${maKhoa}`);
+    revalidatePath('/courses/approval');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err.message };
@@ -528,6 +538,22 @@ export async function getApprovedCourses() {
     }));
   } catch (err) {
     console.error("Error fetching approved courses:", err);
+    return [];
+  }
+}
+
+export async function getNguoiNopSuggestions() {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    const res = await pool.request().query(`
+      SELECT DISTINCT ISNULL(HoTen, '') as name FROM App_GiaoVien WHERE ISNULL(HoTen, '') != ''
+      UNION
+      SELECT DISTINCT ISNULL(ChuXe, '') FROM App_PhuongTien WHERE ISNULL(ChuXe, '') != ''
+      UNION
+      SELECT DISTINCT ISNULL(HoTen, '') FROM App_DauMoi WHERE ISNULL(HoTen, '') != ''
+    `);
+    return res.recordset.map(r => r.name);
+  } catch(e) {
     return [];
   }
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Search, Save, Edit, X, Briefcase, Users, Calculator } from "lucide-react";
+import { Search, Save, Edit, X, Briefcase, Users } from "lucide-react";
 import { SalaryConfigData, updateSalaryConfig } from "@/actions/payroll";
 
 export default function SalaryConfigClient({ initialConfigs }: { initialConfigs: SalaryConfigData[] }) {
@@ -48,17 +48,7 @@ export default function SalaryConfigClient({ initialConfigs }: { initialConfigs:
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-            <Calculator className="w-7 h-7 text-indigo-600" />
-            Cấu hình Lương Nhân Sự
-          </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Thiết lập mức lương cơ bản & Số người phụ thuộc (NPT) cho nhân sự.
-          </p>
-        </div>
-        
+      <div className="flex justify-end">
         <div className="relative w-full md:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input 
@@ -73,7 +63,7 @@ export default function SalaryConfigClient({ initialConfigs }: { initialConfigs:
 
       <Card className="bg-white shadow-xl shadow-slate-200/50 border-slate-200/60 overflow-hidden rounded-xl">
         <CardContent className="p-0">
-          <div className="overflow-x-auto min-h-[500px]">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-gradient-to-r from-slate-50 to-slate-100 text-slate-700 font-bold uppercase text-[11px] tracking-wider border-b border-slate-200">
                 <tr>
@@ -161,7 +151,7 @@ export default function SalaryConfigClient({ initialConfigs }: { initialConfigs:
                       ) : (
                         <button 
                           onClick={() => handleEdit(c)}
-                          className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                          className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all opacity-70 group-hover:opacity-100 focus:opacity-100"
                           title="Sửa cấu hình"
                         >
                           <Edit className="w-4 h-4" />

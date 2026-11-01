@@ -26,15 +26,6 @@ export default async function PayrollPage(props: {
   
   return (
     <div className="p-6 h-full flex flex-col bg-slate-50">
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-800 tracking-tight">BẢNG CHẤM CÔNG & LƯƠNG</h1>
-          <p className="text-slate-500 font-medium mt-1">
-            Quản lý ngày công, phụ cấp, bảo hiểm và tính lương tự động cho nhân sự.
-          </p>
-        </div>
-      </div>
-
       <PayrollClient 
         staffs={staffsData.data} 
         initialMonth={month} 

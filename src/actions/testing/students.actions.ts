@@ -55,6 +55,23 @@ export async function getTestingStudents(scheduleId?: string) {
   }
 }
 
+// Danh sách rút gọn (không kèm QR/điểm số) dùng cho các dropdown chọn học viên
+export async function getTestingStudentsForSelect() {
+  try {
+    const pool = await getDbConnection("DP_SH_System");
+    const result = await pool.request().query(`
+      SELECT cccd, sbd, name, hang
+      FROM students
+      WHERE name IS NOT NULL AND LTRIM(RTRIM(name)) != ''
+      ORDER BY name ASC
+    `);
+    return { success: true, data: result.recordset };
+  } catch (error: any) {
+    console.error("Lỗi khi lấy danh sách rút gọn học viên sát hạch:", error);
+    return { success: false, error: error.message, data: [] };
+  }
+}
+
 export async function syncGraduationToTesting() {
   try {
     const pool = await getDbConnection("DP_SH_System");

@@ -4,14 +4,25 @@ import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Search, ChevronLeft, ChevronRight, FileCheck, CheckCircle2 } from "lucide-react";
 import { getCars, updateCar, CarData } from "@/actions/cars";
+import { useRouter, useSearchParams } from "next/navigation";
 
 type Props = {
   initialCars: CarData[];
   initialTotal: number;
   initialPages: number;
+  initialCenter: string;
+  initialStats: {
+    empty: number;
+    partial: number;
+    full: number;
+    handover: number;
+    confirmed: number;
+  };
 };
 
-export default function HandoverClient({ initialCars, initialTotal, initialPages }: Props) {
+export default function HandoverClient({ initialCars, initialTotal, initialPages, initialCenter, initialStats }: Props) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [cars, setCars] = useState<CarData[]>(initialCars);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(initialPages);
@@ -19,6 +30,10 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  
+  const [center, setCenter] = useState(initialCenter);
+  const [stats, setStats] = useState(initialStats);
+  
   const isFirstRender = useRef(true);
 
   useEffect(() => {
@@ -29,16 +44,31 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
     
     const timer = setTimeout(async () => {
       setLoading(true);
-      const res = await getCars(page, 50, search);
+      const res = await getCars(page, 50, search, "all", "all", "all", center, "docs");
       setCars(res.data);
       setTotal(res.totalRecords);
       setTotalPages(res.totalPages);
       setPage(res.currentPage);
+      setStats({
+        empty: res.emptyCount || 0,
+        partial: res.partialCount || 0,
+        full: res.fullCount || 0,
+        handover: res.handoverCount || 0,
+        confirmed: res.confirmedCount || 0
+      });
       setLoading(false);
     }, 500);
     
     return () => clearTimeout(timer);
-  }, [page, search]);
+  }, [page, search, center]);
+
+  const handleCenterChange = (newCenter: string) => {
+    setCenter(newCenter);
+    setPage(1);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('center', newCenter);
+    router.push(`?${params.toString()}`);
+  };
 
   const handleUpdate = async (id: number, updates: Partial<CarData>) => {
     // Optimistic update
@@ -48,13 +78,75 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
     if (!res.success) {
       alert("Lỗi khi cập nhật: " + res.error);
       // Revert on error
-      const freshRes = await getCars(page, 50, search);
+      const freshRes = await getCars(page, 50, search, "all", "all", "all", center, "docs");
       setCars(freshRes.data);
+      setStats({
+        empty: freshRes.emptyCount || 0,
+        partial: freshRes.partialCount || 0,
+        full: freshRes.fullCount || 0,
+        handover: freshRes.handoverCount || 0,
+        confirmed: freshRes.confirmedCount || 0
+      });
+    } else {
+      const freshRes = await getCars(page, 50, search, "all", "all", "all", center, "docs");
+      setStats({
+        empty: freshRes.emptyCount || 0,
+        partial: freshRes.partialCount || 0,
+        full: freshRes.fullCount || 0,
+        handover: freshRes.handoverCount || 0,
+        confirmed: freshRes.confirmedCount || 0
+      });
     }
   };
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Center Selection Ribbon */}
+        <div className="flex bg-slate-200/50 p-1.5 rounded-lg w-max">
+          <button
+            onClick={() => handleCenterChange("Đại Phát")}
+            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${
+              center === "Đại Phát" 
+                ? "bg-white text-indigo-700 shadow-sm" 
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+            }`}
+          >
+            Đại Phát
+          </button>
+          <button
+            onClick={() => handleCenterChange("Tiến Thành")}
+            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${
+              center === "Tiến Thành" 
+                ? "bg-white text-indigo-700 shadow-sm" 
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+            }`}
+          >
+            Tiến Thành
+          </button>
+        </div>
+
+        {/* Stats Section */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 bg-rose-50 border border-rose-100 text-rose-700 px-3 py-1.5 rounded-full text-sm font-medium">
+            <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+            Thiếu: {stats.empty + stats.partial}
+          </div>
+          <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 text-emerald-700 px-3 py-1.5 rounded-full text-sm font-medium">
+            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Đủ: {stats.full}
+          </div>
+          <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-100 text-indigo-700 px-3 py-1.5 rounded-full text-sm font-medium">
+            <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
+            Đã bàn giao: {stats.handover}
+          </div>
+          <div className="flex items-center gap-2 bg-blue-50 border border-blue-100 text-blue-700 px-3 py-1.5 rounded-full text-sm font-medium">
+            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+            Đã XN: {stats.confirmed}
+          </div>
+        </div>
+      </div>
+
       <Card className="bg-white shadow-md border-slate-200 overflow-hidden relative">
         <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -84,7 +176,7 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
             </div>
           )}
           
-          <div className="overflow-x-auto min-h-[400px]">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
                 <tr>

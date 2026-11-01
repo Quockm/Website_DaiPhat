@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Search, Plus, CalendarCheck, FileText, CheckCircle2 } from "lucide-react";
 
@@ -10,22 +12,24 @@ const mockExams = [
 ];
 
 export default function ExamsPage() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const filteredExams = mockExams.filter(exam =>
+    !searchQuery.trim() ||
+    [exam.id, exam.date, exam.type, exam.course, exam.status].some(v =>
+      v.toLowerCase().includes(searchQuery.trim().toLowerCase())
+    )
+  );
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Quản lý Sát hạch</h1>
-          <p className="text-slate-600 mt-2 text-base font-medium">Lên lịch và theo dõi các đợt thi sát hạch chứng chỉ và cấp GPLX.</p>
-        </div>
-        <div className="flex gap-2">
-          <button className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-semibold transition-colors shadow-sm">
-            <Plus className="w-5 h-5" />
-            Lập Kế hoạch Thi
-          </button>
-        </div>
+      <div className="flex justify-end mb-4">
+        <Link href="/exams/schedule" className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-semibold transition-colors shadow-sm">
+          <Plus className="w-5 h-5" />
+          Lập Kế hoạch Thi
+        </Link>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <Card className="bg-white shadow-sm border-slate-200 h-full">
           <CardContent className="p-6 pt-6 flex items-center gap-4 h-full">
             <div className="p-4 bg-red-100 rounded-full shrink-0">
@@ -74,6 +78,8 @@ export default function ExamsPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input 
                 type="text" 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm kỳ thi, ngày..." 
                 className="pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-64 font-medium"
               />
@@ -95,7 +101,13 @@ export default function ExamsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {mockExams.map((exam) => (
+                {filteredExams.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-8 text-center text-slate-500 font-medium">
+                      Không tìm thấy kỳ thi phù hợp.
+                    </td>
+                  </tr>
+                ) : filteredExams.map((exam) => (
                   <tr key={exam.id} className="hover:bg-slate-50 transition-colors bg-white group">
                     <td className="px-6 py-4 font-bold text-indigo-700">{exam.id}</td>
                     <td className="px-6 py-4 font-extrabold text-red-600">{exam.date}</td>
@@ -112,7 +124,7 @@ export default function ExamsPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <button className="text-indigo-600 hover:text-indigo-800 font-bold text-xs uppercase bg-indigo-50 px-3 py-1.5 rounded border border-indigo-200">Chi tiết</button>
+                      <Link href="/exams/testing/students" className="inline-block text-indigo-600 hover:text-indigo-800 font-bold text-xs uppercase bg-indigo-50 px-3 py-1.5 rounded border border-indigo-200">Chi tiết</Link>
                     </td>
                   </tr>
                 ))}

@@ -12,39 +12,57 @@
   }
 }
 
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (min-width: 768px) {
+  html { font-size: 18px; }
+}
+
+@media (min-width: 1536px) {
+  html { font-size: 20px; }
+}
+
+@media (min-width: 1920px) {
+  html { font-size: 22px; }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: 'Inter', Arial, Helvetica, sans-serif;
+  overflow-x: hidden;
 }
 
-/* Tự động phóng to toàn bộ giao diện (chữ, padding, margin) trên màn hình lớn */
-html {
-  font-size: 16px; /* Kích thước chuẩn cho điện thoại/tablet */
+img,
+video,
+canvas {
+  max-width: 100%;
+  height: auto;
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 18px; /* Laptop/Desktop thường - Đã tăng lên to rõ */
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+
+/* iOS phóng to khi focus ô nhập nhỏ hơn 16px */
+@media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
 
-@media (min-width: 1536px) {
-  html {
-    font-size: 20px; /* Màn hình lớn (2K) - Phóng to thêm */
-  }
-}
-
-@media (min-width: 1920px) {
-  html {
-    font-size: 24px; /* Màn hình rất lớn (Full HD to, 4K) - Phóng to cực đại */
-  }
-}
-
-@media (min-width: 2560px) {
-  html {
-    font-size: 28px; /* Màn hình siêu lớn (Ultrawide, iMac) */
-  }
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* Scrollbar utilities */

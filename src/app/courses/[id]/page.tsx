@@ -32,11 +32,11 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
           <Link href="/courses" className="flex items-center gap-2 text-indigo-600 hover:text-indigo-800 font-semibold mb-2 transition-colors">
             <ArrowLeft className="w-4 h-4" /> Quay lại danh sách
           </Link>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-3">
+          <p className="text-lg font-bold tracking-tight text-slate-900 flex items-center gap-3">
             {course.TenKH} 
             <span className="text-sm px-2 py-1 bg-slate-100 text-slate-500 rounded border font-bold">[{course.MaKH}]</span>
-          </h1>
-          <p className="text-slate-600 mt-2 text-base font-medium">
+          </p>
+          <p className="text-slate-600 mt-1 text-sm font-medium">
             Hạng {course.HangXe} • {students.length} Học viên • Khai giảng: {course.KhaiGiang || 'Chưa rõ'}
           </p>
         </div>
@@ -45,7 +45,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ i
         </Link>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Phân công Xe */}
         <Card className="bg-white shadow-md border-slate-200">
           <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">

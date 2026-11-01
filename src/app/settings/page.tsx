@@ -79,11 +79,7 @@ export default function SettingsPage() {
   }
   return (
     <div className="space-y-6 max-w-5xl">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Cấu hình Hệ thống</h1>
-          <p className="text-slate-600 mt-2 text-base font-medium">Tùy chỉnh tham số đào tạo, kết nối dữ liệu và quyền truy cập.</p>
-        </div>
+      <div className="flex justify-end mb-8">
         <button 
           onClick={handleSave} 
           disabled={saving}
@@ -94,7 +90,7 @@ export default function SettingsPage() {
         </button>
       </div>
 
-      <div className="grid md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <div className="md:col-span-1 space-y-2">
           <button 
             onClick={() => setActiveTab("tham_so")}
@@ -244,26 +240,26 @@ export default function SettingsPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="p-6 space-y-4">
-                  <div className="grid md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <label className="text-sm font-bold text-slate-700">Máy chủ (Server/Host)</label>
-                      <input type="text" defaultValue="14.161.44.90" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                      <input type="text" defaultValue="••••••••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-bold text-slate-700">Cổng (Port)</label>
-                      <input type="text" defaultValue="51433" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                      <input type="text" defaultValue="••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-bold text-slate-700">Tên CSDL (Database Name)</label>
-                      <input type="text" defaultValue="dp_system" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                      <input type="text" defaultValue="••••••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                     <div className="space-y-2">
                       <label className="text-sm font-bold text-slate-700">Tên đăng nhập (Username)</label>
-                      <input type="text" defaultValue="sa" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                      <input type="text" defaultValue="••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                     <div className="space-y-2 md:col-span-2">
                       <label className="text-sm font-bold text-slate-700">Mật khẩu (Password)</label>
-                      <input type="password" defaultValue="!Quoc21101997" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                      <input type="password" defaultValue="••••••••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                   </div>
                   <div className="pt-4 flex justify-between items-center border-t border-slate-100 mt-4">
@@ -345,7 +341,7 @@ export default function SettingsPage() {
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <label className="text-sm font-bold text-slate-700">Thư mục gốc (Root Folder ID)</label>
-                      <input type="text" defaultValue="1ycIZAchHbovVx6wfs3ZeHOWBOpwdJ27T" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-blue-300 focus:ring-2 focus:ring-blue-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                      <input type="text" defaultValue="••••••••••••••••••••••••••••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-blue-300 focus:ring-2 focus:ring-blue-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                   </div>
                 </CardContent>
@@ -370,7 +366,7 @@ export default function SettingsPage() {
                   </button>
                 </CardHeader>
                 <CardContent className="p-6 space-y-4">
-                  <div className="grid md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <label className="text-sm font-bold text-slate-700">Zalo OA ID</label>
                       <input type="text" defaultValue="123456789012345" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-sky-300 focus:ring-2 focus:ring-sky-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />

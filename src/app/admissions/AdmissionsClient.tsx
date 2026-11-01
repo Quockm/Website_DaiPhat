@@ -1,29 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { AdmissionCourse, AdmissionStudent } from "@/actions/admissions";
-import { Search, UserPlus, Users, GraduationCap, Car, Plus, X } from "lucide-react";
+import { Search, UserPlus, Users, GraduationCap, Car, Plus, X, Wallet, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function AdmissionsClient({ initialData }: { initialData: AdmissionCourse[] }) {
   const [courses, setCourses] = useState<AdmissionCourse[]>(initialData);
   const [selectedCategory, setSelectedCategory] = useState<string>("B2");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [courseSearch, setCourseSearch] = useState<string>("");
+  const [feeFilter, setFeeFilter] = useState<"ALL" | "PAID" | "OWING">("ALL");
   
-  // Lọc khoá học theo Hạng
-  const filteredCourses = courses.filter(c => c.category === selectedCategory);
+  // Lọc khoá học theo Hạng + tìm kiếm tên khóa
+  const categoryCourses = useMemo(
+    () => courses.filter(c => c.category === selectedCategory),
+    [courses, selectedCategory]
+  );
+  const filteredCourses = useMemo(
+    () =>
+      categoryCourses.filter(
+        c => !courseSearch.trim() || c.name.toLowerCase().includes(courseSearch.trim().toLowerCase())
+      ),
+    [categoryCourses, courseSearch]
+  );
   
   const [selectedCourseName, setSelectedCourseName] = useState<string | null>(null);
   
   // Tự động chọn khoá đầu tiên khi đổi hạng
-  if (selectedCourseName !== null && !filteredCourses.find(c => c.name === selectedCourseName)) {
-    if (filteredCourses.length > 0) {
-      setSelectedCourseName(filteredCourses[0].name);
+  if (selectedCourseName !== null && !categoryCourses.find(c => c.name === selectedCourseName)) {
+    if (categoryCourses.length > 0) {
+      setSelectedCourseName(categoryCourses[0].name);
     } else {
       setSelectedCourseName(null);
     }
-  } else if (selectedCourseName === null && filteredCourses.length > 0) {
-    setSelectedCourseName(filteredCourses[0].name);
+  } else if (selectedCourseName === null && categoryCourses.length > 0) {
+    setSelectedCourseName(categoryCourses[0].name);
   }
   
   const [newStudent, setNewStudent] = useState({
@@ -31,11 +44,51 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
     dob: "",
     phone: "",
     cccd: "",
+    teacher: "",
     hocPhi: 0,
-    hinhThuc: ""
+    hinhThuc: "",
+    ghiChu: ""
   });
 
   const selectedCourse = courses.find(c => c.name === selectedCourseName);
+  const defaultMucPhi = selectedCourse?.category === "C1" ? 8000000 : 6000000;
+
+  const courseStats = useMemo(() => {
+    if (!selectedCourse) return { total: 0, paidCount: 0, owingCount: 0, totalPaid: 0, totalOwing: 0 };
+    const total = selectedCourse.students.length;
+    let paidCount = 0;
+    let owingCount = 0;
+    let totalPaid = 0;
+    let totalOwing = 0;
+    for (const s of selectedCourse.students) {
+      totalPaid += Number(s.hocPhi || 0);
+      if (s.thieu <= 0 && s.hocPhi > 0) {
+        paidCount += 1;
+      } else {
+        owingCount += 1;
+        if (s.thieu > 0) totalOwing += Number(s.thieu);
+      }
+    }
+    return { total, paidCount, owingCount, totalPaid, totalOwing };
+  }, [selectedCourse]);
+
+  const visibleStudents = useMemo(() => {
+    if (!selectedCourse) return [];
+    return selectedCourse.students.filter(s => {
+      const q = searchQuery.trim().toLowerCase();
+      const matchSearch =
+        !q ||
+        [s.name, s.phone, s.cccd, s.teacher, s.ghiChu].some(v =>
+          String(v || "").toLowerCase().includes(q)
+        );
+      const isPaid = s.thieu <= 0 && s.hocPhi > 0;
+      const matchFee =
+        feeFilter === "ALL" ||
+        (feeFilter === "PAID" && isPaid) ||
+        (feeFilter === "OWING" && !isPaid);
+      return matchSearch && matchFee;
+    });
+  }, [selectedCourse, searchQuery, feeFilter]);
 
   const handleEnroll = (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,9 +102,8 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
       ? Math.max(...selectedCourse.students.map(s => s.stt)) + 1 
       : 1;
 
-    let mucPhi = 6000000;
-    if (selectedCourse.category === 'C1') mucPhi = 8000000;
-    const thieu = mucPhi - (newStudent.hocPhi || 0);
+    const mucPhi = defaultMucPhi;
+    const thieu = Math.max(0, mucPhi - (newStudent.hocPhi || 0));
 
     const student: AdmissionStudent = {
       stt: newStt,
@@ -59,13 +111,13 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
       dob: newStudent.dob,
       phone: newStudent.phone,
       cccd: newStudent.cccd,
-      teacher: "Chưa phân bổ",
+      teacher: newStudent.teacher.trim() || "Chưa phân bổ",
       ngayNop: new Date().toLocaleDateString('en-GB').replace(/\//g, '-'),
       hocPhi: newStudent.hocPhi || 0,
       mucPhi: mucPhi,
       thieu: thieu,
       hinhThuc: newStudent.hinhThuc,
-      ghiChu: ""
+      ghiChu: newStudent.ghiChu
     };
 
     // Update local state for now
@@ -80,34 +132,39 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
     });
 
     setCourses(updatedCourses);
-    setNewStudent({ name: "", dob: "", phone: "", cccd: "", hocPhi: 0, hinhThuc: "" });
+    setNewStudent({ name: "", dob: "", phone: "", cccd: "", teacher: "", hocPhi: 0, hinhThuc: "", ghiChu: "" });
     setIsAddModalOpen(false);
     alert("Thêm học viên thành công! (Dữ liệu đang được lưu tạm trên giao diện)");
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Tuyển Sinh & Phân Bổ</h1>
-          <p className="text-slate-600 mt-2 text-base font-medium">Quản lý nhập liệu học viên theo từng hạng xe.</p>
+          <h1 className="text-xl font-bold text-slate-800">Quản lý Danh sách Tuyển sinh theo Khóa</h1>
+          <p className="text-xs text-slate-500 mt-0.5">Chọn hạng xe và khóa học bên trái để tra cứu học phí hoặc thêm học viên mới</p>
         </div>
-        
         {/* Tabs Hạng Xe */}
-        <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
-          {['B2', 'B1', 'C1'].map(cat => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-6 py-2 text-sm font-bold rounded-md transition-all ${
-                selectedCategory === cat 
-                  ? 'bg-white text-indigo-700 shadow-sm' 
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Hạng {cat}
-            </button>
-          ))}
+        <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200 self-start sm:self-auto">
+          {['B2', 'B1', 'C1'].map(cat => {
+            const count = courses.filter(c => c.category === cat).length;
+            return (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-4 sm:px-5 py-2 text-sm font-bold rounded-md transition-all flex items-center gap-1.5 ${
+                  selectedCategory === cat 
+                    ? 'bg-white text-indigo-700 shadow-sm' 
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <span>Hạng {cat}</span>
+                <span className={`text-xs px-1.5 py-0.5 rounded-full ${selectedCategory === cat ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200/70 text-slate-600'}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -115,26 +172,48 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
         {/* Cột 1: Danh sách Khóa Học */}
         <div className="lg:col-span-1 flex flex-col gap-4">
           <Card className="bg-white shadow-sm border-slate-200">
-            <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4">
-              <CardTitle className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
-                <GraduationCap className="w-5 h-5 text-indigo-600" />
-                Danh sách Khóa
+            <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-3 space-y-3">
+              <CardTitle className="text-sm font-bold text-slate-700 uppercase flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <GraduationCap className="w-5 h-5 text-indigo-600" />
+                  Danh sách Khóa ({filteredCourses.length})
+                </span>
               </CardTitle>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={courseSearch}
+                  onChange={e => setCourseSearch(e.target.value)}
+                  placeholder="Lọc nhanh tên khóa..."
+                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                {courseSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setCourseSearch("")}
+                    aria-label="Xóa lọc khóa"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </CardHeader>
-            <CardContent className="p-0 h-[700px] overflow-y-auto custom-scrollbar">
-              {filteredCourses.length === 0 && <div className="p-6 text-center text-slate-500">Chưa có khóa học nào.</div>}
+            <CardContent className="p-0 max-h-[600px] overflow-y-auto custom-scrollbar">
+              {filteredCourses.length === 0 && <div className="p-6 text-center text-slate-500 text-sm">Không tìm thấy khóa học nào.</div>}
               {filteredCourses.map((course, idx) => (
                 <div 
                   key={`${course.name}-${idx}`}
                   onClick={() => setSelectedCourseName(course.name)}
-                  className={`p-4 border-b border-slate-100 cursor-pointer transition-colors hover:bg-indigo-50 flex flex-col gap-2 ${selectedCourseName === course.name ? 'bg-indigo-50 border-l-4 border-l-indigo-600' : 'border-l-4 border-l-transparent'}`}
+                  className={`p-3.5 border-b border-slate-100 cursor-pointer transition-colors hover:bg-indigo-50/70 flex items-center justify-between gap-2 ${selectedCourseName === course.name ? 'bg-indigo-50 border-l-4 border-l-indigo-600' : 'border-l-4 border-l-transparent'}`}
                 >
-                  <div className="flex justify-between items-start">
-                    <h3 className="font-bold text-slate-800 text-sm">{course.name}</h3>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-slate-500 font-medium">
-                    <Users className="w-4 h-4" /> {course.students.length} học viên
-                  </div>
+                  <h3 className="font-bold text-slate-800 text-sm truncate">{course.name}</h3>
+                  <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                    selectedCourseName === course.name ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}>
+                    <Users className="w-3 h-3" /> {course.students.length} HV
+                  </span>
                 </div>
               ))}
             </CardContent>
@@ -142,40 +221,117 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
         </div>
 
         {/* Cột 2 & 3: Chi tiết Khóa & Tuyển Sinh */}
-        <div className="lg:col-span-3 flex flex-col gap-6">
+        <div className="lg:col-span-3 flex flex-col gap-4">
           {!selectedCourse ? (
-            <div className="h-[600px] bg-slate-50 border border-slate-200 border-dashed rounded-xl flex flex-col items-center justify-center text-slate-400">
+            <div className="h-[500px] bg-slate-50 border border-slate-200 border-dashed rounded-xl flex flex-col items-center justify-center text-slate-400">
               <UserPlus className="w-12 h-12 mb-4 text-slate-300" />
               <p className="font-semibold text-lg">Chọn một khóa học ở cột trái để xem danh sách</p>
             </div>
           ) : (
             <>
+              {/* Thẻ Thống Kê Nhanh Khóa Đang Chọn */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center gap-3">
+                  <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-600">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500 font-medium">Tổng học viên</div>
+                    <div className="text-lg font-extrabold text-slate-800">{courseStats.total} HV</div>
+                  </div>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center gap-3">
+                  <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500 font-medium">Đã đóng đủ</div>
+                    <div className="text-lg font-extrabold text-emerald-700">{courseStats.paidCount} HV</div>
+                  </div>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center gap-3">
+                  <div className="p-2.5 rounded-lg bg-blue-50 text-blue-600">
+                    <Wallet className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500 font-medium">Tổng thực thu</div>
+                    <div className="text-base font-extrabold text-blue-700">{courseStats.totalPaid.toLocaleString('en-US')} đ</div>
+                  </div>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center gap-3">
+                  <div className="p-2.5 rounded-lg bg-rose-50 text-rose-600">
+                    <AlertCircle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500 font-medium">Tổng còn thiếu</div>
+                    <div className="text-base font-extrabold text-rose-600">{courseStats.totalOwing.toLocaleString('en-US')} đ</div>
+                  </div>
+                </div>
+              </div>
+
               {/* Nút Thêm và Danh sách học viên */}
               <Card className="bg-white shadow-sm border-slate-200 flex-1 overflow-hidden flex flex-col">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-row justify-between items-center">
-                  <CardTitle className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
-                    <Users className="w-5 h-5 text-blue-600" />
-                    Danh Sách Học Viên ({selectedCourse.students.length})
-                  </CardTitle>
-                  <div className="flex items-center gap-3">
-                    <div className="relative hidden md:block">
+                <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col xl:flex-row justify-between xl:items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <CardTitle className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
+                      <Users className="w-5 h-5 text-blue-600" />
+                      Khóa {selectedCourse.name} ({visibleStudents.length}/{selectedCourse.students.length} HV)
+                    </CardTitle>
+                    <div className="flex items-center bg-slate-200/70 p-0.5 rounded-lg text-xs font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setFeeFilter("ALL")}
+                        className={`px-2.5 py-1 rounded-md transition-all ${feeFilter === "ALL" ? "bg-white text-slate-800 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                      >
+                        Tất cả ({courseStats.total})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFeeFilter("PAID")}
+                        className={`px-2.5 py-1 rounded-md transition-all ${feeFilter === "PAID" ? "bg-white text-emerald-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                      >
+                        Đã đóng đủ ({courseStats.paidCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFeeFilter("OWING")}
+                        className={`px-2.5 py-1 rounded-md transition-all ${feeFilter === "OWING" ? "bg-white text-rose-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                      >
+                        Còn thiếu ({courseStats.owingCount})
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative flex-1 sm:flex-none">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                       <input 
                         type="text" 
-                        placeholder="Tìm theo tên..." 
-                        className="pl-9 pr-4 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-48"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Tìm theo tên, SĐT, CCCD, GV..." 
+                        className="pl-9 pr-8 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-60"
                       />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery("")}
+                          aria-label="Xóa tìm kiếm"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                     <button 
                       onClick={() => setIsAddModalOpen(true)}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors shadow-sm"
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors shadow-sm shrink-0"
                     >
                       <UserPlus className="w-4 h-4" /> Thêm Học Viên
                     </button>
                   </div>
                 </CardHeader>
                 <CardContent className="p-0 flex-1 overflow-hidden">
-                  <div className="overflow-x-auto overflow-y-auto custom-scrollbar h-full max-h-[500px]">
+                  <div className="overflow-x-auto overflow-y-auto custom-scrollbar h-full max-h-[520px]">
                     <table className="w-full text-left text-sm text-slate-600 whitespace-nowrap">
                       <thead className="bg-slate-50 text-slate-700 font-bold sticky top-0 shadow-sm z-10">
                         <tr>
@@ -183,6 +339,7 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                           <th className="px-4 py-3 border-b border-slate-200">Ngày nộp</th>
                           <th className="px-4 py-3 border-b border-slate-200">Họ và Tên</th>
                           <th className="px-4 py-3 border-b border-slate-200">Năm sinh</th>
+                          <th className="px-4 py-3 border-b border-slate-200">SĐT / CCCD</th>
                           <th className="px-4 py-3 border-b border-slate-200">Học phí (VNĐ)</th>
                           <th className="px-4 py-3 border-b border-slate-200">Thiếu (VNĐ)</th>
                           <th className="px-4 py-3 border-b border-slate-200">Hình thức</th>
@@ -191,12 +348,16 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {selectedCourse.students.length === 0 && (
+                        {visibleStudents.length === 0 && (
                           <tr>
-                            <td colSpan={9} className="px-4 py-8 text-center text-slate-500 font-medium">Chưa có học viên nào trong khóa này.</td>
+                            <td colSpan={10} className="px-4 py-8 text-center text-slate-500 font-medium">
+                              {selectedCourse.students.length === 0
+                                ? "Chưa có học viên nào trong khóa này."
+                                : "Không tìm thấy học viên nào khớp với bộ lọc hiện tại."}
+                            </td>
                           </tr>
                         )}
-                        {selectedCourse.students.map((student, idx) => {
+                        {visibleStudents.map((student, idx) => {
                           let feeColor = "bg-red-100 text-red-700 border-red-200"; // Chưa đóng
                           if (student.hocPhi > 0 && student.thieu > 0) feeColor = "bg-yellow-100 text-yellow-700 border-yellow-200"; // Đóng 1 phần
                           if (student.thieu <= 0 && student.hocPhi > 0) feeColor = "bg-green-100 text-green-700 border-green-200"; // Đóng đủ
@@ -206,14 +367,22 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                               <td className="px-4 py-3 font-semibold">{student.stt}</td>
                               <td className="px-4 py-3">{student.ngayNop || '-'}</td>
                               <td className="px-4 py-3 font-bold text-slate-800">{student.name}</td>
-                              <td className="px-4 py-3">{student.dob}</td>
+                              <td className="px-4 py-3">{student.dob || '-'}</td>
+                              <td className="px-4 py-3 text-xs">
+                                <div className="font-medium text-slate-700">{student.phone || '-'}</div>
+                                {student.cccd && <div className="text-slate-400 font-mono">{student.cccd}</div>}
+                              </td>
                               <td className="px-4 py-3">
                                 <span className={`px-2 py-1 rounded font-bold border ${feeColor}`}>
                                   {student.hocPhi.toLocaleString('en-US')}
                                 </span>
                               </td>
                               <td className="px-4 py-3 font-bold text-slate-700">
-                                {student.thieu > 0 ? student.thieu.toLocaleString('en-US') : '-'}
+                                {student.thieu > 0 ? (
+                                  <span className="text-rose-600">{student.thieu.toLocaleString('en-US')}</span>
+                                ) : (
+                                  <span className="text-emerald-600 text-xs font-semibold">Đủ</span>
+                                )}
                               </td>
                               <td className="px-4 py-3 text-xs">{student.hinhThuc || '-'}</td>
                               <td className="px-4 py-3">
@@ -246,6 +415,7 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
               </h3>
               <button 
                 onClick={() => setIsAddModalOpen(false)}
+                aria-label="Đóng"
                 className="text-slate-400 hover:text-red-500 transition-colors p-1"
               >
                 <X className="w-5 h-5" />
@@ -253,7 +423,7 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
             </div>
             
             <div className="p-6">
-              <form onSubmit={handleEnroll} className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <form onSubmit={handleEnroll} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5 md:col-span-2">
                   <label className="text-xs font-bold text-slate-700">HỌ VÀ TÊN *</label>
                   <input 
@@ -267,13 +437,13 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                 </div>
                 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">NĂM SINH</label>
+                  <label className="text-xs font-bold text-slate-700">NĂM SINH / NGÀY SINH</label>
                   <input 
                     type="text" 
                     value={newStudent.dob}
                     onChange={e => setNewStudent({...newStudent, dob: e.target.value})}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    placeholder="VD: 1990"
+                    placeholder="VD: 1995 hoặc 15-08-1995"
                   />
                 </div>
                 
@@ -287,6 +457,28 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     placeholder="090..."
                   />
                 </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700">SỐ CCCD</label>
+                  <input 
+                    type="text" 
+                    value={newStudent.cccd}
+                    onChange={e => setNewStudent({...newStudent, cccd: e.target.value})}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    placeholder="079..."
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700">GIÁO VIÊN PHỤ TRÁCH</label>
+                  <input 
+                    type="text" 
+                    value={newStudent.teacher}
+                    onChange={e => setNewStudent({...newStudent, teacher: e.target.value})}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    placeholder="Bỏ trống nếu chưa phân bổ"
+                  />
+                </div>
                 
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-700">HỌC PHÍ ĐÓNG (VNĐ)</label>
@@ -295,12 +487,35 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     value={newStudent.hocPhi || ''}
                     onChange={e => setNewStudent({...newStudent, hocPhi: Number(e.target.value)})}
                     className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    placeholder="VD: 6000000"
+                    placeholder={`Mức chuẩn: ${defaultMucPhi.toLocaleString('en-US')}`}
                   />
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setNewStudent({ ...newStudent, hocPhi: defaultMucPhi })}
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                    >
+                      Đóng đủ ({defaultMucPhi.toLocaleString('en-US')})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewStudent({ ...newStudent, hocPhi: defaultMucPhi / 2 })}
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
+                    >
+                      Đóng 50% ({(defaultMucPhi / 2).toLocaleString('en-US')})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewStudent({ ...newStudent, hocPhi: 0 })}
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    >
+                      Chưa đóng (0)
+                    </button>
+                  </div>
                 </div>
                 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">HÌNH THỨC</label>
+                  <label className="text-xs font-bold text-slate-700">HÌNH THỨC THANH TOÁN</label>
                   <select 
                     value={newStudent.hinhThuc || ''}
                     onChange={e => setNewStudent({...newStudent, hinhThuc: e.target.value})}
@@ -311,8 +526,19 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     <option value="Chuyển khoản">Chuyển khoản</option>
                   </select>
                 </div>
+
+                <div className="space-y-1.5 md:col-span-2">
+                  <label className="text-xs font-bold text-slate-700">GHI CHÚ</label>
+                  <input 
+                    type="text" 
+                    value={newStudent.ghiChu}
+                    onChange={e => setNewStudent({...newStudent, ghiChu: e.target.value})}
+                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    placeholder="Ghi chú thêm (nếu có)..."
+                  />
+                </div>
                 
-                <div className="md:col-span-2 pt-4 border-t border-slate-100 flex justify-end gap-3 mt-2">
+                <div className="md:col-span-2 pt-4 border-t border-slate-100 flex justify-end gap-3 mt-1">
                   <button 
                     type="button" 
                     onClick={() => setIsAddModalOpen(false)}

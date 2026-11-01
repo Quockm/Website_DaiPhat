@@ -26,38 +26,53 @@ export async function getAvailableResources(hangKhoa: string, ngayKhaiGiang?: st
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
     // Fetch all cars
-    const carsResult = await pool.request()
-      .input('TrungTam', sql.NVarChar, trungTam)
-      .query(`
-      SELECT x.BienSo, x.HangXe, x.ChuXe, x.HanDangKiem, x.HanGPTL, x.HanPhiDAT, x.TrungTam,
-             (SELECT TOP 1 k.TenKhoa 
-              FROM App_PhanCong_Xe px 
-              JOIN App_Khoa k ON px.MaKhoa = k.MaKhoa 
-              WHERE px.BienSoXe = x.BienSo AND k.TinhTrang = N'Đang hoạt động') as ActiveCourseName
-      FROM App_PhuongTien x
-      WHERE ISNULL(x.TrungTam, N'Đại Phát') = @TrungTam
-    `);
-    
-    // Fetch all teachers
-    const teachersResult = await pool.request()
-      .input('TrungTam', sql.NVarChar, trungTam)
-      .query(`
-      SELECT g.Id, g.HoTen, g.HangGPLX, g.HanGPLX, g.SDT, g.TrungTam,
-             (SELECT TOP 1 k.TenKhoa 
-              FROM App_PhanCong_GV pg 
-              JOIN App_Khoa k ON pg.MaKhoa = k.MaKhoa 
-              WHERE pg.MaGV = CAST(g.Id AS NVARCHAR) AND k.TinhTrang = N'Đang hoạt động') as ActiveCourseName
-      FROM App_GiaoVien g
-      WHERE ISNULL(g.TrungTam, N'Đại Phát') = @TrungTam
-    `);
+    const activeCourseFilter = `
+      AND k.TinhTrang = N'Đang hoạt động'
+      AND (k.NgayTotNghiep IS NULL OR k.NgayTotNghiep = '' OR TRY_CONVERT(date, k.NgayTotNghiep, 105) IS NULL OR TRY_CONVERT(date, k.NgayTotNghiep, 105) >= CAST(GETDATE() AS DATE))
+    `;
+
+    const [carsResult, teachersResult] = await Promise.all([
+      pool.request()
+        .input('TrungTam', sql.NVarChar, trungTam)
+        .query(`
+        SELECT x.BienSo, x.HangXe, x.ChuXe, x.HanDangKiem, x.HanGPTL, x.HanPhiDAT, x.TrungTam,
+               ac.TenKhoa as ActiveCourseName
+        FROM App_PhuongTien x
+        OUTER APPLY (
+          SELECT TOP 1 k.TenKhoa
+          FROM App_PhanCong_Xe px
+          JOIN App_Khoa k ON px.MaKhoa = k.MaKhoa
+          WHERE px.BienSoXe = x.BienSo
+          ${activeCourseFilter}
+        ) ac
+        WHERE ISNULL(x.TrungTam, N'Đại Phát') = @TrungTam
+      `),
+      pool.request()
+        .input('TrungTam', sql.NVarChar, trungTam)
+        .query(`
+        SELECT g.Id, g.HoTen, g.HangGPLX, g.HanGPLX, g.SDT, g.TrungTam,
+               ac.TenKhoa as ActiveCourseName
+        FROM App_GiaoVien g
+        OUTER APPLY (
+          SELECT TOP 1 k.TenKhoa
+          FROM App_PhanCong_GV pg
+          JOIN App_Khoa k ON pg.MaKhoa = k.MaKhoa
+          WHERE pg.MaGV = CAST(g.Id AS NVARCHAR)
+          ${activeCourseFilter}
+        ) ac
+        WHERE ISNULL(g.TrungTam, N'Đại Phát') = @TrungTam
+      `),
+    ]);
     
     // pool.close(); // Managed by db.ts
     
     return {
-      cars: carsResult.recordset.map(c => ({
-        ...c,
-        isCompatible: checkCarCompatibility(hangKhoa, c.HangXe)
-      })),
+      cars: carsResult.recordset.map(c => {
+        return {
+          ...c,
+          isCompatible: checkCarCompatibility(hangKhoa, c.HangXe)
+        };
+      }),
       teachers: teachersResult.recordset
     };
   } catch (err) {
@@ -74,10 +89,22 @@ function checkCarCompatibility(courseHang: string, carHang: string) {
   // exact match
   if (cH === cCourse) return true;
   
-  // B-SS maps to B2 cars
-  if (cCourse === 'B-SS' && (cH === 'B (SS)' || cH === 'B SS' || cH === 'B2' || cH === 'B-SS')) return true;
-  // B-TD maps to B1 cars
-  if (cCourse === 'B-TD' && (cH === 'B (STD)' || cH === 'B TD' || cH === 'B1' || cH === 'B11' || cH === 'B-TD')) return true;
+  // Normalize string by removing spaces and parentheses
+  const normalizedCH = cH.replace(/[\s\(\)-]/g, '');
+  
+  // B-SS maps to B2, B số sàn
+  if (cCourse === 'B-SS' || cCourse === 'B SS') {
+    if (normalizedCH === 'BSS' || normalizedCH === 'B2' || normalizedCH === 'B') return true;
+    if (cH.includes('SỐ SÀN') || cH.includes('SO SAN')) return true;
+    if (cH === 'B (SS)' || cH === 'B SS' || cH === 'B-SS') return true;
+  }
+  
+  // B-TD maps to B1, B số tự động
+  if (cCourse === 'B-TD' || cCourse === 'B TD') {
+    if (normalizedCH === 'BSTD' || normalizedCH === 'BTD' || normalizedCH === 'B1' || normalizedCH === 'B11') return true;
+    if (cH.includes('SỐ TỰ ĐỘNG') || cH.includes('SO TU DONG')) return true;
+    if (cH === 'B (STD)' || cH === 'B TD' || cH === 'B-TD') return true;
+  }
   
   return false;
 }
@@ -134,7 +161,7 @@ export async function createCourse(data: {
       
       await request.query(`
         INSERT INTO App_Khoa (MaKhoa, TenKhoa, Hang, LuuLuong, NgayKhaiGiang, NgayBeGiang, NgayTotNghiep, NgaySatHach, TinhTrang, TrungTam, GhiChu, CreatedAt)
-        VALUES (@MaKhoa, @TenKhoa, @Hang, @LuuLuong, @NgayKhaiGiang, @NgayBeGiang, @NgayTotNghiep, @NgaySatHach, N'Mới tạo', @TrungTam, @GhiChu, GETDATE())
+        VALUES (@MaKhoa, @TenKhoa, @Hang, @LuuLuong, @NgayKhaiGiang, @NgayBeGiang, @NgayTotNghiep, @NgaySatHach, N'Chờ duyệt', @TrungTam, @GhiChu, GETDATE())
       `);
       
       // 2. Insert App_DieuChinh_Khoa (Schedule details)
@@ -171,6 +198,7 @@ export async function createCourse(data: {
       await transaction.commit();
       // pool.close(); // Managed by db.ts
       revalidatePath('/courses');
+      revalidatePath('/courses/approval');
       return { success: true, hang: data.Hang };
     } catch (err) {
       await transaction.rollback();
@@ -185,10 +213,16 @@ export async function createCourse(data: {
 
 function parseDateStr(dateStr: string | null | undefined): number | null {
   if (!dateStr || dateStr.trim() === '' || dateStr === '-') return null;
-  const parts = dateStr.split('-');
+  const normalized = dateStr.replace(/\//g, '-');
+  const parts = normalized.split('-');
   if (parts.length === 3) {
-    // dd-mm-yyyy
-    return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0])).getTime();
+    if (parseInt(parts[0]) > 1000) {
+      // yyyy-mm-dd
+      return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])).getTime();
+    } else {
+      // dd-mm-yyyy
+      return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0])).getTime();
+    }
   }
   return null;
 }
@@ -233,17 +267,18 @@ function determineCourseStatus(r: any): string {
   return r.status;
 }
 
-export async function getCourses() {
+export async function getCourses(trungTam?: string) {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
-    const result = await pool.request().query(`
+    
+    let queryStr = `
       SELECT 
         k.MaKhoa as id,
         ISNULL(a.TenKhoa, k.MaKhoa) as name,
         a.Hang as hangXe,
-        (SELECT COUNT(*) FROM App_PhanCong_Xe x WHERE x.MaKhoa = k.MaKhoa) as xe,
-        (SELECT COUNT(*) FROM App_PhanCong_GV g WHERE g.MaKhoa = k.MaKhoa) as gv,
-        (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE h.MaKhoa = k.MaKhoa) as soHocVienDaNhap,
+        ISNULL(xe.cnt, 0) as xe,
+        ISNULL(gv.cnt, 0) as gv,
+        ISNULL(hv.cnt, 0) as soHocVienDaNhap,
         ISNULL(a.LuuLuong, 0) as hv,
         k.NgayHoc as khaiGiang,
         k.NgayKt as beGiang,
@@ -260,8 +295,19 @@ export async function getCourses() {
         ISNULL(a.TrungTam, N'Đại Phát') as TrungTam
       FROM App_DieuChinh_Khoa k
       LEFT JOIN App_Khoa a ON k.MaKhoa = a.MaKhoa
-      WHERE ISNULL(a.TinhTrang, N'Đang hoạt động') NOT IN (N'Mới tạo', N'Chờ duyệt')
-    `);
+      LEFT JOIN (SELECT MaKhoa, COUNT(*) AS cnt FROM App_PhanCong_Xe GROUP BY MaKhoa) xe ON xe.MaKhoa = k.MaKhoa
+      LEFT JOIN (SELECT MaKhoa, COUNT(*) AS cnt FROM App_PhanCong_GV GROUP BY MaKhoa) gv ON gv.MaKhoa = k.MaKhoa
+      LEFT JOIN (SELECT MaKhoa, COUNT(*) AS cnt FROM App_HocVien_V2 GROUP BY MaKhoa) hv ON hv.MaKhoa = k.MaKhoa
+      WHERE 1=1
+    `;
+
+    const request = pool.request();
+    if (trungTam) {
+      queryStr += ` AND ISNULL(a.TrungTam, N'Đại Phát') = @TrungTam`;
+      request.input('TrungTam', sql.NVarChar, trungTam);
+    }
+
+    const result = await request.query(queryStr);
     
     // pool.close(); // Managed by db.ts
     
@@ -320,7 +366,7 @@ export async function getCourseDetails(courseId: string) {
           SELECT g.Id, g.HoTen, g.NgaySinh, g.CCCD, g.HangGPLX, g.SDT, g.HanGPLX
           FROM App_PhanCong_GV pg
           JOIN App_GiaoVien g ON pg.MaGV = CAST(g.Id AS VARCHAR)
-          WHERE pg.MaKhoa = @MaKhoa
+          WHERE LTRIM(RTRIM(pg.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
         `),
       pool.request()
         .input('MaKhoa', sql.NVarChar, courseId)
@@ -328,14 +374,14 @@ export async function getCourseDetails(courseId: string) {
           SELECT x.BienSo, x.HangXe, x.ChuXe, x.HanPhiDAT, x.HanGPTL
           FROM App_PhanCong_Xe px
           JOIN App_PhuongTien x ON px.BienSoXe = x.BienSo
-          WHERE px.MaKhoa = @MaKhoa
+          WHERE LTRIM(RTRIM(px.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
         `),
       pool.request()
         .input('MaKhoa', sql.NVarChar, courseId)
         .query(`
           SELECT HoTen, NgaySinh, CCCD, SDT, MaDK, DauMoi
           FROM App_HocVien_V2
-          WHERE MaKhoa = @MaKhoa
+          WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
         `)
         .catch((e) => {
           console.error("Error fetching students for course details:", e);
@@ -432,11 +478,16 @@ export async function getCurrentCapacity(trungTam: string = 'Đại Phát', hang
 export async function getDashboardStats(trungTam: string = 'Đại Phát') {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
-    const cars = await pool.request().input('TrungTam', sql.NVarChar, trungTam).query('SELECT COUNT(*) as c FROM App_PhuongTien WHERE ISNULL(TrungTam, N\'Đại Phát\') = @TrungTam');
-    const teachers = await pool.request().input('TrungTam', sql.NVarChar, trungTam).query('SELECT COUNT(*) as c FROM App_GiaoVien WHERE ISNULL(TrungTam, N\'Đại Phát\') = @TrungTam');
+    const result = await pool.request()
+      .input('TrungTam', sql.NVarChar, trungTam)
+      .query(`
+        SELECT
+          (SELECT COUNT(*) FROM App_PhuongTien WHERE ISNULL(TrungTam, N'Đại Phát') = @TrungTam) AS totalCars,
+          (SELECT COUNT(*) FROM App_GiaoVien WHERE ISNULL(TrungTam, N'Đại Phát') = @TrungTam) AS totalTeachers
+      `);
     return {
-      totalCars: cars.recordset[0].c,
-      totalTeachers: teachers.recordset[0].c
+      totalCars: result.recordset[0].totalCars,
+      totalTeachers: result.recordset[0].totalTeachers
     };
   } catch(e) {
     return { totalCars: 0, totalTeachers: 0 };

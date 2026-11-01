@@ -456,16 +456,18 @@ export function UploadDataTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
-        <div className="p-2 bg-blue-100 text-blue-600 rounded-lg">
-          <Upload className="w-5 h-5" />
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 border-b border-slate-200 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-blue-100 text-blue-600 rounded-lg shrink-0">
+            <Upload className="w-5 h-5" />
+          </div>
+          <h2 className="text-xl font-bold text-slate-800">Upload Danh sách & File QR</h2>
         </div>
-        <h2 className="text-xl font-bold text-slate-800">Upload Danh sách & File QR</h2>
-        
-        <div className="ml-auto flex items-center gap-3">
+
+        <div className="sm:ml-auto flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
           <label className="text-sm font-bold text-slate-700">Chọn Lịch thi:</label>
-          <select 
-            className="h-10 px-3 py-2 rounded-md border border-slate-300 bg-white min-w-[200px]"
+          <select
+            className="h-10 px-3 py-2 rounded-md border border-slate-300 bg-white w-full sm:min-w-[200px] sm:w-auto"
             value={selectedScheduleId}
             onChange={e => setSelectedScheduleId(e.target.value)}
           >

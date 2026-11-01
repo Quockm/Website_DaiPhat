@@ -2,7 +2,7 @@
 
 import { Edit } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 type Course = {
   id: string;
@@ -24,8 +24,6 @@ export default function DashboardTable({ initialCourses }: { initialCourses: Cou
   const [activeTab, setActiveTab] = useState("OTO");
 
   const isOto = activeTab === "OTO";
-  
-  const today = new Date();
 
   const parseDate = (dateStr: string) => {
     if (!dateStr || dateStr === '-') return null;
@@ -43,42 +41,82 @@ export default function DashboardTable({ initialCourses }: { initialCourses: Cou
     return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
   };
 
-  // Filter out 'Đã bế giảng' for Dashboard and by tab type dynamically
-  const courses = initialCourses.filter(c => {
-     if (c.type?.toUpperCase() !== activeTab.toUpperCase()) return false;
-     const bgDate = parseDate(c.beGiang)?.getTime();
-     const isCompleted = bgDate && bgDate < today.getTime();
-     return !isCompleted && c.status !== 'Đã bế giảng';
-  });
+  const { courses, otoCount, motoCount } = useMemo(() => {
+    const today = new Date();
+    const isActive = (c: Course) => {
+      const bgDate = parseDate(c.beGiang)?.getTime();
+      const isCompleted = bgDate && bgDate < today.getTime();
+      return !isCompleted && c.status !== 'Đã bế giảng';
+    };
+    const oto = initialCourses.filter(c => c.type?.toUpperCase() === 'OTO' && isActive(c));
+    const moto = initialCourses.filter(c => c.type?.toUpperCase() === 'MOTO' && isActive(c));
+    return {
+      courses: activeTab === 'OTO' ? oto : moto,
+      otoCount: oto.length,
+      motoCount: moto.length,
+    };
+  }, [initialCourses, activeTab]);
 
   return (
-    <div>
+    <div className="w-full min-w-0">
       {/* Tabs */}
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4">
         <button 
           onClick={() => setActiveTab("OTO")}
-          className={`px-6 py-2.5 font-bold rounded-lg transition-colors border ${activeTab === 'OTO' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}
+          className={`px-3 sm:px-6 py-2.5 font-bold rounded-lg transition-colors border text-sm sm:text-base ${activeTab === 'OTO' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}
         >
-          🚗 ĐÀO TẠO Ô TÔ ({initialCourses.filter(c => {
-             if (c.type?.toUpperCase() !== 'OTO') return false;
-             const bgDate = parseDate(c.beGiang)?.getTime();
-             return !(bgDate && bgDate < today.getTime() || c.status === 'Đã bế giảng');
-          }).length})
+          🚗 ĐÀO TẠO Ô TÔ ({otoCount})
         </button>
         <button 
           onClick={() => setActiveTab("MOTO")}
-          className={`px-6 py-2.5 font-bold rounded-lg transition-colors border ${activeTab === 'MOTO' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}
+          className={`px-3 sm:px-6 py-2.5 font-bold rounded-lg transition-colors border text-sm sm:text-base ${activeTab === 'MOTO' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}
         >
-          🏍️ ĐÀO TẠO MÔ TÔ ({initialCourses.filter(c => {
-             if (c.type?.toUpperCase() !== 'MOTO') return false;
-             const bgDate = parseDate(c.beGiang)?.getTime();
-             return !(bgDate && bgDate < today.getTime() || c.status === 'Đã bế giảng');
-          }).length})
+          🏍️ ĐÀO TẠO MÔ TÔ ({motoCount})
         </button>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm text-slate-600 min-w-max border-collapse border border-slate-200">
+      <div className="md:hidden divide-y divide-slate-200">
+        {courses.length === 0 ? (
+          <div className="px-4 py-8 text-center text-slate-500 font-medium">Không có khóa học nào đang diễn ra.</div>
+        ) : courses.map((course) => {
+          const stat = course.status.toLowerCase();
+          const inLt = stat.includes("lý thuyết");
+          const inSh = stat.includes("sa hình");
+          const inCb = stat.includes("cabin");
+          const inDat = stat.includes("dat");
+          let statusClass = "bg-slate-100 text-slate-700 border-slate-300";
+          if (inLt) statusClass = "bg-green-100 text-green-700 border-green-200";
+          if (inSh) statusClass = "bg-amber-100 text-amber-700 border-amber-200";
+          if (inCb) statusClass = "bg-orange-100 text-orange-700 border-orange-200";
+          if (inDat) statusClass = "bg-blue-100 text-blue-700 border-blue-200";
+
+          return (
+            <div key={course.id} className="p-3 bg-white">
+              <div className="flex items-start justify-between gap-2">
+                <Link href={`/courses/${course.id}`} className="font-bold text-indigo-700 hover:underline min-w-0 break-all">
+                  {course.id}
+                </Link>
+                <span className={`px-2 py-1 rounded text-[11px] font-bold border shrink-0 ${statusClass}`}>{course.status}</span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600">
+                {isOto && <div>Xe: <b className="text-red-600">{course.xe}</b></div>}
+                <div>Học viên: <b>{course.hv}</b></div>
+                <div>Giáo viên: <b className="text-indigo-700">{(course as { gv?: number }).gv || 0}</b></div>
+                <div>Khai giảng: <b>{course.khaiGiang}</b></div>
+                <div>Lý thuyết: <b>{course.lt.bd || "-"} → {course.lt.kt || "-"}</b></div>
+                <div>Sa hình: <b>{course.sh.bd || "-"} → {course.sh.kt || "-"}</b></div>
+                {isOto && <div>Cabin: <b>{course.cb?.bd || "-"} → {course.cb?.kt || "-"}</b></div>}
+                {isOto && <div>DAT: <b>{course.dat?.bd || "-"} → {course.dat?.kt || "-"}</b></div>}
+                <div>Bế giảng: <b>{course.beGiang}</b></div>
+                <div>Sát hạch: <b className="text-red-600">{course.satHach}</b></div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="hidden md:block w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
+        <table className="w-max min-w-full text-left text-sm text-slate-600 border-collapse border border-slate-200">
           <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
             <tr>
               <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 bg-slate-50">Mã Khóa</th>
@@ -131,7 +169,7 @@ export default function DashboardTable({ initialCourses }: { initialCourses: Cou
               
               return (
                 <tr key={course.id} className="hover:bg-slate-50 transition-colors bg-white">
-                  <td className="px-4 py-3 font-bold text-indigo-700 border-r border-slate-200">
+                  <td className="px-4 py-3 font-bold text-indigo-700 border-r border-slate-200 bg-white">
                     <Link href={`/courses/${course.id}`} className="hover:underline flex items-center gap-1">
                       {course.id} <Edit className="w-3 h-3 text-slate-400" />
                     </Link>

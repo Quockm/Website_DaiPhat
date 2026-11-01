@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
@@ -10,6 +10,12 @@ export const metadata: Metadata = {
   description: "Hệ thống quản lý trung tâm đào tạo lái xe",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
+import { Suspense } from "react";
 import { getSession } from "@/lib/auth";
 
 export default async function RootLayout({
@@ -22,9 +28,11 @@ export default async function RootLayout({
   return (
     <html lang="vi">
       <body className={`${inter.className} bg-slate-50 text-slate-900`}>
-        <AppShell user={session}>
-          {children}
-        </AppShell>
+        <Suspense fallback={<div className="min-h-screen bg-slate-50">{children}</div>}>
+          <AppShell user={session}>
+            {children}
+          </AppShell>
+        </Suspense>
       </body>
     </html>
   );

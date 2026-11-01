@@ -32,6 +32,7 @@ export type CarData = {
   NgayBanGiao?: string | null;
   
   GiaoVienId?: number | null;
+  KhoaDangDaoTao?: string | null;
   
   // New HR & Training fields for cars
   ChuNhom?: string | null;
@@ -113,9 +114,29 @@ export async function getCars(page = 1, pageSize = 50, search = "", category = "
         NgaySinhChuXe, QuocTich, SoCCCDChuXe, CapNgayCCCD, NoiCapCCCD, MSTChuXe, DiaChiChuXe,
         NgayKyHopDongXe, SoHopDongXe, KetQuaDangKyThue, ToKeKhai, PhanLoaiXe,
         (SELECT COUNT(DISTINCT LoaiHoSo) FROM dp_system.dbo.App_PhuongTien_HoSo h WHERE h.PhuongTienId = dp_system.dbo.App_PhuongTien.Id AND h.LoaiHoSo NOT IN (N'Hình trước', N'Hình sau', N'Hình trái', N'Hình phải', N'Hình DAT')) as UploadedDocs,
-        (SELECT COUNT(DISTINCT LoaiHoSo) FROM dp_system.dbo.App_PhuongTien_HoSo h WHERE h.PhuongTienId = dp_system.dbo.App_PhuongTien.Id AND h.LoaiHoSo IN (N'Hình trước', N'Hình sau', N'Hình trái', N'Hình phải', N'Hình DAT')) as UploadedImages
+        (SELECT COUNT(DISTINCT LoaiHoSo) FROM dp_system.dbo.App_PhuongTien_HoSo h WHERE h.PhuongTienId = dp_system.dbo.App_PhuongTien.Id AND h.LoaiHoSo IN (N'Hình trước', N'Hình sau', N'Hình trái', N'Hình phải', N'Hình DAT')) as UploadedImages,
+        khoa.KhoaDangDaoTao
       FROM dp_system.dbo.App_PhuongTien
-      WHERE ISNULL(TrungTam, N'Đại Phát') = @TrungTam
+      OUTER APPLY (
+        SELECT STUFF((
+          SELECT N', ' + ISNULL(NULLIF(LTRIM(RTRIM(src.TenKhoa)), N''), src.MaKhoa)
+          FROM (
+            SELECT DISTINCT k.MaKhoa, k.TenKhoa,
+              ISNULL(NULLIF(LTRIM(RTRIM(d.NgayKt)), N''), ISNULL(LTRIM(RTRIM(k.NgayBeGiang)), N'')) AS NgayKetThuc
+            FROM App_PhanCong_Xe px
+            INNER JOIN App_Khoa k ON LTRIM(RTRIM(px.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+            LEFT JOIN App_DieuChinh_Khoa d ON LTRIM(RTRIM(d.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+            WHERE LTRIM(RTRIM(px.BienSoXe)) = LTRIM(RTRIM(dp_system.dbo.App_PhuongTien.BienSo))
+              AND k.TinhTrang IN (N'Đang hoạt động', N'Đang tuyển sinh', N'Đang đào tạo', N'Mới tạo')
+          ) src
+          WHERE src.NgayKetThuc = N''
+            OR TRY_CONVERT(date, REPLACE(src.NgayKetThuc, '-', '/'), 103) IS NULL
+            OR TRY_CONVERT(date, REPLACE(src.NgayKetThuc, '-', '/'), 103) >= CAST(GETDATE() AS DATE)
+          FOR XML PATH('')
+        ), 1, 2, N'') AS KhoaDangDaoTao
+      ) khoa
+      WHERE 1=1
+      ${trungTam !== 'all' ? `AND ISNULL(TrungTam, N'Đại Phát') = @TrungTam` : ''}
       AND (BienSo LIKE @Search OR ChuXe LIKE @Search OR IMEI LIKE @Search)
     `;
     
@@ -156,6 +177,8 @@ export async function getCars(page = 1, pageSize = 50, search = "", category = "
     let emptyCount = 0;
     let partialCount = 0;
     let fullCount = 0;
+    let handoverCount = 0;
+    let confirmedCount = 0;
 
     allData.forEach(car => {
       const docs = mode === "images" ? (car.UploadedImages || 0) : (car.UploadedDocs || 0);
@@ -163,6 +186,9 @@ export async function getCars(page = 1, pageSize = 50, search = "", category = "
       if (docs === 0) emptyCount++;
       else if (docs > 0 && docs < targetMax) partialCount++;
       else if (docs >= targetMax) fullCount++;
+      
+      if (car.TrangThaiBanGiao === 'Đã bàn giao') handoverCount++;
+      if (car.DangKyMST) confirmedCount++;
     });
 
     if (docStatus && docStatus !== "all") {
@@ -176,6 +202,13 @@ export async function getCars(page = 1, pageSize = 50, search = "", category = "
       });
     }
     
+    allData.sort((a, b) => {
+      const aAssigned = a.KhoaDangDaoTao && a.KhoaDangDaoTao.trim() ? 0 : 1;
+      const bAssigned = b.KhoaDangDaoTao && b.KhoaDangDaoTao.trim() ? 0 : 1;
+      if (aAssigned !== bAssigned) return aAssigned - bAssigned;
+      return (b.Id || 0) - (a.Id || 0);
+    });
+
     const totalRecords = allData.length;
     const offset = (page - 1) * pageSize;
     const paginatedData = allData.slice(offset, offset + pageSize);
@@ -187,11 +220,32 @@ export async function getCars(page = 1, pageSize = 50, search = "", category = "
       currentPage: page,
       emptyCount,
       partialCount,
-      fullCount
+      fullCount,
+      handoverCount,
+      confirmedCount
     };
   } catch (err) {
     console.error("Error fetching cars:", err);
-    return { data: [], totalRecords: 0, totalPages: 0, currentPage: 1, emptyCount: 0, partialCount: 0, fullCount: 0 };
+    return { data: [], totalRecords: 0, totalPages: 0, currentPage: 1, emptyCount: 0, partialCount: 0, fullCount: 0, handoverCount: 0, confirmedCount: 0 };
+  }
+}
+
+// Danh sách rút gọn (biển số + hạng xe) dùng cho các dropdown chọn xe
+export async function getCarsForSelect(trungTam = "Đại Phát") {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    const request = pool.request();
+    request.input('TrungTam', sql.NVarChar, trungTam);
+    const result = await request.query(`
+      SELECT BienSo, HangXe
+      FROM dp_system.dbo.App_PhuongTien
+      WHERE ISNULL(TrungTam, N'Đại Phát') = @TrungTam
+      ORDER BY BienSo ASC
+    `);
+    return { success: true, data: result.recordset as { BienSo: string; HangXe: string | null }[] };
+  } catch (err: any) {
+    console.error("Error fetching cars for select:", err);
+    return { success: false, error: err.message, data: [] };
   }
 }
 
@@ -400,6 +454,7 @@ export async function getCarStats(trungTam = "Đại Phát") {
 
     let expired = 0;
     let warning = 0; // <= 30 days
+    let validCount = 0;
     
     for (const row of resultDates.recordset) {
       const st1 = checkDate(row.HanGPTL);
@@ -409,14 +464,16 @@ export async function getCarStats(trungTam = "Đại Phát") {
         expired++;
       } else if (st1 === 'warning' || st2 === 'warning') {
         warning++;
+      } else {
+        validCount++;
       }
     }
     
     // pool.close(); // Managed by db.ts
-    return { total, details: stats, expired, warning };
+    return { total, details: stats, expired, warning, validCount };
   } catch (err) {
     console.error("Error fetching car stats:", err);
-    return { total: 0, details: {}, expired: 0, warning: 0 };
+    return { total: 0, details: {}, expired: 0, warning: 0, validCount: 0 };
   }
 }
 

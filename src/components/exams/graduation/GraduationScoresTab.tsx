@@ -100,7 +100,7 @@ export function GraduationScoresTab() {
                           {!isEligible ? (
                             <span className="text-xs bg-red-100 text-red-600 px-1 rounded uppercase">Chưa đủ ĐK</span>
                           ) : (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500" title="Đủ điều kiện" />
+                            <span title="Đủ điều kiện"><CheckCircle2 className="w-4 h-4 text-emerald-500" /></span>
                           )}
                         </div>
                         <div className="text-xs text-slate-500 mt-1">Khóa: {st.khoa || 'N/A'} | {st.hang}</div>

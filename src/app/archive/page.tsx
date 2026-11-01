@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { FolderOpen, Search, User, Car, Image as ImageIcon } from "lucide-react";
 import { getTeachers } from "@/actions/teachers";
 import { getCars } from "@/actions/cars";
@@ -8,9 +8,14 @@ import TeacherDocsModal from "@/components/archive/TeacherDocsModal";
 import StaffDocsModal from "@/components/archive/StaffDocsModal";
 import CarDocsModal from "@/components/archive/CarDocsModal";
 import CarImagesModal from "@/components/archive/CarImagesModal";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
-export default function ArchivePage() {
-  const [activeTab, setActiveTab] = useState<"teachers" | "staff" | "cars" | "car_images">("teachers");
+function ArchiveContent() {
+  const searchParams = useSearchParams();
+  const selectedCenter = searchParams?.get('center') || 'Đại Phát';
+  const activeTab = searchParams?.get('tab') || 'teachers';
+
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryQuery, setCategoryQuery] = useState("all");
   const [docStatus, setDocStatus] = useState("all");
@@ -30,19 +35,19 @@ export default function ArchivePage() {
   const loadData = async () => {
     setLoading(true);
     if (activeTab === "teachers") {
-      const data = await getTeachers(1, 100, searchQuery, categoryQuery, docStatus, "Đại Phát", "Giáo viên");
+      const data = await getTeachers(1, 100, searchQuery, categoryQuery, docStatus, selectedCenter, "Giáo viên");
       setTeachers(data.data);
       setStats({ empty: data.emptyCount || 0, partial: data.partialCount || 0, full: data.fullCount || 0 });
     } else if (activeTab === "staff") {
-      const data = await getTeachers(1, 100, searchQuery, categoryQuery, docStatus, "Đại Phát", "Nhân viên");
+      const data = await getTeachers(1, 100, searchQuery, categoryQuery, docStatus, selectedCenter, "Nhân viên");
       setTeachers(data.data);
       setStats({ empty: data.emptyCount || 0, partial: data.partialCount || 0, full: data.fullCount || 0 });
     } else if (activeTab === "cars") {
-      const data = await getCars(1, 100, searchQuery, categoryQuery, "", docStatus, "Đại Phát", "docs");
+      const data = await getCars(1, 100, searchQuery, categoryQuery, "", docStatus, selectedCenter, "docs");
       setCars(data.data);
       setStats({ empty: data.emptyCount || 0, partial: data.partialCount || 0, full: data.fullCount || 0 });
     } else {
-      const data = await getCars(1, 100, searchQuery, categoryQuery, "", docStatus, "Đại Phát", "images");
+      const data = await getCars(1, 100, searchQuery, categoryQuery, "", docStatus, selectedCenter, "images");
       setCars(data.data);
       setStats({ empty: data.emptyCount || 0, partial: data.partialCount || 0, full: data.fullCount || 0 });
     }
@@ -52,16 +57,10 @@ export default function ArchivePage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const tab = params.get("tab");
-      if (tab === "staff") setActiveTab("staff");
-      else if (tab === "teachers") setActiveTab("teachers");
-      else if (tab === "cars") setActiveTab("cars");
-      else if (tab === "car_images") setActiveTab("car_images");
-      
       if (params.get("search")) setSearchQuery(params.get("search") || "");
       if (params.get("action") === "upload") setAutoOpenModal(true);
     }
-  }, []);
+  }, [activeTab, selectedCenter]);
 
   useEffect(() => {
     if (autoOpenModal && !loading) {
@@ -87,72 +86,48 @@ export default function ArchivePage() {
     }, 500);
 
     return () => clearTimeout(delayDebounceFn);
-  }, [activeTab, searchQuery, categoryQuery, docStatus]);
+  }, [activeTab, selectedCenter, searchQuery, categoryQuery, docStatus]);
 
   return (
     <div className="p-6 w-full space-y-6 animate-in fade-in zoom-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 opacity-60 pointer-events-none"></div>
-        <div className="relative z-10">
-          <h1 className="text-2xl font-black text-slate-800 flex items-center gap-3">
-            <div className="p-2.5 bg-indigo-100 rounded-xl">
-              <FolderOpen className="w-6 h-6 text-indigo-600" />
-            </div>
-            Lưu trữ Hồ sơ
-          </h1>
-          <p className="text-sm text-slate-500 mt-2 font-medium">
-            Quản lý và lưu trữ các loại giấy tờ của Giáo viên và Phương tiện (đã liên kết Google Drive)
-          </p>
-        </div>
-      </div>
-
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        {/* Tabs */}
-        <div className="flex items-center border-b border-slate-100 bg-slate-50/50 p-2 gap-2">
-          <button
-            onClick={() => { setActiveTab("teachers"); setSearchQuery(""); setCategoryQuery("all"); }}
-            className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all duration-300 ${
-              activeTab === "teachers"
-                ? "bg-white text-indigo-600 shadow-sm border border-slate-200/60"
-                : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-            }`}
-          >
-            <User className="w-4 h-4" />
-            Hồ sơ Giáo viên
-          </button>
-          <button
-            onClick={() => { setActiveTab("staff"); setSearchQuery(""); setCategoryQuery("all"); }}
-            className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all duration-300 ${
-              activeTab === "staff"
-                ? "bg-white text-emerald-600 shadow-sm border border-slate-200/60"
-                : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-            }`}
-          >
-            <User className="w-4 h-4" />
-            Hồ sơ Nhân viên
-          </button>
-          <button
-            onClick={() => { setActiveTab("cars"); setSearchQuery(""); setCategoryQuery("all"); }}
-            className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all duration-300 ${
-              activeTab === "cars"
-                ? "bg-white text-blue-600 shadow-sm border border-slate-200/60"
-                : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-            }`}
-          >
-            <Car className="w-4 h-4" />
-            Hồ sơ Phương tiện
-          </button>
-          <button
-            onClick={() => { setActiveTab("car_images"); setSearchQuery(""); setCategoryQuery("all"); }}
-            className={`flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all duration-300 ${
-              activeTab === "car_images"
-                ? "bg-white text-emerald-600 shadow-sm border border-slate-200/60"
-                : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-            }`}
-          >
-            <ImageIcon className="w-4 h-4" />
-            Hình ảnh Phương tiện
-          </button>
+        {/* Center Selection & Stats */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-100 bg-slate-50/50 p-4 gap-4">
+          <div className="flex items-center gap-2">
+            <Link 
+              href={`/archive?tab=${activeTab}&center=Đại Phát`} 
+              className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}`}
+            >
+              Đại Phát
+            </Link>
+            <Link 
+              href={`/archive?tab=${activeTab}&center=Tiến Thành`} 
+              className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}`}
+            >
+              Tiến Thành
+            </Link>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="bg-white border border-slate-200 px-4 py-2 rounded-xl flex items-center gap-2 shadow-sm">
+              <div className="w-3 h-3 rounded-full bg-slate-300"></div>
+              <span className="text-sm font-medium text-slate-600">
+                Chưa có HS: <strong className="text-slate-800">{stats.empty}</strong>
+              </span>
+            </div>
+            <div className="bg-amber-50 border border-amber-200 px-4 py-2 rounded-xl flex items-center gap-2 shadow-sm">
+              <div className="w-3 h-3 rounded-full bg-amber-400"></div>
+              <span className="text-sm font-medium text-amber-700">
+                Chưa đủ HS: <strong className="text-amber-900">{stats.partial}</strong>
+              </span>
+            </div>
+            <div className="bg-green-50 border border-green-200 px-4 py-2 rounded-xl flex items-center gap-2 shadow-sm">
+              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+              <span className="text-sm font-medium text-green-700">
+                Đủ HS: <strong className="text-green-900">{stats.full}</strong>
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Content */}
@@ -207,27 +182,6 @@ export default function ArchivePage() {
             </select>
           </div>
 
-          <div className="flex flex-wrap gap-4 mb-6">
-            <div className="bg-slate-50 border border-slate-200 px-4 py-2 rounded-xl flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-slate-300"></div>
-              <span className="text-sm font-medium text-slate-600">
-                Chưa có HS: <strong className="text-slate-800">{stats.empty}</strong>
-              </span>
-            </div>
-            <div className="bg-amber-50 border border-amber-200 px-4 py-2 rounded-xl flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-amber-400"></div>
-              <span className="text-sm font-medium text-amber-700">
-                Chưa đủ HS: <strong className="text-amber-900">{stats.partial}</strong>
-              </span>
-            </div>
-            <div className="bg-green-50 border border-green-200 px-4 py-2 rounded-xl flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-green-500"></div>
-              <span className="text-sm font-medium text-green-700">
-                Đủ HS: <strong className="text-green-900">{stats.full}</strong>
-              </span>
-            </div>
-          </div>
-
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
               {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -252,7 +206,7 @@ export default function ArchivePage() {
                       <img src={teacher.Avatar.includes('drive.google.com') ? `/api/proxy-image?url=${encodeURIComponent(teacher.Avatar)}` : teacher.Avatar} alt="Avatar" className="w-12 h-12 rounded-full object-cover border border-slate-200 shadow-sm group-hover:scale-105 transition-transform" />
                     ) : (
                       <div className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-black text-lg group-hover:scale-110 transition-transform">
-                        {teacher.HoTen.charAt(0)}
+                        {(teacher.HoTen || "?").charAt(0)}
                       </div>
                     )}
                     <div className="flex-1">
@@ -357,5 +311,13 @@ export default function ArchivePage() {
         onUpdate={loadData}
       />
     </div>
+  );
+}
+
+export default function ArchivePage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-slate-500">Đang tải dữ liệu...</div>}>
+      <ArchiveContent />
+    </Suspense>
   );
 }

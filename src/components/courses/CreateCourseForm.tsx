@@ -8,8 +8,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getConfigRates, getAvailableResources, createCourse, getCurrentCapacity } from '@/actions/courses';
-import { Check, Info, Loader2, Truck, UserCircle2, Activity } from 'lucide-react';
+import { Check, Info, Loader2, Truck, UserCircle2, Activity, Search } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 
 export default function CreateCourseForm() {
   const router = useRouter();
@@ -25,7 +26,7 @@ export default function CreateCourseForm() {
   const [formData, setFormData] = useState({
     TenKhoa: '',
     MaKhoa: '',
-    Hang: 'B SS',
+    Hang: 'B-SS',
     LuuLuong: 0,
     TrungTam: 'Đại Phát',
     NgayKhaiGiang: '',
@@ -43,6 +44,10 @@ export default function CreateCourseForm() {
   // Step 2 & 3 data
   const [selectedCars, setSelectedCars] = useState<string[]>([]);
   const [selectedTeachers, setSelectedTeachers] = useState<number[]>([]);
+  
+  const [searchCar, setSearchCar] = useState('');
+  const [searchStdCar, setSearchStdCar] = useState('');
+  const [searchTeacher, setSearchTeacher] = useState('');
   
   const [currentCapacity, setCurrentCapacity] = useState(0);
   
@@ -99,6 +104,10 @@ export default function CreateCourseForm() {
       alert(`Bạn cần chọn ít nhất ${requiredCount} giáo viên (đã chọn ${selectedTeachers.length}).`);
       return;
     }
+    if (!isMoto && selectedCars.length < requiredCount) {
+      alert(`Bạn cần chọn ít nhất ${requiredCount} xe (đã chọn ${selectedCars.length}).`);
+      return;
+    }
     setLoading(true);
     const res = await createCourse({
       ...formData,
@@ -107,27 +116,35 @@ export default function CreateCourseForm() {
     });
     setLoading(false);
     if (res.success) {
-      alert("Khởi tạo khóa học thành công! Chuyển sang bộ phận Tuyển sinh để nhập hồ sơ.");
-      if (res.hang === 'A1' || res.hang === 'A') {
-        router.push('/admissions/moto');
-      } else {
-        router.push('/admissions/oto');
-      }
+      alert("Khởi tạo khóa học thành công! Khóa học đang ở trạng thái chờ duyệt. Vui lòng chờ duyệt trước khi tuyển sinh.");
+      router.push('/courses');
     } else {
       alert("Lỗi: " + res.error);
     }
   };
 
   const toggleCar = (bienSo: string) => {
-    setSelectedCars(prev => 
-      prev.includes(bienSo) ? prev.filter(c => c !== bienSo) : [...prev, bienSo]
-    );
+    setSelectedCars(prev => {
+      if (prev.includes(bienSo)) return prev.filter(c => c !== bienSo);
+      if (prev.length >= requiredCount) {
+        if (!window.confirm(`Bạn đã chọn đủ ${requiredCount} xe. Bạn có chắc chắn muốn chọn thêm không?`)) {
+          return prev;
+        }
+      }
+      return [...prev, bienSo];
+    });
   };
 
   const toggleTeacher = (id: number) => {
-    setSelectedTeachers(prev => 
-      prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id]
-    );
+    setSelectedTeachers(prev => {
+      if (prev.includes(id)) return prev.filter(t => t !== id);
+      if (prev.length >= requiredCount) {
+        if (!window.confirm(`Bạn đã chọn đủ ${requiredCount} giáo viên. Bạn có chắc chắn muốn chọn thêm không?`)) {
+          return prev;
+        }
+      }
+      return [...prev, id];
+    });
   };
 
   // Group cars by ChuXe to show quota
@@ -145,8 +162,8 @@ export default function CreateCourseForm() {
 
   return (
     <Card className="w-full shadow-xl border-slate-200">
-      <CardHeader className="bg-indigo-600 text-white rounded-t-xl">
-        <div className="flex justify-between items-center">
+      <CardHeader className="bg-indigo-600 text-white rounded-t-xl space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
           <CardTitle className="text-xl flex items-center gap-2">
             {step === 1 && "Bước 1: Thông tin Khóa Đào tạo"}
             {step === 2 && "Bước 2: Phân bổ Phương tiện (Xe)"}
@@ -154,7 +171,7 @@ export default function CreateCourseForm() {
           </CardTitle>
           
           {step === 1 && (
-            <div className="flex items-center gap-2 bg-indigo-700/50 p-2 rounded-lg">
+            <div className="flex items-center gap-2 bg-indigo-700/50 p-2 rounded-lg self-start sm:self-auto">
               <span className="text-sm font-medium">Trung tâm:</span>
               <select
                 value={formData.TrungTam}
@@ -166,6 +183,37 @@ export default function CreateCourseForm() {
               </select>
             </div>
           )}
+        </div>
+
+        {/* Thanh tiến trình 3 bước */}
+        <div className="grid grid-cols-3 gap-2 pt-1">
+          {[
+            { num: 1, label: "1. Thông tin khóa", hidden: false },
+            { num: 2, label: isMoto ? "2. Xe (Bỏ qua cho Mô tô)" : `2. Chọn Xe (${selectedCars.length}/${requiredCount})`, hidden: false },
+            { num: 3, label: `3. Chọn Giáo viên (${selectedTeachers.length}/${requiredCount})`, hidden: false },
+          ].map((s) => {
+            const isCurrent = step === s.num;
+            const isDone = step > s.num || (s.num === 2 && isMoto && step === 3);
+            return (
+              <div
+                key={s.num}
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 border transition-all ${
+                  isCurrent
+                    ? "bg-white text-indigo-700 border-white shadow-sm"
+                    : isDone
+                      ? "bg-indigo-500/60 text-white border-indigo-400/50"
+                      : "bg-indigo-700/40 text-indigo-200 border-indigo-500/30"
+                }`}
+              >
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] shrink-0 ${
+                  isCurrent ? "bg-indigo-600 text-white" : isDone ? "bg-emerald-400 text-slate-900" : "bg-indigo-800 text-indigo-200"
+                }`}>
+                  {isDone ? "✓" : s.num}
+                </span>
+                <span className="truncate">{s.label}</span>
+              </div>
+            );
+          })}
         </div>
       </CardHeader>
       
@@ -236,7 +284,7 @@ export default function CreateCourseForm() {
             </div>
 
 
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
                 <Label>Mã Khóa <span className="text-red-500">*</span></Label>
                 <Input value={formData.MaKhoa} onChange={e => setFormData({...formData, MaKhoa: e.target.value})} placeholder="VD: 79106K26B0106" />
@@ -270,7 +318,7 @@ export default function CreateCourseForm() {
               </div>
             </div>
             
-            <div className="grid grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
                 <Label>Lưu lượng (Số HV) <span className="text-red-500">*</span></Label>
                 <Input type="number" value={formData.LuuLuong || ''} onChange={e => setFormData({...formData, LuuLuong: parseInt(e.target.value) || 0})} />
@@ -288,7 +336,7 @@ export default function CreateCourseForm() {
 
             <div className="bg-slate-50 p-4 rounded-lg border border-slate-200">
               <h4 className="font-semibold text-slate-700 mb-4">Lịch trình chi tiết (Tuỳ chọn)</h4>
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-2"><Label>Lý thuyết Bắt đầu</Label><Input type="date" value={formData.LtBD} onChange={e=>setFormData({...formData, LtBD:e.target.value})} /></div>
                 <div className="space-y-2"><Label>Lý thuyết Kết thúc</Label><Input type="date" value={formData.LtKT} onChange={e=>setFormData({...formData, LtKT:e.target.value})} /></div>
                 <div className="space-y-2"><Label>Sa hình Bắt đầu</Label><Input type="date" value={formData.ShBD} onChange={e=>setFormData({...formData, ShBD:e.target.value})} /></div>
@@ -304,7 +352,7 @@ export default function CreateCourseForm() {
               </div>
             </div>
             
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                <div className="space-y-2">
                 <Label>Ngày Tốt nghiệp dự kiến</Label>
                 <Input type="date" value={formData.NgayTotNghiep} onChange={e => setFormData({...formData, NgayTotNghiep: e.target.value})} />
@@ -327,12 +375,131 @@ export default function CreateCourseForm() {
               </AlertDescription>
             </Alert>
             
+            <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-72">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
+                  <Input
+                    placeholder="Tìm biển số xe..."
+                    className="pl-9"
+                    value={searchCar}
+                    onChange={e => setSearchCar(e.target.value)}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const availableCompatible = resources.cars
+                      .filter(c => c.isCompatible && !c.ActiveCourseName)
+                      .map(c => c.BienSo);
+                    const fallbackCompatible = resources.cars
+                      .filter(c => c.isCompatible)
+                      .map(c => c.BienSo);
+                    const pool = availableCompatible.length >= requiredCount ? availableCompatible : fallbackCompatible;
+                    setSelectedCars(pool.slice(0, requiredCount));
+                  }}
+                  className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
+                >
+                  Chọn nhanh đủ {requiredCount} xe
+                </Button>
+                {selectedCars.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedCars([])}
+                    className="text-slate-500 hover:text-rose-600"
+                  >
+                    Bỏ chọn hết
+                  </Button>
+                )}
+              </div>
+              
+              {courseType === 'OTO' && formData.Hang !== 'B-TD' && (
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" className="border-indigo-200 text-indigo-700 bg-indigo-50 font-semibold hover:bg-indigo-100">
+                      Chọn thêm xe B-STD
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-3xl p-6 bg-white">
+                    <DialogHeader className="mb-2">
+                      <DialogTitle className="text-xl text-indigo-900">Chọn thêm xe B-STD cho khóa {formData.Hang}</DialogTitle>
+                    </DialogHeader>
+                    
+                    <div className="relative w-full mb-4">
+                      <Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
+                      <Input
+                        placeholder="Tìm kiếm biển số xe B-STD..."
+                        className="pl-10 py-5 bg-slate-50 border-slate-200 focus:bg-white"
+                        value={searchStdCar}
+                        onChange={e => setSearchStdCar(e.target.value)}
+                      />
+                    </div>
+                    
+                    <div className="overflow-y-auto max-h-[400px] pr-3 overscroll-contain">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pb-4">
+                        {resources.cars
+                          .filter(car => car.HangXe === 'B (STD)')
+                          .filter(car => searchStdCar.trim() === '' || car.BienSo.toLowerCase().includes(searchStdCar.toLowerCase().trim()))
+                          .sort((a, b) => {
+                            if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
+                            if (a.ActiveCourseName && !b.ActiveCourseName) return 1;
+                            return 0;
+                          })
+                          .map(car => {
+                            const isSelected = selectedCars.includes(car.BienSo);
+                            const isBusy = !!car.ActiveCourseName;
+                            return (
+                              <div 
+                                key={`std-${car.BienSo}`}
+                                onClick={() => toggleCar(car.BienSo)}
+                                className={`p-3 border rounded-xl flex items-start gap-3 transition-all ${
+                                  isSelected ? 'border-indigo-600 bg-indigo-50 shadow-sm' : 
+                                  'hover:border-slate-400 cursor-pointer'
+                                }`}
+                              >
+                                <div className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}`}>
+                                  {isSelected && <Check className="w-3 h-3" />}
+                                </div>
+                                <div className="flex-1">
+                                  <div className="font-bold flex items-center gap-2 text-sm text-black">
+                                    <Truck className="w-4 h-4 text-black" />
+                                    {car.BienSo}
+                                  </div>
+                                  <div className="text-xs text-black mt-1">Chủ xe: {car.ChuXe || 'Không rõ'}</div>
+                                  <div className="text-xs text-black mt-1">Hạn phí DAT: <strong className="text-black">{car.HanPhiDAT || '-'}</strong> | Hạn GPXTL: <strong className="text-black">{car.HanGPTL || '-'}</strong></div>
+                                  {isBusy && <div className="text-xs font-semibold text-rose-600 mt-1">Đang bận: {car.ActiveCourseName}</div>}
+                                </div>
+                              </div>
+                            );
+                          })
+                        }
+                      </div>
+                    </div>
+                    
+                    <div className="pt-4 border-t border-slate-100 flex justify-end">
+                      <DialogClose asChild>
+                        <Button className="bg-indigo-600 hover:bg-indigo-700 text-white px-6">
+                          Xong
+                        </Button>
+                      </DialogClose>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              )}
+            </div>
+            
             <div className="flex gap-6">
               <div className="flex-1 max-h-[500px] overflow-y-auto pr-2">
                 <div className="grid grid-cols-2 gap-3">
                   {resources.cars
-                    // B-SS and C1 must match. B-TD is flexible.
+                    .filter(car => car.isCompatible || selectedCars.includes(car.BienSo)) // Show compatible OR explicitly selected ones (from popup)
+                    .filter(car => searchCar.trim() === '' || car.BienSo.toLowerCase().includes(searchCar.toLowerCase().trim()))
                     .sort((a, b) => {
+                      // Sort available cars to the top (those without an ActiveCourseName)
                       if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
                       if (a.ActiveCourseName && !b.ActiveCourseName) return 1;
                       return 0;
@@ -404,10 +571,51 @@ export default function CreateCourseForm() {
               </AlertDescription>
             </Alert>
             
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <div className="relative w-72">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
+                <Input
+                  placeholder="Tìm tên giáo viên..."
+                  className="pl-9"
+                  value={searchTeacher}
+                  onChange={e => setSearchTeacher(e.target.value)}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const eligible = resources.teachers.filter(
+                    gv => !isMoto || gv.HangGPLX === 'A' || gv.HangGPLX === 'A1'
+                  );
+                  const freeEligible = eligible.filter(gv => !gv.ActiveCourseName).map(gv => gv.Id);
+                  const allEligible = eligible.map(gv => gv.Id);
+                  const pool = freeEligible.length >= requiredCount ? freeEligible : allEligible;
+                  setSelectedTeachers(pool.slice(0, requiredCount));
+                }}
+                className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
+              >
+                Chọn nhanh đủ {requiredCount} GV
+              </Button>
+              {selectedTeachers.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedTeachers([])}
+                  className="text-slate-500 hover:text-rose-600"
+                >
+                  Bỏ chọn hết
+                </Button>
+              )}
+            </div>
+            
             <div className="max-h-[500px] overflow-y-auto pr-2">
               <div className="grid grid-cols-3 gap-3">
                 {resources.teachers
                   .filter(gv => !isMoto || gv.HangGPLX === 'A' || gv.HangGPLX === 'A1')
+                  .filter(gv => searchTeacher.trim() === '' || gv.HoTen.toLowerCase().includes(searchTeacher.toLowerCase().trim()))
                   .sort((a, b) => {
                     if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
                     if (a.ActiveCourseName && !b.ActiveCourseName) return 1;

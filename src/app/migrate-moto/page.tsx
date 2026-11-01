@@ -135,10 +135,10 @@ export default function MigrateMotoPage() {
         reader.onload = (event) => {
             const text = event.target?.result as string;
             if (text) {
-                const images: Record<string, string> = {};
+                const images: Record<string, any> = {};
                 
                 // Find all student blocks (NGUOI_LX or HOC_VIEN)
-                const blockRegex = /<(NGUOI_LX|HOC_VIEN|HOCVIEN)\b[^>]*>(.*?)<\/\1>/gis;
+                const blockRegex = /<(NGUOI_LX|HOC_VIEN|HOCVIEN)\b[^>]*>([\s\S]*?)<\/\1>/gi;
                 let match;
                 
                 // Use setTimeout to avoid freezing the UI completely
@@ -162,7 +162,7 @@ export default function MigrateMotoPage() {
                                     // Decode JP2 to JPG immediately
                                     if (base64.startsWith("AAAADGpQICA") || base64.startsWith("0000000c6a502020")) {
                                         // Polyfill Buffer methods for jpeg2000 if needed (because browser slice may return Uint8Array)
-                                        if (typeof Uint8Array.prototype.readUInt16BE !== 'function') {
+                                        if (typeof (Uint8Array.prototype as any).readUInt16BE !== 'function') {
                                             (Uint8Array.prototype as any).readUInt16BE = function(offset = 0) {
                                                 return (this[offset] << 8) | this[offset + 1];
                                             };
@@ -387,15 +387,8 @@ export default function MigrateMotoPage() {
     };
 
     return (
-        <div className="p-8">
+        <div className="p-4 sm:p-8">
             <div className="max-w-5xl mx-auto space-y-6">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight">Chuyển dữ liệu XML Moto</h1>
-                    <p className="text-muted-foreground mt-2">
-                        Công cụ giúp đồng bộ dữ liệu học viên từ hệ thống XML Moto mới sang CSDL cũ theo mã khóa học.
-                    </p>
-                </div>
-
                 <Card className="shadow-sm border-slate-200">
                     <CardHeader className="bg-slate-50/50 border-b border-slate-100">
                         <CardTitle className="text-lg">Map Mã Khóa Học</CardTitle>
@@ -419,10 +412,10 @@ export default function MigrateMotoPage() {
                                     </Button>
                                 )}
                                 
-                                <div className="grid grid-cols-2 gap-8 pr-10">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-8 sm:pr-10">
                                     {/* Source Column */}
                                     <div className="space-y-3">
-                                        <label className="text-sm font-semibold text-slate-800 flex items-center justify-between">
+                                        <label className="text-sm font-semibold text-slate-800 flex flex-wrap items-center justify-between gap-2">
                                             <span>
                                                 Mã khóa học (Nguồn - XML)
                                                 {m.oldCourse.trim() && imageStatus[m.oldCourse.trim()] && (
@@ -459,7 +452,7 @@ export default function MigrateMotoPage() {
 
                                     {/* Dest Column */}
                                     <div className="space-y-3">
-                                        <label className="text-sm font-semibold text-slate-800 flex items-center justify-between">
+                                        <label className="text-sm font-semibold text-slate-800 flex flex-wrap items-center justify-between gap-2">
                                             Mã khóa học (Đích - CSDL cũ)
                                             <Button 
                                                 variant="outline" 

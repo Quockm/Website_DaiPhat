@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Trash2, BookOpen, AlertCircle, Search } from "lucide-react";
+import { Trash2, AlertCircle, Search } from "lucide-react";
 
 function formatDate(dateStr: string) {
   if (!dateStr) return "";
@@ -89,15 +89,7 @@ export default function LogbookPage() {
 
   return (
     <div className="p-6 w-full space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-            <BookOpen className="w-6 h-6 text-blue-600" />
-            Quản Lý Sổ Sách & In Ấn
-          </h1>
-          <p className="text-slate-500 mt-1">Lịch sử xuất và in các biểu mẫu, hợp đồng, quyết định</p>
-        </div>
-        
+      <div className="flex justify-end">
         <div className="relative">
           <Search className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input 

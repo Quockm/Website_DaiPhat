@@ -155,7 +155,8 @@ export default function StudentListClient() {
                 <th className="px-4 py-3 font-medium">Người nộp</th>
                 <th className="px-4 py-3 font-medium">Khóa học</th>
                 <th className="px-4 py-3 font-medium">Hạng</th>
-                <th className="px-4 py-3 font-medium text-right">Tài chính</th>
+                <th className="px-4 py-3 font-medium text-center">Thanh Toán</th>
+                <th className="px-4 py-3 font-medium text-center">HD</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -204,18 +205,11 @@ export default function StudentListClient() {
                         <div className="text-xs text-slate-500">{student.trungTam}</div>
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-700">{student.hangXe || '-'}</td>
-                      <td className="px-4 py-3 text-right">
-                        {student.tienThu > 0 && (
-                          <div className="text-xs font-medium text-emerald-600">
-                            Thu: {student.tienThu.toLocaleString('en-US')}
-                          </div>
-                        )}
-                        {student.conNo > 0 && (
-                          <div className="text-xs font-medium text-red-600">
-                            Nợ: {student.conNo.toLocaleString('en-US')}
-                          </div>
-                        )}
-                        {!student.tienThu && !student.conNo && '-'}
+                      <td className="px-4 py-3 text-center text-emerald-600 font-bold">
+                        {student.tienThu === 'Đã thanh toán' || student.tienThu === '1' || student.daNop > 0 || parseInt(student.tienThu) > 0 ? '✓' : ''}
+                      </td>
+                      <td className="px-4 py-3 text-center text-indigo-600 font-bold">
+                        {student.hinhThucThu === 'Đã nộp HD' || student.hinhThucThu === '1' ? '✓' : ''}
                       </td>
                     </tr>
                   )

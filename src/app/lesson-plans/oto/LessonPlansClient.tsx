@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, Upload, Printer, Download, Search, Loader2, Eye, Calendar, Clock } from "lucide-react";
+import { FileText, Upload, Printer, Loader2, Eye, Calendar } from "lucide-react";
 
 type Props = {
   courses: { MaKhoa: string, Hang: string }[];
 }
 
-import { getStudents, getAppKhoaInfo } from "@/actions/students";
+import { getStudents, getAppKhoaInfo, updateStudentField } from "@/actions/students";
 
 export default function LessonPlansClient({ courses }: Props) {
   const [selectedCourse, setSelectedCourse] = useState("");
@@ -52,22 +52,45 @@ export default function LessonPlansClient({ courses }: Props) {
   useEffect(() => {
     if (selectedCourse) {
       fetchStudents(selectedCourse);
-      autoSelectTemplates(selectedCourse, category);
       fetchCourseDates(selectedCourse);
     } else {
       setStudents([]);
       setDatRecords({});
       setC1BD(""); setC1KT(""); setC2BD(""); setC2KT(""); setC3BD(""); setC3KT("");
+      setWordTemplate("");
+      setExcelTemplate("");
     }
   }, [selectedCourse]);
+
+  useEffect(() => {
+    if (!selectedCourse) return;
+    const courseMeta = courses.find(c => c.MaKhoa === selectedCourse);
+    autoSelectTemplates(selectedCourse, category, courseMeta?.Hang || "");
+  }, [selectedCourse, category, courses]);
+
+  const normalizeDate = (value?: string | null) => {
+    if (!value) return "";
+    return String(value).trim().replace(/-/g, "/");
+  };
 
   const fetchCourseDates = async (courseId: string) => {
     try {
       const info = await getAppKhoaInfo(courseId);
-      if (info) {
-        if (info.NgayKhaiGiang) setC1BD(info.NgayKhaiGiang.replace(/-/g, '/'));
-        if (info.NgayBeGiang) setC3KT(info.NgayBeGiang.replace(/-/g, '/'));
-      }
+      if (!info) return;
+
+      const ltBD = normalizeDate(info.LtBD) || normalizeDate(info.NgayKhaiGiang);
+      const ltKT = normalizeDate(info.LtKT);
+      const shBD = normalizeDate(info.ShBD);
+      const shKT = normalizeDate(info.ShKT);
+      const datBD = normalizeDate(info.DatBD);
+      const datKT = normalizeDate(info.DatKT) || normalizeDate(info.NgayBeGiang);
+
+      setC1BD(ltBD);
+      setC1KT(ltKT);
+      setC2BD(shBD);
+      setC2KT(shKT);
+      setC3BD(datBD);
+      setC3KT(datKT);
     } catch (e) {
       console.error(e);
     }
@@ -107,30 +130,37 @@ export default function LessonPlansClient({ courses }: Props) {
     if (days) setC3Ngay(days);
   }, [c3BD, c3KT]);
 
-  const autoSelectTemplates = (course: string, cat: string) => {
-    let hang = cat.toUpperCase();
+  const autoSelectTemplates = (course: string, cat: string, hangFromCourse = "") => {
+    // Prefer Hang from course (B-SS / B-TD / C1...) over broad category filter (B/C)
+    const hang = `${hangFromCourse || ""} ${cat !== "ALL" ? cat : ""}`.trim().toUpperCase();
+    const hangTokens = hang.split(/[\s/_-]+/).filter(Boolean);
+    const code = course.toUpperCase();
     let wordTpl = "";
     let excelTpl = "";
-    
-    if (course.includes("C1") && !course.includes("C1-C")) {
-      wordTpl = "GA C1 - 6hv.docx";
-      excelTpl = "STD C1 - 6HV .xlsx";
-    } else if (course.includes("B01") || course.includes("B1") || course.includes("STĐ")) {
-      wordTpl = "GA B(STĐ).docx";
-      excelTpl = "STD B (STĐ).xlsx";
-    } else if (course.includes("B2") || course.includes("B")) {
-      wordTpl = "GA B.docx";
-      excelTpl = "STD B.xlsx";
-    } else if (course.includes("C1-C") || course.includes("C")) {
+
+    if (hang.includes("C1-C") || hangTokens.includes("C") || code.includes("C1-C")) {
       wordTpl = "GA C1-C.docx";
       excelTpl = "STD C1-C.xlsx";
-    } else if (course.includes("A1")) {
+    } else if (hang.includes("C1") || code.includes("C1")) {
+      wordTpl = "GA C1 - 6hv.docx";
+      excelTpl = "STD C1 - 6HV .xlsx";
+    } else if (
+      hang.includes("B01") || hang.includes("B1") || hang.includes("STĐ") || hang.includes("STD") || hang.includes("SS") ||
+      code.includes("B01") || code.includes("STĐ")
+    ) {
+      wordTpl = "GA B(STĐ).docx";
+      excelTpl = "STD B (STĐ).xlsx";
+    } else if (hang.includes("B") || code.includes("B")) {
+      wordTpl = "GA B.docx";
+      excelTpl = "STD B.xlsx";
+    } else if (hang.includes("A1") || code.includes("A1")) {
       wordTpl = "GA A1m.docx";
       excelTpl = "SLL A1m.xlsx";
-    } else if (course.includes("A")) {
+    } else if (hang.includes("A") || code.includes("A")) {
       wordTpl = "GA Am.docx";
       excelTpl = "SLL Am.xlsx";
     }
+
     setWordTemplate(wordTpl);
     setExcelTemplate(excelTpl);
   };
@@ -154,6 +184,31 @@ export default function LessonPlansClient({ courses }: Props) {
 
     setUploadingStatus(prev => ({ ...prev, [idx]: 'processing' }));
     
+    // Auto-upload file as DT_DAT for this student to avoid uploading twice
+    try {
+      const student = students[idx];
+      if (student) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("objectId", `HV_${student.CCCD || student.MaDK}`);
+        formData.append("docType", "DT_DAT");
+        formData.append("courseCode", student.MaKhoa || selectedCourse);
+
+        fetch("/api/upload", {
+          method: "POST",
+          body: formData,
+        }).then(res => res.json()).then(data => {
+          if (data.success && data.webViewLink) {
+            const currentUrls = student.DT_DAT || "";
+            const updatedValue = currentUrls && currentUrls.trim() !== '' ? currentUrls + "," + data.webViewLink : data.webViewLink;
+            updateStudentField(student.MaDK, 'DT_DAT', updatedValue).catch(console.error);
+          }
+        }).catch(console.error);
+      }
+    } catch (err) {
+      console.error("Auto-upload DAT failed", err);
+    }
+
     if (file.name.toLowerCase().endsWith('.csv')) {
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -334,9 +389,10 @@ export default function LessonPlansClient({ courses }: Props) {
     if (!wordTemplate) return alert("Vui lòng chọn file mẫu Word");
     setExportingWord(true);
     try {
+      const courseHang = courses.find(c => c.MaKhoa === selectedCourse)?.Hang || "";
       const payload = {
         ma_khoa: selectedCourse,
-        hang: category === "ALL" ? "B2" : category,
+        hang: category !== "ALL" ? category : (courseHang || "B"),
         template: wordTemplate,
         c1: { bd: c1BD, kt: c1KT, soNgay: c1Ngay },
         c2: { bd: c2BD, kt: c2KT, soNgay: c2Ngay },
@@ -396,14 +452,7 @@ export default function LessonPlansClient({ courses }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Tự động hóa: Giáo án & Sổ theo dõi</h1>
-          <p className="text-slate-600 mt-2 text-base font-medium">Xuất biểu mẫu Báo cáo, Giáo án Word và Sổ thực hành Excel tự động.</p>
-        </div>
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card className="bg-white shadow-sm border-slate-200">
           <CardHeader className="bg-slate-50/80 border-b border-slate-100 py-4">
             <CardTitle className="text-sm font-bold text-slate-700 uppercase">1. Cấu hình Khóa học & Chặng</CardTitle>
@@ -526,7 +575,7 @@ export default function LessonPlansClient({ courses }: Props) {
                   <option value="SLL Am.xlsx">SLL Am.xlsx</option>
                 </select>
                 <button disabled={exportingExcel} onClick={handleExportExcel} className="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-sm transition-colors text-sm disabled:opacity-50 min-w-32 justify-center">
-                  {exportingExcel ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} {exportingExcel ? "Đang nén ZIP" : "Xuất Excel"}
+                  {exportingExcel ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} {exportingExcel ? "Đang xử lý" : "Xuất Excel"}
                 </button>
               </div>
             </div>

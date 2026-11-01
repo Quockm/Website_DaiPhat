@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { getStudents, getCourseInfo } from "@/actions/students";
 import { getTeachers } from "@/actions/teachers";
-import { Download, Search, AlertCircle, FileText, Calendar, Users, GraduationCap, Map, Settings, Archive } from "lucide-react";
+import { Download, Search, AlertCircle, FileText, Calendar, Users, Map, Settings, Archive } from "lucide-react";
 
 export default function MotoLessonPlansClient({ courses }: { courses: { MaKhoa: string, Hang: string }[] }) {
   const [category, setCategory] = useState("A1");
@@ -335,17 +335,7 @@ export default function MotoLessonPlansClient({ courses }: { courses: { MaKhoa: 
 
   return (
     <div className="flex-1 bg-slate-50/50 flex flex-col h-screen overflow-hidden">
-      <div className="bg-white border-b border-slate-200 px-8 py-5 shrink-0 flex items-center justify-between sticky top-0 z-10">
-        <div className="flex items-center gap-3">
-          <div className="bg-indigo-600/10 p-2 rounded-xl">
-            <GraduationCap className="w-6 h-6 text-indigo-600" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-800">Tự động hóa Giáo án (MÔ TÔ)</h1>
-            <p className="text-sm text-slate-500 font-medium">Xuất giáo án, sổ lên lớp hạng A1, A, A2</p>
-          </div>
-        </div>
-        
+      <div className="bg-white border-b border-slate-200 px-8 py-5 shrink-0 flex items-center justify-end sticky top-0 z-10">
         <div className="flex gap-3">
           <button 
             disabled={!selectedCourse || exportingWord}

@@ -53,3 +53,13 @@ public/uploads/
 scratch/
 createPrintLogs.js
 get_schema.js
+
+# IDE / editor workspace state
+.vs/
+
+# python cache
+__pycache__/
+*.pyc
+
+# scratch/debug output
+tar_error.txt

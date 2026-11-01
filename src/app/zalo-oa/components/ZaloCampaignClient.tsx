@@ -24,7 +24,11 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
     dia_diem_thi: "1968/10 Lê Quang Đạo, Ấp 10, Hóc Môn, Hồ Chí Minh",
     ten_san_thi: "Trung tâm SHLX Hóc Môn",
     thoi_gian_tap_trung: "06:30 15/08/2026",
-    ngay_ket_thuc_lt: "" // For OTO Stage 2 Auto-schedule
+    ngay_ket_thuc_lt: "", // For OTO Stage 2 Auto-schedule
+    oto_ngay_bat_dau: "",
+    oto_ngay_ket_thuc: "",
+    oto_ten_khoa_hoc: "",
+    oto_hang: ""
   });
 
   const handleCourseChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -51,6 +55,14 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
         return { ...s, sendStatus: status, errorDetail: '' };
       });
       setStudents(stds);
+      
+      setParams(p => ({
+        ...p,
+        oto_ngay_bat_dau: data.course.khaiGiang || "",
+        oto_ngay_ket_thuc: data.course.beGiang || "",
+        oto_ten_khoa_hoc: data.course.name || "",
+        oto_hang: data.course.hang || ""
+      }));
     }
   };
 
@@ -80,16 +92,21 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
 
       const payloadData = {
         ten_hoc_vien: std.name,
-        ten_khoa_hoc: courseInfo.name,
+        ngay_bat_dau: params.oto_ngay_bat_dau || courseInfo.khaiGiang,
+        ngay_ket_thuc: params.oto_ngay_ket_thuc || courseInfo.beGiang,
+        ten_khoa_hoc: params.oto_ten_khoa_hoc || courseInfo.name,
+        cccd: std.cccd,
+        hang: params.oto_hang || courseInfo.hang,
+
+        // --- Bổ sung thêm các biến cũ đề phòng mẫu MOTO sử dụng ---
         ngay_khai_giang: courseInfo.khaiGiang,
         dia_diem_hoc: params.dia_diem_hoc,
         hang_dao_tao: courseInfo.hang,
         ngay_be_giang: courseInfo.beGiang,
-        ngay_cap_gxn: courseInfo.satHach, // Note: using satHach as cap_gxn like original logic or can be updated
+        ngay_cap_gxn: courseInfo.satHach,
         dia_diem_thi: params.dia_diem_thi,
         thoi_gian_tap_trung: params.thoi_gian_tap_trung,
         ten_san_thi: params.ten_san_thi,
-        cccd: std.cccd,
         ngay_sinh: std.dob
       };
 
@@ -121,16 +138,6 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
-          <div className={`p-2 rounded-lg ${campaignType === 'MOTO' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
-            <Send className="w-6 h-6" />
-          </div>
-          Chiến dịch Zalo ZNS {campaignType === 'MOTO' ? 'Mô Tô' : 'Ô Tô'}
-        </h1>
-        <p className="text-slate-600 mt-2 text-base font-medium">Chọn khóa học và gửi thông báo lịch học/thi qua Zalo tự động.</p>
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="shadow-md border-slate-200 lg:col-span-1 h-fit">
           <CardHeader className="bg-slate-50 border-b border-slate-100">
@@ -154,42 +161,66 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
               </select>
             </div>
             
-            <hr className="border-slate-200" />
+            {campaignType === 'MOTO' && <hr className="border-slate-200" />}
             
             <div className="space-y-3">
-              <h3 className="text-sm font-bold text-slate-800">Tham số cố định (Dùng cho mẫu)</h3>
+              {campaignType === 'MOTO' && <h3 className="text-sm font-bold text-slate-800">Tham số cố định (Dùng cho mẫu)</h3>}
               
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-600">Địa điểm học</label>
-                <input name="dia_diem_hoc" value={params.dia_diem_hoc} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-600">Địa điểm thi</label>
-                <input name="dia_diem_thi" value={params.dia_diem_thi} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-600">Tên sân thi</label>
-                <input name="ten_san_thi" value={params.ten_san_thi} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-600">Thời gian tập trung</label>
-                <input name="thoi_gian_tap_trung" value={params.thoi_gian_tap_trung} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
-              </div>
+              {campaignType === 'MOTO' && (
+                <>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Địa điểm học</label>
+                    <input name="dia_diem_hoc" value={params.dia_diem_hoc} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Địa điểm thi</label>
+                    <input name="dia_diem_thi" value={params.dia_diem_thi} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Tên sân thi</label>
+                    <input name="ten_san_thi" value={params.ten_san_thi} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Thời gian tập trung</label>
+                    <input name="thoi_gian_tap_trung" value={params.thoi_gian_tap_trung} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                  </div>
+                </>
+              )}
               
               {campaignType === 'OTO' && (
-                <div className="space-y-1 mt-4 p-3 bg-indigo-50 border border-indigo-100 rounded-lg">
-                  <label className="text-xs font-bold text-indigo-800">Ngày kết thúc Lý thuyết (Để tự động gửi Giai đoạn 2)</label>
-                  <input 
-                    type="datetime-local" 
-                    name="ngay_ket_thuc_lt" 
-                    value={params.ngay_ket_thuc_lt} 
-                    onChange={handleParamChange} 
-                    className="w-full p-2 border border-indigo-200 rounded-md text-sm focus:ring-2 focus:ring-indigo-500" 
-                  />
-                  <p className="text-xs text-indigo-600 mt-1">
-                    Sau khi GĐ1 được gửi, học viên sẽ được đưa vào hàng đợi chờ tới giờ này để tự động gửi mẫu GĐ2.
-                  </p>
-                </div>
+                <>
+                  <h3 className="text-sm font-bold text-slate-800">Dữ liệu mẫu tin nhắn Ô Tô</h3>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Tên khóa học</label>
+                    <input name="oto_ten_khoa_hoc" value={params.oto_ten_khoa_hoc} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Hạng</label>
+                    <input name="oto_hang" value={params.oto_hang} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Ngày bắt đầu</label>
+                    <input name="oto_ngay_bat_dau" value={params.oto_ngay_bat_dau} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Ngày kết thúc</label>
+                    <input name="oto_ngay_ket_thuc" value={params.oto_ngay_ket_thuc} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                  </div>
+
+                  <div className="space-y-1 mt-4 p-3 bg-indigo-50 border border-indigo-100 rounded-lg">
+                    <label className="text-xs font-bold text-indigo-800">Ngày kết thúc Lý thuyết (Để tự động gửi Giai đoạn 2 - Nếu còn dùng)</label>
+                    <input 
+                      type="datetime-local" 
+                      name="ngay_ket_thuc_lt" 
+                      value={params.ngay_ket_thuc_lt} 
+                      onChange={handleParamChange} 
+                      className="w-full p-2 border border-indigo-200 rounded-md text-sm focus:ring-2 focus:ring-indigo-500" 
+                    />
+                    <p className="text-xs text-indigo-600 mt-1">
+                      Sau khi GĐ1 được gửi, học viên sẽ được đưa vào hàng đợi chờ tới giờ này để tự động gửi mẫu GĐ2.
+                    </p>
+                  </div>
+                </>
               )}
             </div>
 

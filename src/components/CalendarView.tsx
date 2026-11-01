@@ -3,7 +3,7 @@ import React from "react";
 
 import { useState, useEffect, useRef } from "react";
 import { X, Maximize, Minimize, Activity } from "lucide-react";
-import { getCurrentCapacity } from "@/actions/courses";
+import Link from "next/link";
 
 type Course = {
   id: string;
@@ -22,17 +22,33 @@ type Course = {
   dat?: { bd: string; kt: string };
 };
 
-export default function CalendarView({ initialCourses, initialSchedules = [], initialDats = [] }: { initialCourses: Course[], initialSchedules?: any[], initialDats?: any[] }) {
+export default function CalendarView({ 
+  initialCourses, 
+  initialSchedules = [], 
+  initialDats = [],
+  selectedCenter = 'Đại Phát',
+  currentCapacity = 0,
+  currentMotoCapacity = 0
+}: { 
+  initialCourses: Course[], 
+  initialSchedules?: any[], 
+  initialDats?: any[],
+  selectedCenter?: string,
+  currentCapacity?: number,
+  currentMotoCapacity?: number
+}) {
   const [viewDate, setViewDate] = useState(new Date());
   const [selectedEvent, setSelectedEvent] = useState<{ course?: Course, schedule?: any, phase: string } | null>(null);
   
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [currentCapacity, setCurrentCapacity] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
-  const maxCapacity = 1000;
+  const maxCapacity = selectedCenter === 'Tiến Thành' ? 1000 : 1000;
+  const maxMotoCapacity = selectedCenter === 'Tiến Thành' ? 500 : 726;
   
+  const capacityPercentage = Math.round((currentCapacity / maxCapacity) * 100);
+  const capacityMotoPercentage = Math.round((currentMotoCapacity / maxMotoCapacity) * 100);
+
   useEffect(() => {
-    getCurrentCapacity('Đại Phát').then(setCurrentCapacity);
     
     const handleFullscreenChange = () => {
       setIsFullscreen(!!document.fullscreenElement);
@@ -230,7 +246,7 @@ export default function CalendarView({ initialCourses, initialSchedules = [], in
   
   // Empty cells for days before the 1st
   for (let i = 0; i < firstDayOfMonth; i++) {
-    gridCells.push(<div key={`empty-${i}`} className="min-h-[120px] bg-slate-50 border border-slate-200"></div>);
+    gridCells.push(<div key={`empty-${i}`} className="min-h-[4.5rem] min-w-0 overflow-hidden bg-slate-50 border border-slate-200"></div>);
   }
   
   // Actual days
@@ -239,61 +255,68 @@ export default function CalendarView({ initialCourses, initialSchedules = [], in
     const events = getEventsForDay(d);
     
     gridCells.push(
-      <div key={`day-${d}`} className={`min-h-[140px] border p-1 flex flex-col relative ${isToday ? 'bg-red-50/50 border-red-500 shadow-[inset_0_0_10px_rgba(239,68,68,0.2)] z-10' : 'bg-white border-slate-200'}`}>
-        <div className={`text-right text-sm font-bold p-1 ${isToday ? 'text-red-600 flex justify-between items-center' : 'text-slate-600'}`}>
-          {isToday && <span className="text-xs uppercase tracking-wider text-red-600 font-black ml-1 bg-red-100 px-2 py-0.5 rounded border border-red-200">Hôm nay</span>}
-          <span className={isToday ? "bg-red-600 text-white rounded-full w-8 h-8 inline-flex items-center justify-center text-base shadow-sm" : ""}>
+      <div key={`day-${d}`} className={`min-h-[4.5rem] md:min-h-[8rem] min-w-0 overflow-hidden border p-1 flex flex-col relative ${isToday ? 'bg-red-50/50 border-red-500 shadow-[inset_0_0_10px_rgba(239,68,68,0.2)]' : 'bg-white border-slate-200'}`}>
+        <div className={`text-right text-xs font-bold px-0.5 ${isToday ? 'text-red-600 flex items-center justify-between gap-1' : 'text-slate-600'}`}>
+          {isToday && <span className="hidden md:inline text-[10px] uppercase tracking-wider text-red-600 font-black bg-red-100 px-1 py-0.5 rounded border border-red-200">Hôm nay</span>}
+          <span className={isToday ? "bg-red-600 text-white rounded-full w-5 h-5 inline-flex items-center justify-center text-[11px] shadow-sm ml-auto" : ""}>
             {d}
           </span>
         </div>
-        <div className="flex-1 flex flex-col gap-1 mt-1 overflow-y-auto custom-scrollbar">
+        <div className="flex flex-col gap-0.5 mt-0.5 min-w-0">
           {events.map((evt, idx) => {
+            const title = evt.course
+              ? `${evt.course.hangXe || evt.course.type} ${evt.course.id}${evt.phase ? ` — ${evt.phase}` : ''}${evt.statusText ? ` — ${evt.statusText}` : ''}`
+              : `${evt.schedule?.title || evt.phase}${evt.statusText ? ` — ${evt.statusText}` : ''}`;
+            const name = evt.course ? evt.course.id : (evt.schedule?.title || evt.phase);
             const isMilestoneOnly = ['Khai giảng', 'Bế giảng', 'Sát hạch', 'Tốt nghiệp'].includes(evt.phase);
-            const isKgOrBg = evt.statusText === 'Khai giảng' || evt.statusText === 'Bế giảng';
 
             return (
             <div 
               key={evt.schedule ? `sched-${evt.schedule.id}-${idx}` : `${evt.course?.id}-${evt.phase}-${idx}`} 
               onClick={() => { if(evt.course || evt.schedule) setSelectedEvent({course: evt.course, schedule: evt.schedule, phase: evt.phase}) }}
-              className={`relative p-1.5 rounded ${evt.course || evt.schedule ? 'cursor-pointer' : 'cursor-default'} transition-all ${evt.color} flex flex-col gap-1 border ${evt.schedule ? 'border-transparent' : 'border-black/10'}`}
-              title={evt.course ? `Nhấp để xem chi tiết Khóa ${evt.course.id}` : evt.phase}
+              className={`min-w-0 overflow-hidden px-1 py-0.5 md:p-1.5 rounded ${evt.course || evt.schedule ? 'cursor-pointer' : 'cursor-default'} ${evt.color} border ${evt.schedule ? 'border-transparent' : 'border-black/10'}`}
+              title={title}
             >
-              <div className="flex items-center gap-1.5 relative z-10">
+              <div className="flex md:hidden items-center gap-1 min-w-0">
                 {evt.course && (
-                  <span className="bg-white/90 text-slate-900 px-1 py-0.5 rounded text-xs font-black uppercase shrink-0 min-w-[28px] text-center border border-black/10">
+                  <span className="bg-white/90 text-slate-900 px-1 rounded text-[10px] leading-4 font-black uppercase shrink-0 border border-black/10">
                     {evt.course.hangXe || evt.course.type}
                   </span>
                 )}
                 {evt.schedule && (
-                  <span className="bg-white/20 text-white px-1 py-0.5 rounded text-xs font-black uppercase shrink-0 min-w-[28px] text-center border border-white/30">
+                  <span className="bg-white/20 text-white px-1 rounded text-[10px] leading-4 font-black uppercase shrink-0 border border-white/30">
                     {evt.schedule.type}
                   </span>
                 )}
-                <span className={`truncate font-bold text-xs flex-1 ${evt.schedule ? 'text-white' : 'text-slate-900'}`}>
-                  {evt.course ? evt.course.id : evt.schedule.title}
+                <span className={`truncate font-bold text-[11px] leading-4 min-w-0 flex-1 ${evt.schedule ? 'text-white' : 'text-slate-900'}`}>
+                  {name}
                 </span>
-                {evt.statusText === 'Khai giảng' && (
-                  <span className="relative flex h-2 w-2 ml-auto shrink-0 mt-0.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-                  </span>
-                )}
-                {evt.statusText === 'Bế giảng' && (
-                  <span className="relative flex h-2 w-2 ml-auto shrink-0 mt-0.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600"></span>
-                  </span>
-                )}
               </div>
-              <div className="flex flex-col mt-0.5 relative z-10">
+
+              <div className="hidden md:flex flex-col gap-0.5 min-w-0">
+                <div className="flex items-start gap-1 min-w-0">
+                  {evt.course && (
+                    <span className="bg-white/90 text-slate-900 px-1 py-0.5 rounded text-xs font-black uppercase shrink-0 border border-black/10">
+                      {evt.course.hangXe || evt.course.type}
+                    </span>
+                  )}
+                  {evt.schedule && (
+                    <span className="bg-white/20 text-white px-1 py-0.5 rounded text-xs font-black uppercase shrink-0 border border-white/30">
+                      {evt.schedule.type}
+                    </span>
+                  )}
+                  <span className={`font-bold text-xs leading-snug break-words min-w-0 flex-1 ${evt.schedule ? 'text-white' : 'text-slate-900'}`}>
+                    {name}
+                  </span>
+                </div>
                 {!isMilestoneOnly && evt.phase && !evt.schedule && (
-                  <span className={`text-xs font-bold ${evt.schedule ? 'text-white' : 'text-slate-800'}`}>
+                  <span className="text-xs leading-snug font-bold break-words text-slate-800">
                     {evt.phase}
                   </span>
                 )}
                 {evt.statusText && (
-                  <span className={`text-xs font-bold ${evt.schedule ? 'text-white bg-white/20' : 'text-slate-800 bg-white/40'} opacity-90 truncate px-1 rounded inline-block w-fit mt-0.5`}>
-                    {evt.schedule ? '' : '- '} {evt.statusText}
+                  <span className={`text-xs leading-snug font-bold break-words ${evt.schedule ? 'text-white' : 'text-slate-800'}`}>
+                    {evt.schedule ? evt.statusText : `- ${evt.statusText}`}
                   </span>
                 )}
               </div>
@@ -308,60 +331,79 @@ export default function CalendarView({ initialCourses, initialSchedules = [], in
   const totalCells = gridCells.length;
   const cellsToAdd = (7 - (totalCells % 7)) % 7;
   for (let i = 0; i < cellsToAdd; i++) {
-    gridCells.push(<div key={`empty-end-${i}`} className="min-h-[120px] bg-slate-50 border border-slate-200"></div>);
+    gridCells.push(<div key={`empty-end-${i}`} className="min-h-[4.5rem] min-w-0 overflow-hidden bg-slate-50 border border-slate-200"></div>);
   }
 
   return (
     <div ref={containerRef} className={`space-y-6 ${isFullscreen ? 'p-6 bg-slate-50 h-screen overflow-y-auto' : ''}`}>
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Lịch biểu Đào tạo</h1>
-          <p className="text-slate-600 mt-2 text-base font-medium">Theo dõi tiến trình các khóa học theo từng ngày trong tháng.</p>
+      <div className="mb-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="flex gap-2">
+          <Link href="/calendar?center=Đại Phát" className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}>
+            Đại Phát
+          </Link>
+          <Link href="/calendar?center=Tiến Thành" className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}>
+            Tiến Thành
+          </Link>
         </div>
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 w-full sm:w-auto">
-          <div className="flex items-center gap-3 bg-indigo-50 px-4 py-2 rounded-lg border border-indigo-100 w-full sm:w-auto">
-            <Activity className="h-5 w-5 text-indigo-600 shrink-0" />
-            <div>
-              <div className="text-xs font-medium text-slate-500 uppercase tracking-wider">Lưu lượng</div>
-              <div className="text-base font-bold text-indigo-900">
-                {currentCapacity} <span className="text-xs font-normal text-slate-500">/ {maxCapacity}</span>
-              </div>
-            </div>
-          </div>
-          
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="flex items-center justify-between sm:justify-center gap-2 bg-white p-2 rounded-lg border border-slate-200 shadow-sm flex-1 sm:flex-none">
-              <button onClick={handlePrevMonth} className="px-3 py-1.5 rounded hover:bg-slate-100 text-slate-600 font-bold transition-colors">&larr;</button>
-              <span className="cursor-pointer hover:underline font-bold text-slate-800 text-lg w-32 text-center" onClick={handleToday}>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center justify-between sm:justify-center gap-2 bg-white p-2 rounded-lg border border-slate-200 shadow-sm flex-1 sm:flex-none">
+            <button onClick={handlePrevMonth} className="px-3 py-1.5 rounded hover:bg-slate-100 text-slate-600 font-bold transition-colors">&larr;</button>
+            <div 
+              className="relative flex items-center justify-center w-36 sm:w-40 h-9 hover:bg-slate-50 rounded cursor-pointer"
+              onClick={(e) => {
+                const input = e.currentTarget.querySelector('input');
+                if (input && typeof input.showPicker === 'function') {
+                  try {
+                    input.showPicker();
+                  } catch (err) {}
+                }
+              }}
+            >
+              <span className="pointer-events-none font-bold text-slate-800 text-base sm:text-lg">
                 Tháng {currentMonth + 1}/{currentYear}
               </span>
-              <button onClick={handleNextMonth} className="px-3 py-1.5 rounded hover:bg-slate-100 text-slate-600 font-bold transition-colors">&rarr;</button>
+              <input 
+                type="month" 
+                className="absolute w-0 h-0 opacity-0 overflow-hidden"
+                value={`${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    const [year, month] = e.target.value.split('-');
+                    setViewDate(new Date(parseInt(year), parseInt(month) - 1, 1));
+                  }
+                }}
+              />
             </div>
-            
-            <button 
-              onClick={toggleFullscreen}
-              className="p-2.5 bg-white rounded-lg border border-slate-200 shadow-sm hover:bg-slate-50 text-slate-700 transition-colors shrink-0"
-              title="Toàn màn hình"
-            >
-              {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
+            <button onClick={handleNextMonth} className="px-3 py-1.5 rounded hover:bg-slate-100 text-slate-600 font-bold transition-colors">&rarr;</button>
+            <button onClick={handleToday} className="hidden sm:block px-3 py-1.5 rounded hover:bg-indigo-50 text-indigo-600 font-bold transition-colors text-sm border border-indigo-100 ml-1">
+              Hôm nay
             </button>
           </div>
+            
+          <button 
+            onClick={toggleFullscreen}
+            className="p-2.5 bg-white rounded-lg border border-slate-200 shadow-sm hover:bg-slate-50 text-slate-700 transition-colors shrink-0"
+            title="Toàn màn hình"
+          >
+            {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
+          </button>
         </div>
       </div>
 
       <div className="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden">
-        {/* Days of week header */}
-        <div className="grid grid-cols-7 bg-slate-100 border-b border-slate-200">
-          {daysOfWeek.map((day, i) => (
-            <div key={day} className={`py-3 text-center text-xs font-extrabold text-slate-600 uppercase tracking-wider ${i === 0 || i === 6 ? 'text-indigo-600 bg-indigo-50/50' : ''}`}>
-              {day}
-            </div>
-          ))}
-        </div>
-        
-        {/* Calendar Grid */}
-        <div className="grid grid-cols-7 bg-slate-200 gap-px">
-          {gridCells}
+        <div className="w-full min-w-0">
+          <div className="grid grid-cols-7 bg-slate-100 border-b border-slate-200">
+            {daysOfWeek.map((day, i) => (
+              <div key={day} className={`py-1.5 text-center text-[11px] font-extrabold text-slate-600 uppercase tracking-wider ${i === 0 || i === 6 ? 'text-indigo-600 bg-indigo-50/50' : ''}`}>
+                {day}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 w-full min-w-0 bg-slate-200 gap-px">
+            {gridCells}
+          </div>
         </div>
       </div>
 

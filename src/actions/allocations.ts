@@ -16,8 +16,8 @@ export async function updateCourseAllocations(courseId: string, carIds: string[]
       const delReq = new sql.Request(transaction);
       delReq.input('MaKhoa', sql.NVarChar, courseId);
       await delReq.query(`
-        DELETE FROM App_PhanCong_Xe WHERE MaKhoa = @MaKhoa;
-        DELETE FROM App_PhanCong_GV WHERE MaKhoa = @MaKhoa;
+        DELETE FROM App_PhanCong_Xe WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa));
+        DELETE FROM App_PhanCong_GV WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa));
       `);
 
       // 2. Insert lại App_PhanCong_Xe

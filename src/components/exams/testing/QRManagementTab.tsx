@@ -284,6 +284,21 @@ export function QRManagementTab() {
             />
             HV chưa SBD
           </label>
+          {(search || selectedSchool || selectedStatus || noSbdOnly) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setSelectedSchool("");
+                setSelectedStatus("");
+                setNoSbdOnly(false);
+              }}
+              className="text-slate-500 hover:text-rose-600"
+            >
+              Xóa bộ lọc
+            </Button>
+          )}
           <Button variant="outline" className="gap-2" onClick={() => loadData(selectedScheduleId)} disabled={loading}>
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-purple-500' : ''}`} /> Làm mới
           </Button>
@@ -291,7 +306,15 @@ export function QRManagementTab() {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-        <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2"><PieChart className="w-5 h-5 text-purple-500" /> Thống Kê Mã QR Theo Trường</h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <h3 className="font-bold text-slate-800 flex items-center gap-2">
+            <PieChart className="w-5 h-5 text-purple-500" /> Thống Kê Mã QR Theo Trường
+            <span className="text-xs font-normal text-slate-400">(Bấm vào dòng trường để lọc nhanh)</span>
+          </h3>
+          <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-3 py-1 rounded-full border border-purple-100 self-start sm:self-auto">
+            Hiển thị: {filteredStudents.length} / {students.length} học viên
+          </span>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-center text-sm">
             <thead className="bg-slate-100 text-slate-600 font-semibold">
@@ -307,15 +330,28 @@ export function QRManagementTab() {
               {statsBySchool.length === 0 ? (
                  <tr><td colSpan={5} className="p-3 border border-slate-200 text-slate-400">Không có dữ liệu</td></tr>
               ) : (
-                statsBySchool.map(stat => (
-                  <tr key={stat.name}>
-                    <td className="p-3 border border-slate-200 font-medium text-slate-800 text-left">{stat.name}</td>
-                    <td className="p-3 border border-slate-200 font-bold">{stat.total}</td>
-                    <td className="p-3 border border-slate-200 font-bold text-green-600">{stat.hinh} / {stat.req_hinh} <span className="text-slate-400 font-normal">({stat.req_hinh > 0 ? Math.round((stat.hinh/stat.req_hinh)*100) : 0}%)</span></td>
-                    <td className="p-3 border border-slate-200 font-bold text-green-600">{stat.duong} / {stat.req_duong} <span className="text-slate-400 font-normal">({stat.req_duong > 0 ? Math.round((stat.duong/stat.req_duong)*100) : 0}%)</span></td>
-                    <td className="p-3 border border-slate-200 font-bold text-blue-600">{stat.gplx} / {stat.req_gplx} <span className="text-slate-400 font-normal">({stat.req_gplx > 0 ? Math.round((stat.gplx/stat.req_gplx)*100) : 0}%)</span></td>
-                  </tr>
-                ))
+                statsBySchool.map(stat => {
+                  const isActiveSchool = selectedSchool === stat.name;
+                  return (
+                    <tr
+                      key={stat.name}
+                      onClick={() => setSelectedSchool(isActiveSchool ? "" : stat.name)}
+                      className={`cursor-pointer transition-colors ${isActiveSchool ? "bg-purple-50/80 ring-1 ring-inset ring-purple-300" : "hover:bg-slate-50"}`}
+                      title="Bấm để lọc theo trường này"
+                    >
+                      <td className="p-3 border border-slate-200 font-medium text-slate-800 text-left">
+                        <span className="flex items-center justify-between gap-2">
+                          <span>{stat.name}</span>
+                          {isActiveSchool && <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-purple-600 text-white">Đang lọc</span>}
+                        </span>
+                      </td>
+                      <td className="p-3 border border-slate-200 font-bold">{stat.total}</td>
+                      <td className="p-3 border border-slate-200 font-bold text-green-600">{stat.hinh} / {stat.req_hinh} <span className="text-slate-400 font-normal">({stat.req_hinh > 0 ? Math.round((stat.hinh/stat.req_hinh)*100) : 0}%)</span></td>
+                      <td className="p-3 border border-slate-200 font-bold text-green-600">{stat.duong} / {stat.req_duong} <span className="text-slate-400 font-normal">({stat.req_duong > 0 ? Math.round((stat.duong/stat.req_duong)*100) : 0}%)</span></td>
+                      <td className="p-3 border border-slate-200 font-bold text-blue-600">{stat.gplx} / {stat.req_gplx} <span className="text-slate-400 font-normal">({stat.req_gplx > 0 ? Math.round((stat.gplx/stat.req_gplx)*100) : 0}%)</span></td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -340,7 +376,7 @@ export function QRManagementTab() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td colSpan={9} className="p-10 text-center text-slate-500 flex flex-col items-center justify-center gap-2"><RefreshCw className="w-6 h-6 animate-spin text-purple-500" /> Đang tải dữ liệu mã QR...</td></tr>
+                <tr><td colSpan={9} className="p-10 text-center text-slate-500"><div className="flex flex-col items-center justify-center gap-2"><RefreshCw className="w-6 h-6 animate-spin text-purple-500" /> Đang tải dữ liệu mã QR...</div></td></tr>
               ) : filteredStudents.length === 0 ? (
                 <tr><td colSpan={9} className="p-10 text-center text-slate-400">Không tìm thấy dữ liệu phù hợp.</td></tr>
               ) : (

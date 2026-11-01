@@ -39,6 +39,8 @@ export default function CoursesClient({
   const [activeTab, setActiveTab] = useState("OTO");
   const [showCompleted, setShowCompleted] = useState(false);
   const [trungTamFilter, setTrungTamFilter] = useState("Đại Phát");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [phaseFilter, setPhaseFilter] = useState("ALL");
   
   const todayRef = useRef<HTMLTableCellElement>(null);
 
@@ -94,8 +96,8 @@ export default function CoursesClient({
   };
 
   const isOto = activeTab === "OTO";
-  // Filter the real data from SQL server based on the type AND require students AND match trungTam
-  let courses = initialCourses.filter(c => c.type?.toUpperCase() === activeTab.toUpperCase() && (c.soHocVienDaNhap || 0) > 0 && c.trungTam === trungTamFilter);
+  // Filter the real data from SQL server based on the type AND match trungTam
+  let courses = initialCourses.filter(c => c.type?.toUpperCase() === activeTab.toUpperCase() && c.trungTam === trungTamFilter);
   
   // Dynamically calculate status based on beGiang
   courses = courses.map(c => {
@@ -111,30 +113,35 @@ export default function CoursesClient({
     courses = courses.filter(c => c.status !== 'Đã bế giảng');
   }
 
+  if (searchQuery.trim()) {
+    const q = searchQuery.trim().toLowerCase();
+    courses = courses.filter(
+      c => c.id?.toLowerCase().includes(q) || c.name?.toLowerCase().includes(q)
+    );
+  }
+
+  if (phaseFilter !== "ALL") {
+    courses = courses.filter(c => c.status?.toLowerCase().includes(phaseFilter.toLowerCase()));
+  }
+
   return (
     <div className={hideHeader ? "" : "space-y-6"}>
       {!hideHeader && (
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{title}</h1>
-            <p className="text-slate-600 mt-2 text-base font-medium">{description}</p>
-          </div>
-          <div className="flex gap-2 items-center">
-            <select
-              value={trungTamFilter}
-              onChange={e => setTrungTamFilter(e.target.value)}
-              className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-center rounded-lg font-medium shadow-sm outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
-            >
-              <option value="Đại Phát">Đại Phát</option>
-              <option value="Tiến Thành">Tiến Thành</option>
-            </select>
-          </div>
+        <div className="flex justify-end items-center gap-4 mb-4">
+          <select
+            value={trungTamFilter}
+            onChange={e => setTrungTamFilter(e.target.value)}
+            className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-center rounded-lg font-medium shadow-sm outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
+          >
+            <option value="Đại Phát">Đại Phát</option>
+            <option value="Tiến Thành">Tiến Thành</option>
+          </select>
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex justify-between items-end mb-2">
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-2 md:flex-row md:justify-between md:items-end mb-2">
+        <div className="flex flex-wrap gap-2">
           <button 
             onClick={() => setActiveTab("OTO")}
             className={`px-6 py-2.5 font-bold rounded-t-lg transition-colors border-t border-l border-r ${activeTab === 'OTO' ? 'bg-white text-indigo-700 border-indigo-200 shadow-[0_-4px_0_0_#4f46e5]' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}
@@ -178,7 +185,7 @@ export default function CoursesClient({
             </div>
             Bảng Điều Độ Tổng Hợp {isOto ? "(Ô Tô)" : "(Mô Tô)"}
           </CardTitle>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto">
             <button 
               onClick={() => setShowCompleted(!showCompleted)}
               className={`flex items-center gap-2 border px-4 py-2 rounded-lg text-sm font-bold transition-colors shadow-sm ${showCompleted ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`}
@@ -189,19 +196,58 @@ export default function CoursesClient({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input 
                 type="text" 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm mã/tên khóa..." 
-                className="pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 w-64 font-medium"
+                className="pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 w-full md:w-64 font-medium"
               />
             </div>
-            <button className="flex items-center gap-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-lg text-sm font-bold transition-colors shadow-sm">
-              <Filter className="w-4 h-4" />
-              Lọc
-            </button>
+            <div className="relative flex items-center gap-2">
+              <Filter className="w-4 h-4 text-slate-400 shrink-0 hidden sm:block" />
+              <select
+                value={phaseFilter}
+                onChange={(e) => setPhaseFilter(e.target.value)}
+                aria-label="Lọc theo giai đoạn"
+                className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg text-sm font-bold transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="ALL">Tất cả giai đoạn</option>
+                <option value="chưa khai giảng">Chưa khai giảng</option>
+                <option value="lý thuyết">Đang học Lý thuyết</option>
+                <option value="sa hình">Đang học Sa hình</option>
+                {isOto && <option value="cabin">Đang học Cabin</option>}
+                {isOto && <option value="dat">Đang chạy DAT</option>}
+              </select>
+            </div>
           </div>
         </CardHeader>
 
         <CardContent className="p-0">
-          <div className="overflow-x-auto custom-scrollbar pb-2" style={{ maxWidth: '100vw' }}>
+          <div className="md:hidden divide-y divide-slate-200">
+            {courses.length === 0 ? (
+              <div className="px-4 py-8 text-center text-slate-500 font-medium">Chưa có dữ liệu khóa học nào từ Hệ thống.</div>
+            ) : courses.map((course) => (
+              <div key={course.id} className="p-3 bg-white">
+                <Link href={`/courses/${course.id}`} className="font-bold text-indigo-700 hover:underline break-all">
+                  {course.name || course.id}
+                </Link>
+                <div className="text-xs text-slate-500 mt-0.5 break-all">{course.id}</div>
+                <div className="mt-2 text-xs font-bold text-slate-700">{course.status}</div>
+                <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600">
+                  {isOto && <div>Xe: <b className="text-red-600">{course.xe}</b></div>}
+                  <div>Học viên: <b>{course.hv}</b></div>
+                  <div>Giáo viên: <b className="text-indigo-700">{course.gv}</b></div>
+                  <div>Khai giảng: <b>{course.khaiGiang}</b></div>
+                  <div>Lý thuyết: <b>{course.lt.bd || "-"} → {course.lt.kt || "-"}</b></div>
+                  <div>Sa hình: <b>{course.sh.bd || "-"} → {course.sh.kt || "-"}</b></div>
+                  {isOto && <div>Cabin: <b>{course.cb?.bd || "-"} → {course.cb?.kt || "-"}</b></div>}
+                  {isOto && <div>DAT: <b>{course.dat?.bd || "-"} → {course.dat?.kt || "-"}</b></div>}
+                  <div>Bế giảng: <b>{course.beGiang}</b></div>
+                  <div>Sát hạch: <b className="text-red-600">{course.satHach}</b></div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto custom-scrollbar pb-2">
             <table className="w-full text-left text-sm text-slate-600 min-w-max border-collapse">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
                 <tr>
@@ -251,7 +297,7 @@ export default function CoursesClient({
               <tbody className="divide-y divide-slate-200">
                 {courses.length === 0 ? (
                   <tr>
-                    <td colSpan={20} className="px-4 py-8 text-center text-slate-500 font-medium">
+                    <td colSpan={(isOto ? 15 : 10) + daysInMonth} className="px-4 py-8 text-center text-slate-500 font-medium">
                       Chưa có dữ liệu khóa học nào từ Hệ thống.
                     </td>
                   </tr>

@@ -15,19 +15,6 @@ export default function TestingDashboard() {
 
   return (
     <div className="p-6 w-full">
-      <div className="mb-6 flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">ĐẠI PHÁT ADMIN</h1>
-          <p className="text-slate-500 font-medium mt-1">Hệ thống Quản lý Tổ chức Thi Sát hạch</p>
-        </div>
-        <div className="flex gap-3">
-          <span className="px-3 py-1 bg-emerald-100 text-emerald-700 text-sm font-semibold rounded-full flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            DB: Connected
-          </span>
-        </div>
-      </div>
-
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="flex gap-2 justify-start bg-transparent mb-6 h-auto p-1 bg-slate-200/50 rounded-xl inline-flex">
           <TabsTrigger value="data" className="data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm text-slate-600 rounded-lg px-6 py-2.5 font-semibold transition-all">Dữ liệu & Cấu hình</TabsTrigger>

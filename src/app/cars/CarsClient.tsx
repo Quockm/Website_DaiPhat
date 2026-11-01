@@ -6,6 +6,9 @@ import { Search, Car, ChevronLeft, ChevronRight, AlertTriangle, Edit, X, Save, T
 import { getCars, updateCar, deleteCar, CarData, addCar } from "@/actions/cars";
 import { getTeachers } from "@/actions/teachers";
 import * as Tabs from "@radix-ui/react-tabs";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import ActiveCourseBadges from "@/components/ActiveCourseBadges";
 
 type Props = {
   initialCars: CarData[];
@@ -16,7 +19,9 @@ type Props = {
     details: Record<string, number>;
     expired: number;
     warning: number;
+    validCount?: number;
   };
+  initialCenter: string;
 };
 
 function getStatus(dateStr: string | null) {
@@ -36,11 +41,15 @@ function getStatus(dateStr: string | null) {
   return "normal";
 }
 
-export default function CarsClient({ initialCars, initialTotal, initialPages, initialStats }: Props) {
+export default function CarsClient({ initialCars, initialTotal, initialPages, initialStats, initialCenter }: Props) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [cars, setCars] = useState<CarData[]>(initialCars);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(initialPages);
   const [stats, setStats] = useState(initialStats);
+  
+  const selectedCenter = searchParams.get('center') || initialCenter;
   
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -48,7 +57,6 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
   useEffect(() => { getTeachers(1, 1000).then(res => setTeachersList(res.data.map(t => ({Id: t.Id, HoTen: t.HoTen})))); }, []);
   const [category, setCategory] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [trungTamFilter, setTrungTamFilter] = useState("Đại Phát");
   const [loading, setLoading] = useState(false);
   
   // Edit State
@@ -68,7 +76,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
     
     const timer = setTimeout(async () => {
       setLoading(true);
-      const res = await getCars(page, 50, search, category, statusFilter, "", trungTamFilter);
+      const res = await getCars(page, 50, search, category, statusFilter, "", selectedCenter);
       setCars(res.data);
       setTotal(res.totalRecords);
       setTotalPages(res.totalPages);
@@ -77,7 +85,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
     }, 500);
     
     return () => clearTimeout(timer);
-  }, [page, search, category, statusFilter, trungTamFilter]);
+  }, [page, search, category, statusFilter, selectedCenter]);
 
   const handleEditClick = (car: CarData) => {
     setIsAddMode(false);
@@ -89,14 +97,27 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
       HanGPTL: car.HanGPTL,
       HanPhiDAT: car.HanPhiDAT,
       IMEI: car.IMEI,
-      TrungTam: car.TrungTam || "Đại Phát"
+      TrungTam: car.TrungTam || "Đại Phát",
+      NhanHieu: car.NhanHieu,
+      LoaiXe: car.LoaiXe,
+      SoKhung: car.SoKhung,
+      SoMay: car.SoMay,
+      NamSanXuat: car.NamSanXuat,
+      HangDaoTao: car.HangDaoTao,
+      GiaoVienId: car.GiaoVienId,
+      ChuNhom: car.ChuNhom,
+      SoGPTL: car.SoGPTL,
+      NgayBatDauGPTL: car.NgayBatDauGPTL,
+      NgayKetThucGPTL: car.NgayKetThucGPTL,
+      NgayBatDauDAT: car.NgayBatDauDAT,
+      NgayKetThucDAT: car.NgayKetThucDAT
     });
   };
 
   const handleAddClick = () => {
     setIsAddMode(true);
     setEditingCar({ Id: 0 } as CarData);
-    setEditForm({ TrungTam: trungTamFilter || "Đại Phát" });
+    setEditForm({ TrungTam: selectedCenter || "Đại Phát" });
   };
 
   const handleSave = async () => {
@@ -107,7 +128,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
       const res = await addCar(editForm);
       if (res.success) {
         setPage(1);
-        const refresh = await getCars(1, 50, search, category, statusFilter, "", trungTamFilter);
+        const refresh = await getCars(1, 50, search, category, statusFilter, "", selectedCenter);
         setCars(refresh.data);
         setTotal(refresh.totalRecords);
         setEditingCar(null);
@@ -144,22 +165,68 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
 
   return (
     <div className="space-y-6">
-      {/* Compact Stats Ribbon */}
-      <div className="flex flex-col md:flex-row justify-between gap-4 bg-white p-3 rounded-xl border border-slate-200 shadow-sm items-center">
-        {/* Left: Tổng */}
-        <div className="flex items-center gap-3 px-4 py-2 bg-orange-50 text-orange-700 rounded-lg border border-orange-100 w-full md:w-auto">
-          <Truck className="w-5 h-5" />
-          <span className="text-sm font-bold uppercase tracking-wider">Tổng cộng:</span>
-          <span className="text-xl font-black">{stats.total}</span>
+      {/* Header Row moved from page.tsx */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="flex gap-2">
+          <Link href="/cars?center=Đại Phát" className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-orange-600 text-white border-orange-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}>
+            Đại Phát
+          </Link>
+          <Link href="/cars?center=Tiến Thành" className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-orange-600 text-white border-orange-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}>
+            Tiến Thành
+          </Link>
         </div>
-        
-        {/* Right: Chi tiết (Sát phải) */}
-        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto w-full md:w-auto">
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button 
+            onClick={() => { setStatusFilter("all"); setPage(1); }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-sm border transition-colors ${statusFilter === 'all' ? 'bg-orange-600 text-white border-orange-600' : 'bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100'}`}
+          >
+            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'all' ? 'text-orange-100' : 'text-orange-700'}`}>Tổng:</span>
+            <span className="text-sm font-black">{stats.total}</span>
+          </button>
+          <button 
+            onClick={() => { setStatusFilter("valid"); setPage(1); }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-sm border transition-colors ${statusFilter === 'valid' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'}`}
+          >
+            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'valid' ? 'text-emerald-100' : 'text-emerald-700'}`}>Còn hạn:</span>
+            <span className="text-sm font-black">{stats.validCount || 0}</span>
+          </button>
+          <button 
+            onClick={() => { setStatusFilter("warning"); setPage(1); }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-sm border transition-colors ${statusFilter === 'warning' ? 'bg-amber-600 text-white border-amber-600' : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'}`}
+          >
+            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'warning' ? 'text-amber-100' : 'text-amber-700'}`}>Sắp hết hạn:</span>
+            <span className="text-sm font-black">{stats.warning || 0}</span>
+          </button>
+          <button 
+            onClick={() => { setStatusFilter("expired"); setPage(1); }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-sm border transition-colors ${statusFilter === 'expired' ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'}`}
+          >
+            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'expired' ? 'text-rose-100' : 'text-rose-700'}`}>Hết hạn:</span>
+            <span className="text-sm font-black">{stats.expired || 0}</span>
+          </button>
+        </div>
+      </div>
+      
+      <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex flex-wrap gap-2 sm:gap-3">
+          <button 
+            onClick={() => { setCategory("all"); setPage(1); }}
+            className={`flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg border transition-colors shadow-sm ${category === 'all' ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-orange-300 hover:bg-orange-50/30'}`}
+          >
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">Tất cả hạng</span>
+          </button>
           {Object.entries(stats.details).map(([cat, count]) => (
-            <div key={cat} className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 text-slate-700 rounded-lg border border-slate-100 hover:border-orange-200 hover:bg-white transition-colors cursor-default shadow-sm">
-              <span className="text-xs font-semibold text-slate-500 uppercase">Hạng {cat}:</span>
-              <span className="text-sm font-black text-orange-600">{count}</span>
-            </div>
+            <button 
+              key={cat} 
+              onClick={() => { setCategory(cat); setPage(1); }}
+              className={`flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg border transition-colors shadow-sm ${category === cat ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-orange-300 hover:bg-orange-50/30'}`}
+            >
+              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">
+                {cat === 'Khác' ? cat : `Hạng ${cat}`}
+              </span>
+              <span className={`text-sm sm:text-base font-black ${category === cat ? 'text-white' : 'text-orange-600'}`}>{count}</span>
+            </button>
           ))}
         </div>
       </div>
@@ -174,62 +241,16 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                 </div>
                 Danh sách Xe ({total})
               </CardTitle>
-              
-              {/* Cảnh báo hết hạn */}
-              <div className="flex items-center gap-2">
-                {stats.expired > 0 && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200 shadow-sm">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    {stats.expired} xe hết hạn
-                  </span>
-                )}
-                {stats.warning > 0 && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200 shadow-sm">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    {stats.warning} xe sắp hết
-                  </span>
-                )}
-              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto mt-4 lg:mt-0">
               <button 
                 onClick={handleAddClick}
-                className="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2 text-sm"
+                className="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm"
               >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 Thêm mới
               </button>
-
-              <select
-                value={trungTamFilter}
-                onChange={(e) => { setTrungTamFilter(e.target.value); setPage(1); }}
-                className="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium bg-white text-slate-700"
-              >
-                <option value="Đại Phát">Đại Phát</option>
-                <option value="Tiến Thành">Tiến Thành</option>
-              </select>
-
-              <select 
-                value={category}
-                onChange={(e) => { setCategory(e.target.value); setPage(1); }}
-                className="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium bg-white text-slate-700"
-              >
-                <option value="all">Tất cả hạng</option>
-                {Object.keys(stats.details).map(cat => (
-                  <option key={cat} value={cat}>Hạng {cat}</option>
-                ))}
-              </select>
-              
-              <select 
-                value={statusFilter}
-                onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-                className="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium bg-white text-slate-700"
-              >
-                <option value="all">Tất cả thời hạn</option>
-                <option value="valid">Còn hạn</option>
-                <option value="warning">Sắp hết hạn</option>
-                <option value="expired">Đã hết hạn</option>
-              </select>
 
               <div className="relative w-full sm:w-auto">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -252,12 +273,40 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
             </div>
           )}
           
-          <div className="overflow-x-auto min-h-[500px]">
+          <div className="md:hidden divide-y divide-slate-200 min-h-[240px]">
+            {cars.length === 0 ? (
+              <div className="px-4 py-8 text-center text-slate-500">Không tìm thấy dữ liệu phù hợp.</div>
+            ) : cars.map((car, idx) => (
+              <div key={car.Id || idx} className="p-3 flex items-start gap-3 bg-white">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-bold text-slate-900">{car.BienSo}</div>
+                    <span className="text-xs font-bold text-indigo-700 shrink-0">{car.HangXe || "-"}</span>
+                  </div>
+                  <div className="text-xs text-slate-500 mt-0.5 truncate">{car.ChuXe || "Chưa có chủ xe"}</div>
+                  <div className="mt-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Khóa đang đào tạo</div>
+                    <ActiveCourseBadges value={car.KhoaDangDaoTao} compact />
+                  </div>
+                </div>
+                <button
+                  onClick={() => handleEditClick(car)}
+                  className="p-2 text-slate-500 hover:text-orange-600 hover:bg-orange-50 rounded-md shrink-0"
+                  aria-label="Sửa phương tiện"
+                >
+                  <Edit className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-4 w-12 text-center">STT</th>
                   <th className="px-4 py-4 min-w-[150px]">Biển số</th>
+                  <th className="px-4 py-4 min-w-[160px]">Khóa đang đào tạo</th>
                   <th className="px-4 py-4">Trung tâm</th>
                   <th className="px-4 py-4">Chủ xe</th>
                   <th className="px-4 py-4">Hãng xe</th>
@@ -270,7 +319,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
               <tbody className="divide-y divide-slate-200">
                 {cars.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
                       Không tìm thấy dữ liệu phù hợp.
                     </td>
                   </tr>
@@ -286,6 +335,9 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                         </td>
                         <td className="px-4 py-3">
                           <div className="font-bold text-slate-900">{car.BienSo}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <ActiveCourseBadges value={car.KhoaDangDaoTao} />
                         </td>
                         <td className="px-4 py-3 font-medium text-slate-700">
                           <span className="font-bold text-slate-700">
@@ -335,7 +387,8 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                         <td className="px-4 py-3 text-right">
                           <button 
                             onClick={() => handleEditClick(car)}
-                            className="p-1.5 text-slate-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors opacity-0 group-hover:opacity-100"
+                            aria-label="Sửa phương tiện"
+                            className="p-1.5 text-slate-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors opacity-70 group-hover:opacity-100 focus:opacity-100"
                           >
                             <Edit className="w-4 h-4" />
                           </button>

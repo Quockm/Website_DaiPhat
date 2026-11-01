@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Clock, Clock3, Search, Trash2, Calendar, CheckCircle2, XCircle } from "lucide-react";
+import { Clock, Search, Trash2, Calendar, CheckCircle2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { deleteZaloQueueItem, updateZaloQueueTime } from "@/actions/zalo";
 
@@ -39,16 +39,6 @@ export default function QueueClient({ initialQueue }: { initialQueue: any[] }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
-          <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
-            <Clock3 className="w-6 h-6" />
-          </div>
-          Hàng Đợi Zalo ZNS (OTO GĐ2)
-        </h1>
-        <p className="text-slate-600 mt-2 text-base font-medium">Danh sách các tin nhắn chờ được hệ thống tự động gửi trong tương lai.</p>
-      </div>
-
       <Card className="shadow-md border-slate-200">
         <CardHeader className="bg-slate-50 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>

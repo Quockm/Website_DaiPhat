@@ -145,3 +145,16 @@ export async function getKqshResults(schedule_id: number) {
     return { success: false, error: error.message, data: [] };
   }
 }
+
+export async function deleteKqshResults(schedule_id: number) {
+  try {
+    const pool = await getDbConnection("DP_SH_System");
+    await pool.request()
+      .input("schedule_id", sql.Int, schedule_id)
+      .query(`DELETE FROM kqsh_results WHERE schedule_id = @schedule_id`);
+    return { success: true, message: "Đã xóa dữ liệu Kết Quả Sát Hạch" };
+  } catch (error: any) {
+    console.error("Error deleting kqsh results:", error);
+    return { success: false, error: error.message };
+  }
+}

@@ -166,7 +166,7 @@ export default function DauMoiManagerDialog({ onUpdate }: { onUpdate?: () => voi
           </div>
 
           {/* Table Card */}
-          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden shrink-0">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto shrink-0">
           <table className="w-full text-sm text-left">
             <thead className="text-xs font-semibold text-slate-500 bg-slate-50 sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.05)] uppercase tracking-wider">
               <tr>

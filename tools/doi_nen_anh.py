@@ -110,10 +110,13 @@ def connect_db():
     import pyodbc
     env = load_env(ENV_PATH)
     server = env.get("SQL_SERVER_NAME", "")
+    port = env.get("SQL_PORT", "")
     user = env.get("SQL_USERNAME", "")
     password = env.get("SQL_PASSWORD", "")
     if not server or not user or not password:
         raise RuntimeError(f"Thiếu SQL_SERVER_NAME / SQL_USERNAME / SQL_PASSWORD trong {ENV_PATH}")
+    if port and "," not in server and ":" not in server:
+        server = f"{server},{port}"
     password = password.replace("}", "}}")
     conn_str = (
         f"DRIVER={{{sql_driver()}}};"
@@ -177,6 +180,7 @@ def read_excel(path: Path) -> list[dict]:
             header = names
             break
     if header is None:
+        book.close()
         raise RuntimeError("Không thấy dòng tiêu đề có cột CCCD và KHÓA.")
 
     def column(*labels: str) -> int | None:
@@ -356,110 +360,67 @@ def _dilate(mask: np.ndarray, radius: int) -> np.ndarray:
     return grown
 
 
+def _flood_from(arr: np.ndarray, cand: np.ndarray, seeds: np.ndarray, local: int) -> np.ndarray:
+    """Lan trong vùng ứng viên, chỉ sang điểm có màu sát điểm nền đã nhận."""
+    height, width = cand.shape
+    mask = np.zeros((height, width), dtype=bool)
+    seen = np.zeros((height, width), dtype=bool)
+    pending = deque((int(y), int(x)) for y, x in np.argwhere(seeds & cand))
+    local2 = local * local
+    while pending:
+        y, x = pending.pop()
+        if seen[y, x]:
+            continue
+        seen[y, x] = True
+        if not cand[y, x]:
+            continue
+        mask[y, x] = True
+        for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if ny < 0 or nx < 0 or ny >= height or nx >= width or seen[ny, nx] or not cand[ny, nx]:
+                continue
+            dr = int(arr[y, x, 0] - arr[ny, nx, 0])
+            dg = int(arr[y, x, 1] - arr[ny, nx, 1])
+            db = int(arr[y, x, 2] - arr[ny, nx, 2])
+            if dr * dr + dg * dg + db * db <= local2:
+                pending.append((ny, nx))
+    return mask
+
+
 def white_background(image: Image.Image) -> tuple[Image.Image, bool]:
-    """Tách nền xanh nối với mép ảnh và thay bằng trắng. Ảnh không nền xanh được giữ nguyên."""
+    """Chỉ thay nền xanh dính mép ảnh. Tóc và quần áo giữ nguyên màu gốc."""
     source = image.convert("RGB")
     arr = np.asarray(source).astype(np.int16)
     height, width = arr.shape[:2]
     red = arr[:, :, 0]
     green = arr[:, :, 1]
     blue = arr[:, :, 2]
+    blue_gap = blue - red
+    chroma = blue - np.maximum(red, green)
 
-    blueish = (blue >= 80) & (blue > red + 30) & (blue > green + 18) & (red < 190)
     border = np.zeros((height, width), dtype=bool)
     border[0, :] = border[-1, :] = border[:, 0] = border[:, -1] = True
-    border_count = int(border.sum())
-    if int((blueish & border).sum()) < max(20, int(border_count * 0.2)):
+    blue_border = border & (blue >= 70) & (blue_gap >= 70) & (chroma >= 20) & (red < 190)
+    if int(blue_border.sum()) < max(20, int(border.sum()) * 0.2):
         return source, False
 
-    samples = arr[blueish & border]
-    if len(samples) < 10:
-        return source, False
-    bg = np.median(samples, axis=0).astype(np.float32)
-    denom = float(bg[2] - max(bg[0], bg[1]))
-    if denom < 25:
-        denom = 90.0
-    spill = blue.astype(np.float32) - np.maximum(red, green).astype(np.float32)
-    alpha = np.clip(1.0 - spill / denom, 0.0, 1.0)
-
-    mask = np.zeros((height, width), dtype=bool)
-    seen = np.zeros((height, width), dtype=bool)
-    seeds = np.argwhere(border & (alpha <= 0.35))
-    pending = deque((int(y), int(x)) for y, x in seeds)
-    while pending:
-        y, x = pending.pop()
-        if seen[y, x]:
-            continue
-        seen[y, x] = True
-        if alpha[y, x] > 0.35:
-            continue
-        mask[y, x] = True
-        if x > 0:
-            pending.append((y, x - 1))
-        if x + 1 < width:
-            pending.append((y, x + 1))
-        if y > 0:
-            pending.append((y - 1, x))
-        if y + 1 < height:
-            pending.append((y + 1, x))
-
-    for _ in range(2):
-        mask = mask | (_neighbors(mask) & (alpha <= 0.22))
-    if mask.mean() < 0.08:
+    # Ngưỡng lấy theo phần xanh đặc trưng của phông. Tóc và áo có chênh xanh thấp hơn nên không lọt vào.
+    gap_floor = max(108, int(np.percentile(blue_gap[blue_border], 20)) - 12)
+    chroma_floor = max(24, int(np.percentile(chroma[blue_border], 15)) - 8)
+    backdrop = (blue >= 70) & (blue_gap >= gap_floor) & (chroma >= chroma_floor) & (red < 180)
+    mask = _flood_from(arr, backdrop, border, 30)
+    if float(mask.mean()) < 0.08:
         return source, False
 
-    near = _dilate(mask, 8) & ~mask
-    out = arr.astype(np.float32)
+    # Mảng xanh sáng còn sót, vẫn là phông chứ không phải tóc tối hay vải.
+    bright = (~mask) & (green >= 165) & (blue >= 200) & (blue_gap >= 70) & (red < 180)
+    mask |= _flood_from(arr, bright, _neighbors(mask), 42)
+    fringe = _dilate(mask, 2) & ~mask
+    fringe &= (green >= 145) & (blue >= 175) & (blue_gap >= 65) & (red < 170)
+    mask |= fringe
+
+    out = arr.copy()
     out[mask] = 255
-
-    zone = near & (alpha < 0.98)
-    if np.any(zone):
-        amount = alpha[zone].astype(np.float32)[:, None]
-        pixels = arr[zone].astype(np.float32)
-        foreground = (pixels - (1.0 - amount) * bg) / np.clip(amount, 0.05, None)
-        foreground = np.clip(foreground, 0, 255)
-        composite = foreground * amount + 255.0 * (1.0 - amount)
-        composite[amount[:, 0] < 0.08] = 255
-        out[zone] = composite
-
-    reach = _dilate(mask, 12)
-    strong = reach & (arr[:, :, 2] > 105) & (arr[:, :, 2] > arr[:, :, 0] + 20) & (arr[:, :, 2] > arr[:, :, 1] + 12)
-    strong = strong & ~mask
-    if np.any(strong):
-        amount = alpha[strong].astype(np.float32)[:, None]
-        pixels = arr[strong].astype(np.float32)
-        foreground = (pixels - (1.0 - amount) * bg) / np.clip(amount, 0.05, None)
-        foreground = np.clip(foreground, 0, 255)
-        composite = foreground * amount + 255.0 * (1.0 - amount)
-        composite[amount[:, 0] < 0.12] = 255
-        out[strong] = composite
-
-    result = np.clip(out, 0, 255)
-    red_o = result[:, :, 0]
-    green_o = result[:, :, 1]
-    blue_o = result[:, :, 2]
-    spill_left = blue_o - np.maximum(red_o, green_o)
-    on_frame = np.zeros((height, width), dtype=bool)
-    on_frame[:3, :] = on_frame[-3:, :] = on_frame[:, :3] = on_frame[:, -3:] = True
-    despill = (spill_left > 8) & (blue_o > 40) & (on_frame | (blue_o > red_o + 15))
-    dark = despill & (np.maximum(np.maximum(red_o, green_o), blue_o) < 180)
-    level = np.minimum(red_o, green_o)
-    result[dark, 0] = level[dark]
-    result[dark, 1] = level[dark]
-    result[dark, 2] = level[dark]
-    bright = despill & ~dark
-    cap = np.maximum(red_o, green_o)
-    result[bright, 2] = cap[bright]
-
-    white = (result[:, :, 0] > 246) & (result[:, :, 1] > 246) & (result[:, :, 2] > 246)
-    touch = _dilate(white, 3) & ~white
-    cyan = touch & (result[:, :, 1] > result[:, :, 0] + 8) & (np.abs(result[:, :, 1] - result[:, :, 2]) < 18)
-    gray = np.maximum(result[:, :, 0], np.maximum(result[:, :, 1], result[:, :, 2]))
-    result[cyan, 0] = gray[cyan]
-    result[cyan, 1] = gray[cyan]
-    result[cyan, 2] = gray[cyan]
-
-    return Image.fromarray(result.astype(np.uint8), "RGB"), True
+    return Image.fromarray(out.astype(np.uint8), "RGB"), True
 
 
 def encode_image(image: Image.Image, target: Path) -> bytes:
@@ -1120,6 +1081,13 @@ class App:
                 elif kind == "done":
                     _kind, zip_path, replaced, skipped, missing, errors = message
                     self._set_busy(False, f"Đã đổi {replaced} ảnh. ZIP: {zip_path}")
+                    # Ảnh trên đĩa đã đổi, nạp lại sau khi hết busy vì _on_select bỏ qua khi đang busy.
+                    self.thumbs.clear()
+                    if self.mode == "gallery":
+                        self._rebuild_gallery()
+                        self._load_gallery()
+                    elif self.selected_index is not None:
+                        self._on_select()
                     detail = f"Đã đổi nền: {replaced}\nKhông phải nền xanh: {skipped}\nKhông thấy file: {missing}"
                     if errors:
                         detail += "\n\nLỗi:\n" + "\n".join(errors[:8])
@@ -1135,7 +1103,8 @@ class App:
 
 def install_missing(packages: list[str]):
     subprocess.check_call([sys.executable, "-m", "pip", "install", *packages])
-    os.execv(sys.executable, [sys.executable, *sys.argv])
+    subprocess.Popen([sys.executable, *sys.argv])
+    sys.exit(0)
 
 
 def show_fullscreen(root: tk.Tk):
@@ -1179,7 +1148,8 @@ def show_library_gate(root: tk.Tk, checks: list[dict]):
         return
     tk.Label(footer, text="Các thư viện đã sẵn sàng.", bg="#F8FBFE", fg=TEAL, font=("Segoe UI", 10, "bold")).pack(side="left")
     paint_button(footer, "Vào chương trình", lambda: open_workspace(root, checks), "teal").pack(side="right")
-    root.after(1200, lambda: open_workspace(root, checks) if root.winfo_exists() and not getattr(root, "_opened", False) else None)
+    if all(item["ok"] for item in checks):
+        root.after(1200, lambda: open_workspace(root, checks) if root.winfo_exists() and not getattr(root, "_opened", False) else None)
 
 
 def open_workspace(root: tk.Tk, checks: list[dict]):

@@ -224,9 +224,7 @@ export default function ContractsClient({ courses }: { courses: Course[] }) {
 
   return (
     <div className="p-6 w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900">In Hợp đồng & Sổ sách</h1>
-        
+      <div className="flex flex-col md:flex-row md:items-center justify-end gap-4">
         <div className="flex space-x-1 bg-gray-100/80 p-1 rounded-lg w-fit border shadow-inner">
           <button
             onClick={() => setActiveTab('MOTO')}

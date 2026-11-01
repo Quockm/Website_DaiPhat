@@ -29,8 +29,12 @@ export default function AssignmentsClient({
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   // Local state for checkboxes
-  const [selectedTeacherIds, setSelectedTeacherIds] = useState<string[]>([]);
-  const [selectedCarIds, setSelectedCarIds] = useState<string[]>([]);
+  const [selectedTeacherIds, setSelectedTeacherIds] = useState<string[]>(() =>
+    courses[0] ? initialTeachers.filter(t => t.khoas.includes(courses[0].id)).map(t => t.id) : []
+  );
+  const [selectedCarIds, setSelectedCarIds] = useState<string[]>(() =>
+    courses[0] ? initialCars.filter(c => c.khoas.includes(courses[0].id)).map(c => c.id) : []
+  );
 
   // When a course is selected, initialize the checkboxes based on their 'khoas' array
   const handleSelectCourse = (course: AssignmentCourse) => {
@@ -43,13 +47,6 @@ export default function AssignmentsClient({
     const assignedCIds = cars.filter(c => c.khoas.includes(course.id)).map(c => c.id);
     setSelectedCarIds(assignedCIds);
   };
-
-  // On mount, initialize the first course if available
-  useState(() => {
-    if (selectedCourse) {
-      handleSelectCourse(selectedCourse);
-    }
-  });
 
   const toggleTeacher = (id: string) => {
     setSelectedTeacherIds(prev => 
@@ -129,16 +126,10 @@ export default function AssignmentsClient({
 
   return (
     <div className="space-y-6 h-[calc(100vh-120px)] flex flex-col">
-      <div className="flex items-center justify-between">
-        <div className="flex items-start gap-4">
-          <Link href="/courses" className="mt-1 flex-shrink-0 p-2 hover:bg-slate-200 rounded-full transition-colors text-slate-600">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Phân Công Nguồn Lực</h1>
-            <p className="text-slate-600 mt-2 text-base font-medium">Gán Giáo viên và Xe tập lái cho các khóa học.</p>
-          </div>
-        </div>
+      <div className="flex items-center justify-between gap-4">
+        <Link href="/courses" className="flex-shrink-0 p-2 hover:bg-slate-200 rounded-full transition-colors text-slate-600">
+          <ArrowLeft className="w-5 h-5" />
+        </Link>
         
         <select
           value={trungTamFilter}

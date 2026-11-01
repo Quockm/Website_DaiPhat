@@ -169,13 +169,6 @@ export default function DocumentsClient() {
         accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" 
       />
       
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-800">Công văn, Quyết định chung</h1>
-          <p className="text-slate-500 mt-1 text-sm">Quản lý và lưu trữ các công văn, quyết định chung của trung tâm trên Google Drive.</p>
-        </div>
-      </div>
-
       <Card className="bg-white shadow-sm border-slate-200">
         <CardContent className="p-4 sm:p-6 bg-slate-50 rounded-lg flex flex-col sm:flex-row gap-4 items-center justify-between">
           <div className="relative w-full sm:max-w-md">
@@ -199,7 +192,7 @@ export default function DocumentsClient() {
           <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
         </div>
       ) : (
-        <div className="grid lg:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Cột Công văn */}
           <div className="space-y-5">
             <div className="flex justify-between items-center bg-gradient-to-r from-blue-600 to-indigo-600 p-5 rounded-2xl shadow-lg shadow-blue-500/20 text-white">

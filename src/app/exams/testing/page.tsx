@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function TestingPage() {
-  redirect("/exams/testing/upload");
+  redirect("/exams/testing/eligibility");
 }

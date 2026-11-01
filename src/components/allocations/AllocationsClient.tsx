@@ -36,7 +36,11 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
     const loadData = async () => {
       setLoading(true);
       setMessage({ text: "", type: "" });
-      const res = await getAllocationsData(selectedCourse.id, selectedCourse.hangXe, selectedCourse.TrungTam);
+      const res = await getAllocationsData(
+        selectedCourse.id,
+        selectedCourse.hangXe,
+        selectedCourse.trungTam || selectedCourse.TrungTam
+      );
       if (res.success) {
         setAssignedTeachers(res.assignedTeachers || []);
         setAssignedCars(res.assignedCars || []);
@@ -108,12 +112,8 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Phân Bổ Xe & Giáo Viên</h1>
-          <p className="text-slate-600 mt-2 text-base font-medium">Lựa chọn khóa học và sắp xếp nguồn lực đào tạo</p>
-        </div>
-        {selectedCourse && (
+      {selectedCourse && (
+        <div className="flex justify-end">
           <button 
             onClick={handleSave}
             disabled={saving}
@@ -122,8 +122,8 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
             {saving ? <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <Save className="w-5 h-5" />}
             Lưu Phân Công
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {message.text && (
         <div className={`p-4 rounded-lg flex items-center gap-3 font-semibold ${message.type === 'error' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>
@@ -156,7 +156,7 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
       </Card>
 
       {selectedCourse && (
-        <div className="grid md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {loading ? (
             <div className="md:col-span-2 py-12 flex justify-center">
               <div className="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />

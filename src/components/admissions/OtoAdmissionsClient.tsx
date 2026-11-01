@@ -6,10 +6,21 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { addStudent, getCourseDetailsForAdmissions } from "@/actions/admissions";
-import { Loader2, User, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
+import { Loader2, User, ChevronDown, ChevronUp, AlertCircle, ChevronsUpDown, ListChecks } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import DauMoiManagerDialog from "./DauMoiManagerDialog";
 import { getDauMois, DauMoi } from "@/actions/daumoi";
+import { getNguoiNopSuggestions } from "@/actions/admissions";
+
+function formatDobInput(raw: string): string {
+  const cleaned = raw.replace(/\//g, "-");
+  const digitsOnly = cleaned.replace(/\D/g, "");
+  if (/^\d{8}$/.test(digitsOnly) && !raw.includes("-")) {
+    return `${digitsOnly.slice(0, 2)}-${digitsOnly.slice(2, 4)}-${digitsOnly.slice(4, 8)}`;
+  }
+  return cleaned;
+}
 
 type Course = {
   id: string;
@@ -28,17 +39,28 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
   const [loadingCourse, setLoadingCourse] = useState(false);
   const [trungTamFilter, setTrungTamFilter] = useState("Đại Phát");
   const [expandedCar, setExpandedCar] = useState<string | null>(null);
+  const [expandAll, setExpandAll] = useState<boolean>(false);
   const [daumois, setDaumois] = useState<DauMoi[]>([]);
+  const [nguoiNopSuggestions, setNguoiNopSuggestions] = useState<string[]>([]);
   
   const router = useRouter();
 
   const fetchDauMoiList = async () => {
     const list = await getDauMois();
     setDaumois(list);
+    const suggestions = await getNguoiNopSuggestions();
+    setNguoiNopSuggestions(suggestions);
   };
 
   useEffect(() => {
     fetchDauMoiList();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const centerParam = params.get("center");
+      const courseParam = params.get("courseId");
+      if (centerParam) setTrungTamFilter(centerParam);
+      if (courseParam) setSelectedCourse(courseParam);
+    }
   }, []);
 
   useEffect(() => {
@@ -47,9 +69,22 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
       getCourseDetailsForAdmissions(selectedCourse).then(res => {
         setCourseDetails(res);
         setLoadingCourse(false);
+        if (res?.cars?.length > 0) {
+          const courseObj = initialCourses.find(c => c.id === selectedCourse);
+          const r = courseObj ? (res?.rates?.[courseObj.hangXe] || 5) : 5;
+          const firstAvailableCar = res.cars.find((car: any, idx: number) => {
+            const teacher = res.teachers?.[idx] || { name: 'Chưa có GV' };
+            const enrolled = (res.students || []).filter((s: any) =>
+              s.dauMoi ? s.dauMoi === car.bienSo : s.giaoVien === teacher.name
+            ).length;
+            return enrolled < r;
+          });
+          setExpandedCar((firstAvailableCar || res.cars[0]).bienSo);
+        }
       });
     } else {
       setCourseDetails(null);
+      setExpandedCar(null);
     }
   }, [selectedCourse]);
 
@@ -59,29 +94,43 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
 
   return (
     <div className="p-6 w-full">
-      <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            Tuyển sinh Ô tô
-          </h1>
-          <p className="text-slate-500">
-            Nhập hồ sơ học viên mới vào các khóa học Ô tô chưa đủ chỉ tiêu. Danh sách học viên được phân bổ theo Chủ Xe và Giáo viên.
-          </p>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase text-slate-500 mr-1">Trung tâm:</span>
+          {["Đại Phát", "Tiến Thành"].map((centerName) => {
+            const count = initialCourses.filter(c => c.trungTam === centerName).length;
+            const active = trungTamFilter === centerName;
+            return (
+              <button
+                key={centerName}
+                type="button"
+                onClick={() => {
+                  setTrungTamFilter(centerName);
+                  setSelectedCourse("");
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5 border ${
+                  active
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                <span>{centerName}</span>
+                <span className={`text-xs px-1.5 py-0.2 rounded-full ${active ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-600"}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <div className="flex flex-col items-end gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <DauMoiManagerDialog onUpdate={fetchDauMoiList} />
-          <Select value={trungTamFilter} onValueChange={(val) => {
-            setTrungTamFilter(val);
-            setSelectedCourse(""); // Clear selected course when switching center
-          }}>
-            <SelectTrigger className="w-[180px] bg-white">
-              <SelectValue placeholder="Chọn Trung tâm" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Đại Phát">Trung tâm Đại Phát</SelectItem>
-              <SelectItem value="Tiến Thành">Trung tâm Tiến Thành</SelectItem>
-            </SelectContent>
-          </Select>
+          <Link
+            href="/admissions/list"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+          >
+            <ListChecks className="w-4 h-4" />
+            Danh sách đã tạo / Gửi duyệt
+          </Link>
         </div>
       </div>
 
@@ -98,6 +147,7 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
                   <SelectValue placeholder="-- Chọn khóa học --" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="">-- Chọn khóa học --</SelectItem>
                   {filteredCourses.map(c => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name} - Hạng {c.hangXe} ({c.soHocVienDaNhap}/{c.luuLuong} HV)
@@ -201,7 +251,24 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
             </div>
           ) : (
             <div className="space-y-4">
-              <h2 className="text-xl font-bold text-slate-800 mb-6">2. Dữ liệu nhập hồ sơ</h2>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-800">2. Dữ liệu nhập hồ sơ</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Mẹo: Nhập ngày sinh liền 8 số (VD: 15081995) sẽ tự động định dạng thành 15-08-1995. Nhấn Enter để lưu nhanh.</p>
+                </div>
+                {courseDetails?.cars?.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setExpandAll(prev => !prev)}
+                    className="gap-1.5 self-start sm:self-auto"
+                  >
+                    <ChevronsUpDown className="w-4 h-4" />
+                    {expandAll ? "Thu gọn các xe" : `Mở rộng tất cả (${courseDetails.cars.length} xe)`}
+                  </Button>
+                )}
+              </div>
               
               {(() => {
                 let allocatedIds = new Set();
@@ -222,8 +289,15 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
                       rate={rate} 
                       students={studentsInBlock} 
                       maKhoa={selectedCourse}
-                      isExpanded={expandedCar === car.bienSo}
-                      onToggle={() => setExpandedCar(expandedCar === car.bienSo ? null : car.bienSo)}
+                      isExpanded={expandAll || expandedCar === car.bienSo}
+                      onToggle={() => {
+                        if (expandAll) {
+                          setExpandAll(false);
+                          setExpandedCar(car.bienSo);
+                        } else {
+                          setExpandedCar(expandedCar === car.bienSo ? null : car.bienSo);
+                        }
+                      }}
                       onSuccess={(nextIndexToFocus: number) => {
                         getCourseDetailsForAdmissions(selectedCourse).then((data) => {
                           setCourseDetails(data);
@@ -234,7 +308,7 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
                         });
                         router.refresh();
                       }}
-                      daumoiList={daumois}
+                      nguoiNopSuggestions={nguoiNopSuggestions}
                     />
                   );
                 });
@@ -243,6 +317,15 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
 
                 return (
                   <>
+                    {(!courseDetails?.cars || courseDetails.cars.length === 0) && (
+                      <div className="flex items-center justify-center border-2 border-dashed border-rose-200 rounded-xl bg-rose-50 p-8 text-center text-rose-500">
+                        <div className="flex flex-col items-center gap-2">
+                          <AlertCircle className="w-8 h-8" />
+                          <p className="font-semibold">Khóa này chưa được phân công xe nào!</p>
+                          <p className="text-sm">Bạn cần phân bổ xe cho khóa học trước khi có thể nhập hồ sơ theo xe.</p>
+                        </div>
+                      </div>
+                    )}
                     {unallocatedStudents.length > 0 && (
                       <Card className="shadow-sm border-orange-200 overflow-hidden mb-4 border-2">
                         <div className="bg-orange-50 p-4 flex justify-between items-center">
@@ -310,7 +393,7 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
   );
 }
 
-function CarTeacherBlock({ car, teacher, rate, students, maKhoa, isExpanded, onToggle, onSuccess, daumoiList }: any) {
+function CarTeacherBlock({ car, teacher, rate, students, maKhoa, isExpanded, onToggle, onSuccess, nguoiNopSuggestions }: any) {
   return (
     <Card id={`car-block-${car.bienSo}`} className="shadow-sm border-slate-200 overflow-hidden scroll-mt-24">
       <div 
@@ -340,14 +423,13 @@ function CarTeacherBlock({ car, teacher, rate, students, maKhoa, isExpanded, onT
           <div className="flex items-center gap-3 bg-slate-100 p-3 text-xs font-semibold text-slate-600 border-b border-slate-200">
             <div className="w-10 flex-shrink-0 text-center">STT</div>
             <div className="flex-1 flex items-center gap-3">
-              <div className="w-[180px] shrink-0">Họ tên *</div>
-              <div className="w-[120px] shrink-0">Ngày sinh *</div>
-              <div className="w-[120px] shrink-0">SĐT *</div>
-              <div className="w-[140px] shrink-0">CCCD *</div>
-              <div className="w-[150px] shrink-0">Người nộp</div>
-              <div className="w-[130px] shrink-0">Tiền thu</div>
-              <div className="w-[110px] shrink-0">Còn nợ</div>
-              <div className="w-[120px] shrink-0">Hình thức chuyển</div>
+              <div className="flex-[2] min-w-[180px]">Họ tên *</div>
+              <div className="flex-[1] min-w-[120px]">Ngày sinh *</div>
+              <div className="flex-[1] min-w-[120px]">SĐT *</div>
+              <div className="flex-[1.5] min-w-[140px]">CCCD *</div>
+              <div className="flex-[1.5] min-w-[150px]">Người nộp</div>
+              <div className="w-[90px] shrink-0 text-center">Thanh Toán</div>
+              <div className="w-[90px] shrink-0 text-center">HD</div>
               <div className="w-[80px] shrink-0">Thao tác</div>
             </div>
           </div>
@@ -366,14 +448,25 @@ function CarTeacherBlock({ car, teacher, rate, students, maKhoa, isExpanded, onT
                   <div className="flex-1">
                     {student ? (
                       <div className="flex items-center gap-3 py-1 text-sm text-slate-900">
-                        <div className="w-[180px] shrink-0 font-medium">{student.hoTen}</div>
-                        <div className="w-[120px] shrink-0">{student.ngaySinh}</div>
-                        <div className="w-[120px] shrink-0">{student.soDienThoai}</div>
-                        <div className="w-[140px] shrink-0">{student.cccd}</div>
-                        <div className="w-[150px] shrink-0 text-xs">{student.nguoiNop || '-'}</div>
-                        <div className="w-[130px] shrink-0 font-medium text-emerald-600">{student.tienThu ? student.tienThu.toLocaleString('en-US') : '-'}</div>
-                        <div className="w-[110px] shrink-0 font-medium text-red-600">{student.conNo ? student.conNo.toLocaleString('en-US') : '0'}</div>
-                        <div className="w-[120px] shrink-0">{student.hinhThucThu || '-'}</div>
+                        <div className="flex-[2] min-w-[180px] font-medium truncate" title={student.hoTen}>{student.hoTen}</div>
+                        <div className="flex-[1] min-w-[120px]">{student.ngaySinh}</div>
+                        <div className="flex-[1] min-w-[120px]">{student.soDienThoai}</div>
+                        <div className="flex-[1.5] min-w-[140px]">{student.cccd}</div>
+                        <div className="flex-[1.5] min-w-[150px] text-xs truncate" title={student.nguoiNop || '-'}>{student.nguoiNop || '-'}</div>
+                        <div className="w-[90px] shrink-0 flex justify-center">
+                          {student.tienThu === 'Đã thanh toán' || student.tienThu === '1' || student.daNop > 0 ? (
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">✓ Đã TT</span>
+                          ) : (
+                            <span className="text-xs text-slate-400">Chưa TT</span>
+                          )}
+                        </div>
+                        <div className="w-[90px] shrink-0 flex justify-center">
+                          {student.hinhThucThu === 'Đã nộp HD' || student.hinhThucThu === '1' ? (
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">✓ Có HĐ</span>
+                          ) : (
+                            <span className="text-xs text-slate-400">Chưa HĐ</span>
+                          )}
+                        </div>
                         <div className="w-[80px] shrink-0">
                           <span className="text-xs text-indigo-600 font-medium px-2 py-1 bg-indigo-50 rounded">Đã lưu</span>
                         </div>
@@ -386,7 +479,7 @@ function CarTeacherBlock({ car, teacher, rate, students, maKhoa, isExpanded, onT
                         dauMoi={car.bienSo}
                         index={index}
                         onSuccess={() => onSuccess(index + 1)} 
-                        daumoiList={daumoiList}
+                        nguoiNopSuggestions={nguoiNopSuggestions}
                       />
                     )}
                   </div>
@@ -401,15 +494,13 @@ function CarTeacherBlock({ car, teacher, rate, students, maKhoa, isExpanded, onT
   );
 }
   
-function EmptySlotForm({ maKhoa, giaoVien, chuXe, dauMoi, index, onSuccess, daumoiList }: any) {
+function EmptySlotForm({ maKhoa, giaoVien, chuXe, dauMoi, index, onSuccess, nguoiNopSuggestions }: any) {
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
-    hoTen: '', ngaySinh: '', cccd: '', soDienThoai: '', nguoiNop: chuXe || '', tienThu: '', hinhThucThu: '', daNop: ''
+    hoTen: '', ngaySinh: '', cccd: '', soDienThoai: '', nguoiNop: chuXe || ''
   });
-
-  const parsedTienThu = parseInt(formData.tienThu.replace(/\D/g, '')) || 0;
-  const parsedDaNop = parseInt(formData.daNop.replace(/\D/g, '')) || 0;
-  const conNo = parsedTienThu - parsedDaNop;
+  const [thanhToan, setThanhToan] = useState(false);
+  const [hopDong, setHopDong] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -423,13 +514,16 @@ function EmptySlotForm({ maKhoa, giaoVien, chuXe, dauMoi, index, onSuccess, daum
       giaoVien,
       dauMoi,
       ...formData,
-      tienThu: parsedTienThu.toString(),
-      daNop: parsedTienThu,
-      conNo: conNo
+      tienThu: thanhToan ? 'Đã thanh toán' : '',
+      hinhThucThu: hopDong ? 'Đã nộp HD' : '',
+      daNop: thanhToan ? 1 : 0, // Using 1 as a placeholder for fully paid for OTO since feeNorm varies
+      conNo: thanhToan ? 0 : 1
     });
     setLoading(false);
     if (res.success) {
-      setFormData({ hoTen: '', ngaySinh: '', cccd: '', soDienThoai: '', nguoiNop: chuXe || '', tienThu: '', hinhThucThu: '', daNop: '' });
+      setFormData({ hoTen: '', ngaySinh: '', cccd: '', soDienThoai: '', nguoiNop: chuXe || '' });
+      setThanhToan(false);
+      setHopDong(false);
       onSuccess();
     } else {
       alert("Lỗi: " + res.error);
@@ -438,11 +532,19 @@ function EmptySlotForm({ maKhoa, giaoVien, chuXe, dauMoi, index, onSuccess, daum
 
   return (
     <form onSubmit={handleSubmit} className="flex gap-3 items-center">
-      <div className="w-[180px] shrink-0"><Input id={`input-hoten-${dauMoi}-${index}`} placeholder="Họ tên" value={formData.hoTen} onChange={e => setFormData({...formData, hoTen: e.target.value})} className="h-9 text-sm" /></div>
-      <div className="w-[120px] shrink-0"><Input type="date" value={formData.ngaySinh} onChange={e => setFormData({...formData, ngaySinh: e.target.value})} className="h-9 text-sm" /></div>
-      <div className="w-[120px] shrink-0"><Input placeholder="SĐT" value={formData.soDienThoai} onChange={e => setFormData({...formData, soDienThoai: e.target.value})} className="h-9 text-sm" /></div>
-      <div className="w-[140px] shrink-0"><Input placeholder="CCCD" value={formData.cccd} onChange={e => setFormData({...formData, cccd: e.target.value})} className="h-9 text-sm" /></div>
-      <div className="w-[150px] shrink-0">
+      <div className="flex-[2] min-w-[180px]"><Input id={`input-hoten-${dauMoi}-${index}`} placeholder="Họ tên" value={formData.hoTen} onChange={e => setFormData({...formData, hoTen: e.target.value})} className="h-9 text-sm w-full" /></div>
+      <div className="flex-[1] min-w-[120px]">
+        <Input
+          type="text"
+          placeholder="dd-mm-yyyy"
+          value={formData.ngaySinh}
+          onChange={e => setFormData({...formData, ngaySinh: formatDobInput(e.target.value)})}
+          className="h-9 text-sm w-full"
+        />
+      </div>
+      <div className="flex-[1] min-w-[120px]"><Input placeholder="SĐT" value={formData.soDienThoai} onChange={e => setFormData({...formData, soDienThoai: e.target.value})} className="h-9 text-sm w-full" /></div>
+      <div className="flex-[1.5] min-w-[140px]"><Input placeholder="CCCD" value={formData.cccd} onChange={e => setFormData({...formData, cccd: e.target.value})} className="h-9 text-sm w-full" /></div>
+      <div className="flex-[1.5] min-w-[150px]">
         <Input 
           placeholder="Người nộp" 
           value={formData.nguoiNop} 
@@ -451,24 +553,29 @@ function EmptySlotForm({ maKhoa, giaoVien, chuXe, dauMoi, index, onSuccess, daum
           list={`daumoi-list-${maKhoa}-${dauMoi}`}
         />
         <datalist id={`daumoi-list-${maKhoa}-${dauMoi}`}>
-          {daumoiList?.map((dm: DauMoi) => (
-            <option key={dm.id} value={dm.hoTen} />
+          {nguoiNopSuggestions?.map((name: string, i: number) => (
+            <option key={i} value={name} />
           ))}
         </datalist>
       </div>
-      <div className="w-[130px] shrink-0"><Input placeholder="Tiền thu" value={formData.tienThu} onChange={e => setFormData({...formData, tienThu: e.target.value})} className="h-9 text-sm" /></div>
-      <div className="w-[110px] shrink-0 text-sm font-medium text-red-500">{conNo > 0 ? conNo.toLocaleString('en-US') : 0}</div>
-      <div className="w-[120px] shrink-0">
-        <Select value={formData.hinhThucThu} onValueChange={(val) => setFormData({...formData, hinhThucThu: val})}>
-          <SelectTrigger className="h-9 text-sm">
-            <SelectValue placeholder="Chọn" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="Tiền mặt">Tiền mặt</SelectItem>
-            <SelectItem value="Chuyển khoản">Chuyển khoản</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      <label className="w-[90px] shrink-0 flex items-center justify-center gap-1.5 cursor-pointer select-none py-1.5 rounded hover:bg-emerald-50/70 transition-colors">
+        <input 
+          type="checkbox" 
+          checked={thanhToan} 
+          onChange={e => setThanhToan(e.target.checked)}
+          className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+        />
+        <span className="text-xs font-medium text-slate-600">Đã TT</span>
+      </label>
+      <label className="w-[90px] shrink-0 flex items-center justify-center gap-1.5 cursor-pointer select-none py-1.5 rounded hover:bg-indigo-50/70 transition-colors">
+        <input 
+          type="checkbox" 
+          checked={hopDong} 
+          onChange={e => setHopDong(e.target.checked)}
+          className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+        />
+        <span className="text-xs font-medium text-slate-600">Có HĐ</span>
+      </label>
       <Button type="submit" size="sm" className="w-[80px] shrink-0 h-9" disabled={loading}>
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Lưu"}
       </Button>

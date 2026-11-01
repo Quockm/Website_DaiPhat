@@ -46,9 +46,9 @@ export async function addAbsentRecord(data: any) {
 
     await req.query(`
       INSERT INTO absent_records_inventory 
-      (type, cccd, sbd, name, hang, original_exam_date, result, storage_location, note)
+      (type, cccd, sbd, name, hang, original_exam_date, result, storage_location, note, status)
       VALUES 
-      (@type, @cccd, @sbd, @name, @hang, @original_exam_date, @result, @storage_location, @note)
+      (@type, @cccd, @sbd, @name, @hang, @original_exam_date, @result, @storage_location, @note, N'Đang lưu kho')
     `);
 
     revalidatePath('/absent/testing');
@@ -93,7 +93,11 @@ export async function returnAbsentRecord(id: number, storage_location: string) {
 
     await req.query(`
       UPDATE absent_records_inventory 
-      SET status = N'Đang lưu kho', storage_location = @storage_location, updated_at = GETDATE()
+      SET status = N'Đang lưu kho',
+          storage_location = @storage_location,
+          checkout_date = NULL,
+          target_exam_date = NULL,
+          updated_at = GETDATE()
       WHERE id = @id
     `);
 

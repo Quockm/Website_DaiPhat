@@ -125,6 +125,23 @@ export default function StaffListClient({ initialStaffs, initialTotal, initialPa
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end gap-2 border-b border-slate-200 pb-4">
+        <Link
+          href="/archive?tab=teachers"
+          className="flex items-center gap-2 px-5 py-2 font-bold rounded-lg transition-colors border bg-slate-100 text-indigo-700 border-slate-200 hover:bg-slate-200 shadow-sm"
+        >
+          <Archive className="w-4 h-4" />
+          Lưu trữ Giáo viên
+        </Link>
+        <Link
+          href="/archive?tab=staff"
+          className="flex items-center gap-2 px-5 py-2 font-bold rounded-lg transition-colors border bg-slate-100 text-emerald-700 border-slate-200 hover:bg-slate-200 shadow-sm"
+        >
+          <Archive className="w-4 h-4" />
+          Lưu trữ Nhân viên
+        </Link>
+      </div>
+
       {/* Main Table Card */}
       <Card className="bg-white shadow-md border-slate-200 overflow-hidden relative">
         <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col gap-4">
@@ -136,25 +153,11 @@ export default function StaffListClient({ initialStaffs, initialTotal, initialPa
               Danh sách Nhân sự ({total})
             </CardTitle>
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-              <Link
-                href="/archive?tab=teachers"
-                className="flex items-center gap-2 px-3 py-2 bg-slate-100 text-indigo-700 font-semibold rounded-lg hover:bg-slate-200 transition-colors border border-slate-200 shadow-sm"
-              >
-                <Archive className="w-4 h-4" />
-                Lưu trữ Giáo viên
-              </Link>
-              <Link
-                href="/archive?tab=staff"
-                className="flex items-center gap-2 px-3 py-2 bg-slate-100 text-emerald-700 font-semibold rounded-lg hover:bg-slate-200 transition-colors border border-slate-200 shadow-sm"
-              >
-                <Archive className="w-4 h-4" />
-                Lưu trữ Nhân viên
-              </Link>
               <button
                 onClick={handleAddNew}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-sm"
+                className="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm"
               >
-                <UserPlus className="w-4 h-4" />
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 Thêm mới
               </button>
 
@@ -189,7 +192,7 @@ export default function StaffListClient({ initialStaffs, initialTotal, initialPa
             </div>
           )}
           
-          <div className="overflow-x-auto min-h-[500px]">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
                 <tr>
@@ -246,7 +249,8 @@ export default function StaffListClient({ initialStaffs, initialTotal, initialPa
                       <td className="px-4 py-3 text-right">
                         <button 
                           onClick={() => handleEditClick(staff)}
-                          className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors opacity-0 group-hover:opacity-100"
+                          aria-label="Sửa nhân sự"
+                          className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors opacity-70 group-hover:opacity-100 focus:opacity-100"
                         >
                           <Edit className="w-4 h-4" />
                         </button>
@@ -321,7 +325,7 @@ export default function StaffListClient({ initialStaffs, initialTotal, initialPa
                 </div>
               </div>
 
-              <Tabs.Root defaultValue="personal" className="flex flex-col h-full">
+              <Tabs.Root defaultValue="personal" className="flex flex-col h-full flex-1 min-h-0">
                 <Tabs.List className="flex border-b border-slate-200 px-6 shrink-0 bg-white shadow-sm z-10 overflow-x-auto">
                   <Tabs.Trigger 
                     value="personal" 
@@ -334,11 +338,11 @@ export default function StaffListClient({ initialStaffs, initialTotal, initialPa
                     value="work" 
                     className="px-4 py-3 text-sm font-bold text-slate-500 border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 hover:text-slate-700 transition-colors focus:outline-none uppercase whitespace-nowrap"
                   >
-                    '2. CÔNG TÁC & BẢO HIỂM'
+                    2. CÔNG TÁC & BẢO HIỂM
                   </Tabs.Trigger>
                 </Tabs.List>
 
-                <div className="overflow-y-auto p-6 max-h-[60vh] bg-slate-50/30">
+                <div className="overflow-y-auto p-6 flex-1 bg-slate-50/30">
                   {/* TAB 1: THÔNG TIN CÁ NHÂN */}
                   <Tabs.Content value="personal" className="space-y-6 focus:outline-none">
                     <div className="space-y-4">
@@ -508,7 +512,7 @@ export default function StaffListClient({ initialStaffs, initialTotal, initialPa
                   className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors disabled:opacity-50 shadow-sm"
                 >
                   {saving ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"/> : <Save className="w-4 h-4" />}
-                  Lưu thông tin
+                  Lưu thay đổi
                 </button>
               </div>
             </div>

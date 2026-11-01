@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef, useTransition } from "react";
-import { StudentData, getStudents, updateStudentField } from "@/actions/students";
+import { StudentData, getStudents, updateStudentField, updateAllTrainingProgress } from "@/actions/students";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Search, User, Filter, Check, X, Upload, Eye, FileUp, Loader2, Trash2, FolderOpen, FileCheck } from "lucide-react";
+import { Search, User, Filter, Check, X, Upload, Eye, FileUp, Loader2, Trash2, FolderOpen, FileCheck, CheckCircle2 } from "lucide-react";
 
 type Props = {
   initialStudents: StudentData[];
@@ -14,7 +14,7 @@ type Props = {
   courseList: string[];
 };
 
-const TextInputCell = ({ initialValue, onSave, placeholder, type = "text" }: any) => {
+const TextInputCell = ({ initialValue, onSave, placeholder, type = "text", wide = false }: any) => {
   const [val, setVal] = useState(initialValue || "");
   
   useEffect(() => {
@@ -24,7 +24,7 @@ const TextInputCell = ({ initialValue, onSave, placeholder, type = "text" }: any
   return (
     <input 
       type={type}
-      className={`p-1.5 text-xs border border-slate-300 hover:border-indigo-400 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded bg-white transition-all outline-none ${type === 'date' ? 'w-[125px]' : 'w-24'}`}
+      className={`p-1.5 text-xs border border-slate-300 hover:border-indigo-400 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded bg-white transition-all outline-none ${wide ? "w-full mt-1" : type === "date" ? "w-[125px]" : "w-24"}`}
       placeholder={placeholder}
       value={val}
       onChange={(e) => setVal(e.target.value)}
@@ -37,6 +37,17 @@ const TextInputCell = ({ initialValue, onSave, placeholder, type = "text" }: any
   );
 };
 
+const TRAINING_ITEMS = [
+  { key: 'KT_XangDau', label: 'Kiểm tra Xăng dầu', shortLabel: 'Xăng dầu', icon: '⛽', desc: 'Nhiên liệu & xe tập lái' },
+  { key: 'DT_LT_PhapLuat', label: 'Lý thuyết: Pháp Luật', shortLabel: 'Pháp Luật', icon: '⚖️', desc: 'Pháp luật giao thông ĐB' },
+  { key: 'DT_LT_KyThuat', label: 'Lý thuyết: Kỹ Thuật', shortLabel: 'Kỹ Thuật', icon: '🔧', desc: 'Kỹ thuật điều khiển ô tô' },
+  { key: 'DT_LT_DaoDuc', label: 'Lý thuyết: Đạo Đức', shortLabel: 'Đạo Đức', icon: '🤝', desc: 'Đạo đức & Văn hóa giao thông' },
+  { key: 'DT_LT_CauTao', label: 'Lý thuyết: Cấu Tạo', shortLabel: 'Cấu Tạo', icon: '🚗', desc: 'Cấu tạo & Sửa chữa thông thường' },
+  { key: 'DT_LT_MoPhong', label: 'Lý thuyết: Mô Phỏng', shortLabel: 'Mô Phỏng', icon: '🖥️', desc: '120 tình huống mô phỏng' },
+  { key: 'DT_Cabin', label: 'Thực hành Cabin', shortLabel: 'Cabin', icon: '🕹️', desc: 'Tập lái trên cabin điện tử' },
+  { key: 'DT_DAT', label: 'Thực hành DAT', shortLabel: 'DAT', icon: '🛣️', desc: 'Giám sát quãng đường & thời gian' },
+];
+
 export default function StudentsClient({ initialStudents, initialTotal, initialCompleted, initialIncomplete, initialPages, courseList }: Props) {
   const [students, setStudents] = useState<StudentData[]>(initialStudents);
   const [total, setTotal] = useState(initialTotal);
@@ -45,7 +56,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
   const [totalPages, setTotalPages] = useState(initialPages);
   
   const [page, setPage] = useState(1);
-  const [category, setCategory] = useState("B01");
+  const [category, setCategory] = useState("B");
   const [course, setCourse] = useState("all");
   const [search, setSearch] = useState("");
   const [uploadStudentModal, setUploadStudentModal] = useState<StudentData | null>(null);
@@ -93,6 +104,33 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
     
     startTransition(async () => {
       await updateStudentField(maDK, field, value);
+    });
+  };
+
+  const handleToggleTrainingItem = async (maDK: string, field: string, currentValue: any) => {
+    const isDone = Boolean(currentValue && currentValue !== '');
+    const newValue = isDone ? null : '1';
+    await handleUpdate(maDK, field, newValue);
+  };
+
+  const handleBatchTickAll = async (maDK: string, completeAll: boolean) => {
+    const fields = TRAINING_ITEMS.map(i => i.key);
+    const newVal = completeAll ? '1' : null;
+
+    // Optimistic UI update
+    setStudents(prev => prev.map(s => {
+      if (s.MaDK === maDK) {
+        const updated = { ...s };
+        fields.forEach(f => {
+          (updated as any)[f] = newVal;
+        });
+        return updated;
+      }
+      return s;
+    }));
+
+    startTransition(async () => {
+      await updateAllTrainingProgress(maDK, completeAll);
     });
   };
 
@@ -235,7 +273,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 <button 
                   onClick={() => handleRemoveFile(student.MaDK, field, url)} 
                   title={`Xóa file ${i+1}`} 
-                  className="ml-1 text-rose-500 hover:text-rose-700 transition-colors opacity-0 group-hover:opacity-100 w-0 group-hover:w-5 overflow-hidden flex items-center justify-center"
+                  className="ml-1 text-rose-500 hover:text-rose-700 transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100 max-md:opacity-100 w-0 group-hover:w-5 focus:w-5 max-md:w-5 overflow-hidden flex items-center justify-center"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -280,7 +318,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 value={category}
                 onChange={(e) => { 
                   setCategory(e.target.value); 
-                  setCourse(""); 
+                  setCourse("all"); 
                   setPage(1); 
                 }}
                 className="pl-9 pr-8 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white w-full font-medium"
@@ -351,7 +389,92 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
           </div>
         )}
-        <div className="overflow-auto min-h-[400px] max-h-[calc(100vh-250px)] w-full border border-slate-200 rounded-lg relative">
+        <div className="md:hidden divide-y divide-slate-200">
+          {students.length === 0 ? (
+            <div className="px-4 py-8 text-center text-slate-500">Không tìm thấy dữ liệu phù hợp.</div>
+          ) : students.map((student, idx) => {
+            const uploadCount = TRAINING_ITEMS.filter(item => {
+              const value = student[item.key as keyof StudentData];
+              return Boolean(value && value !== "");
+            }).length;
+            const motoDone = student.HS_HopDong === 1 && student.HS_KyTen === 1 && student.HS_DiemDanhLT === 1;
+
+            return (
+              <div key={student.MaDK || idx} className="p-3 bg-white space-y-2">
+                <div className="font-bold text-slate-900">{student.HoTen}</div>
+                <div className="text-xs text-slate-500">{student.NgaySinh} · {student.CCCD}</div>
+                <div className="text-xs text-slate-400 break-all">{student.MaDK}</div>
+                <div className="text-xs font-bold text-indigo-700">Khóa: {student.MaKhoa || "-"}</div>
+
+                {isAuto && (
+                  <>
+                    <button
+                      onClick={() => setUploadStudentModal(student)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 font-bold text-xs rounded-lg border shadow-sm bg-slate-50 text-slate-700"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      Tiến độ {uploadCount}/8
+                    </button>
+                    <label className="block text-xs font-semibold text-slate-500">Số hợp đồng
+                      <TextInputCell wide initialValue={student.SoHopDong_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "SoHopDong_Oto", v)} placeholder="Số HĐ" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">Ngày ký hợp đồng
+                      <TextInputCell wide type="date" initialValue={student.NgayKyHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "NgayKyHD_Oto", v)} />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">Số thanh lý
+                      <TextInputCell wide initialValue={student.SoTLHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "SoTLHD_Oto", v)} placeholder="Số TLHĐ" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">Ngày ký thanh lý
+                      <TextInputCell wide type="date" initialValue={student.NgayKyTLHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "NgayKyTLHD_Oto", v)} />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">Ngày tốt nghiệp
+                      <TextInputCell wide type="date" initialValue={student.NgayThiDat_TN} onSave={(v: string) => handleUpdate(student.MaDK, "NgayThiDat_TN", v)} />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">Ngày sát hạch
+                      <TextInputCell wide type="date" initialValue={student.NgayThiDat_SH} onSave={(v: string) => handleUpdate(student.MaDK, "NgayThiDat_SH", v)} />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">Số hiệu GPLX
+                      <TextInputCell wide initialValue={student.SoHieu_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoHieu_GPLX", v)} placeholder="Số hiệu" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">Số vào sổ
+                      <TextInputCell wide initialValue={student.SoVaoSo_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoVaoSo_GPLX", v)} placeholder="Số vào sổ" />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-500">Số quyết định cấp
+                      <TextInputCell wide initialValue={student.SoQDCap_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoQDCap_GPLX", v)} placeholder="Số QĐ" />
+                    </label>
+                  </>
+                )}
+
+                {isMoto && (
+                  <div className="space-y-2 text-sm">
+                    <label className="flex items-center justify-between gap-3">Hợp đồng
+                      <input type="checkbox" checked={student.HS_HopDong === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_HopDong", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded" />
+                    </label>
+                    <label className="flex items-center justify-between gap-3">Quyết định
+                      <input type="checkbox" checked={student.HS_KyTen === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_KyTen", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded" />
+                    </label>
+                    <label className="flex items-center justify-between gap-3">Giáo án
+                      <input type="checkbox" checked={student.HS_DiemDanhLT === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_DiemDanhLT", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded" />
+                    </label>
+                    <div className="text-xs font-bold">{motoDone ? "Hoàn thiện" : "Chưa đủ hồ sơ"}</div>
+                    <select
+                      disabled={!motoDone}
+                      value={student.SH_KetQua || ""}
+                      onChange={(e) => handleUpdate(student.MaDK, "SH_KetQua", e.target.value)}
+                      className="w-full px-2 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    >
+                      <option value="">Sát hạch</option>
+                      <option value="Đậu">Đậu</option>
+                      <option value="Rớt">Rớt</option>
+                      <option value="Vắng">Vắng</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="hidden md:block overflow-auto min-h-[400px] max-h-[calc(100vh-250px)] w-full border border-slate-200 rounded-lg relative">
           <table className="w-full text-left text-sm text-slate-600 whitespace-nowrap">
             <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200 sticky top-0 z-10">
               <tr>
@@ -360,7 +483,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 
                 {isAuto && (
                   <>
-                    <th rowSpan={2} className="px-4 py-4 text-center min-w-[150px] border-r-2 border-slate-300 bg-indigo-50/30">Hồ sơ đính kèm</th>
+                    <th rowSpan={2} className="px-4 py-4 text-center min-w-[160px] border-r-2 border-slate-300 bg-indigo-50/30">Tiến độ (8 mục)</th>
                     <th colSpan={4} className="px-4 py-2 text-center border-r-2 border-slate-300 border-b border-slate-200 bg-amber-50/30">Hợp Đồng Đào Tạo</th>
                     <th colSpan={5} className="px-4 py-2 text-center border-b border-slate-200 bg-emerald-50/30">Cấp Giấy HTKH</th>
                   </>
@@ -395,7 +518,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
             <tbody className="divide-y divide-slate-100">
               {students.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={isAuto ? 12 : 7} className="px-4 py-8 text-center text-slate-500">
                     Không tìm thấy dữ liệu phù hợp.
                   </td>
                 </tr>
@@ -428,29 +551,52 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                       
                       {isAuto && (
                         <>
-                          <td className="px-2 py-3 text-center border-r-2 border-slate-300 bg-indigo-50/10">
+                          <td className="px-3 py-3 text-center border-r-2 border-slate-300 bg-indigo-50/10">
                             {(() => {
-                              const uploadCount = [student.KT_XangDau, student.DT_LT_PhapLuat, student.DT_LT_KyThuat, student.DT_LT_DaoDuc, student.DT_LT_CauTao, student.DT_LT_MoPhong, student.DT_Cabin, student.DT_DAT].filter(Boolean).length;
+                              const uploadCount = TRAINING_ITEMS.filter(item => {
+                                const v = student[item.key as keyof StudentData];
+                                return Boolean(v && v !== '');
+                              }).length;
                               const isFull = uploadCount === 8;
                               const isEmpty = uploadCount === 0;
-                              const btnClass = isFull 
-                                ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200" 
-                                : isEmpty 
-                                ? "bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200" 
-                                : "bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-200";
-                              const badgeClass = isFull ? "text-emerald-700" : isEmpty ? "text-slate-700" : "text-amber-700";
-                              
+
                               return (
-                                <button
-                                  onClick={() => setUploadStudentModal(student)}
-                                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-medium text-xs rounded-full transition-colors border w-fit mx-auto whitespace-nowrap flex-shrink-0 ${btnClass}`}
-                                >
-                                  <FolderOpen className="w-3.5 h-3.5 flex-none" />
-                                  <span className="flex-none">Quản lý</span>
-                                  <span className={`bg-white px-1.5 py-0.5 rounded-full text-[10px] shadow-sm font-bold ml-1 min-w-[32px] text-center flex-none ${badgeClass}`}>
-                                    {uploadCount}/8
-                                  </span>
-                                </button>
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    onClick={() => setUploadStudentModal(student)}
+                                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-bold text-xs rounded-lg transition-all border shadow-sm ${
+                                      isFull 
+                                        ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-300" 
+                                        : isEmpty 
+                                        ? "bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-300" 
+                                        : "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-300"
+                                    }`}
+                                    title="Click để xem và tick hoàn thành từng mục"
+                                  >
+                                    <FolderOpen className="w-3.5 h-3.5 flex-none" />
+                                    <span>Quản lý</span>
+                                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ml-0.5 ${
+                                      isFull ? "bg-emerald-600 text-white" : isEmpty ? "bg-slate-200 text-slate-700" : "bg-amber-500 text-white"
+                                    }`}>
+                                      {uploadCount}/8
+                                    </span>
+                                  </button>
+
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleBatchTickAll(student.MaDK, !isFull);
+                                    }}
+                                    className={`p-1.5 rounded-lg border transition-all ${
+                                      isFull
+                                        ? "bg-emerald-100 text-emerald-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 border-emerald-300"
+                                        : "bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300 border-slate-200 shadow-sm"
+                                    }`}
+                                    title={isFull ? "Click để bỏ chọn tất cả 8 mục" : "Click để tick hoàn thành nhanh cả 8/8 mục"}
+                                  >
+                                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                  </button>
+                                </div>
                               );
                             })()}
                           </td>
@@ -534,49 +680,162 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
         </div>
       )}
 
-      {uploadStudentModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
-                  <FileCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-800">Hồ sơ đính kèm</h2>
-                  <p className="text-sm font-medium text-slate-500">Học viên: <span className="text-slate-700 font-bold">{uploadStudentModal.HoTen}</span> - Ngày sinh: {uploadStudentModal.NgaySinh} - CCCD: {uploadStudentModal.CCCD} - Khóa: {uploadStudentModal.MaKhoa}</p>
-                </div>
-              </div>
-              <button onClick={() => setUploadStudentModal(null)} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"><X className="w-5 h-5" /></button>
-            </div>
-            <div className="p-6 overflow-y-auto bg-slate-50/30">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                {[
-                  { key: 'KT_XangDau', label: 'Xăng dầu' },
-                  { key: 'DT_LT_PhapLuat', label: 'Lý thuyết: Pháp Luật' },
-                  { key: 'DT_LT_KyThuat', label: 'Lý thuyết: Kỹ Thuật' },
-                  { key: 'DT_LT_DaoDuc', label: 'Lý thuyết: Đạo Đức' },
-                  { key: 'DT_LT_CauTao', label: 'Lý thuyết: Cấu Tạo' },
-                  { key: 'DT_LT_MoPhong', label: 'Lý thuyết: Mô Phỏng' },
-                  { key: 'DT_Cabin', label: 'Cabin' },
-                  { key: 'DT_DAT', label: 'DAT' }
-                ].map(item => (
-                  <div key={item.key} className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col items-center gap-3 hover:border-indigo-300 transition-colors shadow-sm relative group overflow-hidden">
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-slate-200 to-transparent group-hover:via-indigo-300 transition-all"></div>
-                    <h3 className="font-semibold text-sm text-slate-700 text-center">{item.label}</h3>
-                    <div className="w-full flex items-center justify-center min-h-[60px]">
-                       {renderUploadCell(students.find(s => s.MaDK === uploadStudentModal.MaDK) || uploadStudentModal, item.key)}
-                    </div>
+      {uploadStudentModal && (() => {
+        const currentStudent = students.find(s => s.MaDK === uploadStudentModal.MaDK) || uploadStudentModal;
+        const completedCount = TRAINING_ITEMS.filter(item => {
+          const v = currentStudent[item.key as keyof StudentData];
+          return Boolean(v && v !== '');
+        }).length;
+        const isAllDone = completedCount === 8;
+        const percent = Math.round((completedCount / 8) * 100);
+
+        return (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+              {/* Header */}
+              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+                    <FileCheck className="w-5 h-5" />
                   </div>
-                ))}
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                      Quản lý tiến độ đào tạo (8 mục)
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${isAllDone ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {completedCount}/8 mục
+                      </span>
+                    </h2>
+                    <p className="text-xs font-medium text-slate-500 mt-0.5">
+                      Học viên: <strong className="text-slate-800">{currentStudent.HoTen}</strong> | CCCD: {currentStudent.CCCD} | Khóa: {currentStudent.MaKhoa || '-'}
+                    </p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setUploadStudentModal(null)} 
+                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-            </div>
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end">
-              <button onClick={() => setUploadStudentModal(null)} className="px-6 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition-colors font-medium text-sm">Đóng</button>
+
+              {/* Progress & Quick Actions Bar */}
+              <div className="px-6 py-3 bg-white border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex-1 max-w-md">
+                  <div className="flex items-center justify-between text-xs font-semibold mb-1">
+                    <span className="text-slate-600">Tiến độ: <strong className="text-indigo-600 font-bold">{completedCount}/8 mục ({percent}%)</strong></span>
+                    {isAllDone ? (
+                      <span className="inline-flex items-center gap-1 text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        <Check className="w-3 h-3 stroke-[3]" /> Đủ điều kiện tốt nghiệp
+                      </span>
+                    ) : (
+                      <span className="text-amber-600 font-medium text-[11px]">Còn thiếu {8 - completedCount} mục</span>
+                    )}
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
+                    <div 
+                      className={`h-full transition-all duration-300 rounded-full ${isAllDone ? 'bg-emerald-500' : 'bg-indigo-600'}`} 
+                      style={{ width: `${percent}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleBatchTickAll(currentStudent.MaDK, true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all"
+                  >
+                    <Check className="w-3.5 h-3.5 stroke-[3]" /> Tick hoàn thành tất cả (8/8)
+                  </button>
+                  <button
+                    onClick={() => handleBatchTickAll(currentStudent.MaDK, false)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300 text-xs font-medium rounded-lg transition-all"
+                  >
+                    <X className="w-3.5 h-3.5" /> Bỏ chọn tất cả
+                  </button>
+                </div>
+              </div>
+
+              {/* 8 Items Grid */}
+              <div className="p-6 overflow-y-auto bg-slate-50/50 flex-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                  {TRAINING_ITEMS.map(item => {
+                    const val = currentStudent[item.key as keyof StudentData] as string | null;
+                    const isDone = Boolean(val && val !== '');
+                    const isUrl = val && (val.startsWith('http://') || val.startsWith('https://') || val.includes('drive.google.com'));
+
+                    return (
+                      <div
+                        key={item.key}
+                        onClick={() => handleToggleTrainingItem(currentStudent.MaDK, item.key, val)}
+                        className={`relative cursor-pointer p-4 rounded-xl border-2 transition-all select-none flex flex-col justify-between group ${
+                          isDone 
+                            ? 'bg-emerald-50/80 border-emerald-400 shadow-sm hover:border-emerald-500' 
+                            : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50/80'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-2xl">{item.icon}</span>
+                          <div className={`w-6 h-6 rounded-md flex items-center justify-center border transition-all ${
+                            isDone 
+                              ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm' 
+                              : 'border-slate-300 bg-white group-hover:border-indigo-400'
+                          }`}>
+                            {isDone && <Check className="w-4 h-4 stroke-[3]" />}
+                          </div>
+                        </div>
+
+                        <div className="mt-3">
+                          <h4 className={`text-sm font-bold leading-tight ${isDone ? 'text-emerald-950' : 'text-slate-800'}`}>
+                            {item.label}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                            {item.desc}
+                          </p>
+                        </div>
+
+                        <div className="mt-4 pt-2.5 border-t border-slate-200/60 flex items-center justify-between">
+                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                            isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'
+                          }`}>
+                            {isDone ? '✓ Đã hoàn thành' : 'Chưa hoàn thành'}
+                          </span>
+
+                          {isUrl && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewUrl(val.split(',')[0]);
+                              }}
+                              className="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold inline-flex items-center gap-1 hover:underline ml-auto"
+                              title="Xem file đã đính kèm trước đây"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> Xem file
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                <span className="text-xs text-slate-500">
+                  * Nhấp chuột trực tiếp vào từng ô để đánh dấu hoàn thành hoặc hủy bỏ. Dữ liệu được lưu tự động.
+                </span>
+                <button 
+                  onClick={() => setUploadStudentModal(null)} 
+                  className="px-6 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition-colors font-medium text-sm shadow-sm"
+                >
+                  Đóng
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </Card>
   );
 }

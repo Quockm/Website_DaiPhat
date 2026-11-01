@@ -23,6 +23,89 @@ export default function PayrollClient({ staffs, initialMonth, initialYear, initi
   const [attendance, setAttendance] = useState<Record<number, any>>(
     initialAttendance.reduce((acc, curr) => ({ ...acc, [curr.NhanSuId]: JSON.parse(curr.ChiTietNgay || "{}") }), {})
   );
+  const [allowances, setAllowances] = useState<Record<number, { an: number; dt: number; xang: number; hq: number }>>(() =>
+    initialPayroll.reduce((acc, curr) => ({
+      ...acc,
+      [curr.NhanSuId]: {
+        an: Number((curr as any).PhuCap_An) || 0,
+        dt: Number((curr as any).PhuCap_DienThoai) || 0,
+        xang: Number((curr as any).PhuCap_XangXe) || 0,
+        hq: Number((curr as any).PhuCap_HQCV) || 0,
+      }
+    }), {})
+  );
+
+  const handleAllowanceChange = (staffId: number, field: "an" | "dt" | "xang" | "hq", val: number) => {
+    setAllowances(prev => ({
+      ...prev,
+      [staffId]: {
+        an: prev[staffId]?.an || 0,
+        dt: prev[staffId]?.dt || 0,
+        xang: prev[staffId]?.xang || 0,
+        hq: prev[staffId]?.hq || 0,
+        [field]: isNaN(val) ? 0 : val,
+      }
+    }));
+  };
+
+  const handlePrevMonth = () => {
+    if (month === 1) {
+      setMonth(12);
+      setYear(y => y - 1);
+    } else {
+      setMonth(m => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (month === 12) {
+      setMonth(1);
+      setYear(y => y + 1);
+    } else {
+      setMonth(m => m + 1);
+    }
+  };
+
+  const handleExportExcel = () => {
+    const headers = [
+      "Họ Tên", "Phân loại", "Lương HĐ", "Ngày công", "Lương TT",
+      "Tiền ăn", "Điện thoại", "Xăng xe", "HQCV",
+      "BHXH 8%", "BHYT 1.5%", "BHTN 1%", "Thực nhận"
+    ];
+    const rows = staffs.map(staff => {
+      const agg = getAggregates(staff.Id);
+      const luongCB = staff.LuongCoBan || 0;
+      const luongTT = (luongCB / 26) * agg.tong;
+      const bhxh = staff.TinhTrangBHXH ? luongCB * 0.08 : 0;
+      const bhyt = staff.TinhTrangBHXH ? luongCB * 0.015 : 0;
+      const bhtn = staff.TinhTrangBHXH ? luongCB * 0.01 : 0;
+      const al = allowances[staff.Id] || { an: 0, dt: 0, xang: 0, hq: 0 };
+      const thucNhan = luongTT + al.an + al.dt + al.xang + al.hq - bhxh - bhyt - bhtn;
+      return [
+        `"${(staff.HoTen || "").replace(/"/g, '""')}"`,
+        `"${(staff.LoaiNhanSu || "").replace(/"/g, '""')}"`,
+        Math.round(luongCB),
+        agg.tong,
+        Math.round(luongTT),
+        al.an,
+        al.dt,
+        al.xang,
+        al.hq,
+        Math.round(bhxh),
+        Math.round(bhyt),
+        Math.round(bhtn),
+        Math.round(thucNhan)
+      ].join(",");
+    });
+    const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Bang_Luong_Thang_${month.toString().padStart(2, "0")}_${year}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const daysInMonth = new Date(year, month, 0).getDate();
   const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
@@ -94,8 +177,8 @@ export default function PayrollClient({ staffs, initialMonth, initialYear, initi
       const bhyt = staff.TinhTrangBHXH ? luongCB * 0.015 : 0;
       const bhtn = staff.TinhTrangBHXH ? luongCB * 0.01 : 0;
       
-      // Currently allowance values are derived from state (not implemented yet, default to 0)
-      const an = 0, dt = 0, xang = 0, hq = 0;
+      const al = allowances[staff.Id] || { an: 0, dt: 0, xang: 0, hq: 0 };
+      const { an, dt, xang, hq } = al;
       const thucNhan = luongTT + an + dt + xang + hq - bhxh - bhyt - bhtn;
 
       const data = {
@@ -119,40 +202,40 @@ export default function PayrollClient({ staffs, initialMonth, initialYear, initi
     <div className="flex-1 flex flex-col h-full overflow-hidden">
       <Card className="flex-1 border-0 shadow-xl overflow-hidden flex flex-col">
         <Tabs.Root value={activeTab} onValueChange={setActiveTab} className="flex flex-col h-full">
-          <div className="bg-white border-b border-slate-200 px-6 py-4 flex flex-col md:flex-row md:items-center justify-between shrink-0 gap-4">
-            <Tabs.List className="flex gap-2">
-              <Tabs.Trigger 
-                value="attendance" 
-                className="px-6 py-2.5 rounded-lg text-sm font-bold border-2 data-[state=active]:bg-indigo-50 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-700 data-[state=inactive]:border-transparent data-[state=inactive]:text-slate-500 hover:text-indigo-600 transition-colors focus:outline-none"
+          <div className="bg-white border-b border-slate-200 px-3 sm:px-6 py-3 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between shrink-0 gap-3 sm:gap-4">
+            <Tabs.List className="flex flex-wrap gap-2">
+              <Tabs.Trigger
+                value="attendance"
+                className="whitespace-nowrap px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold border-2 data-[state=active]:bg-indigo-50 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-700 data-[state=inactive]:border-transparent data-[state=inactive]:text-slate-500 hover:text-indigo-600 transition-colors focus:outline-none"
               >
                 BẢNG CHẤM CÔNG
               </Tabs.Trigger>
-              <Tabs.Trigger 
-                value="payroll" 
-                className="px-6 py-2.5 rounded-lg text-sm font-bold border-2 data-[state=active]:bg-emerald-50 data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 data-[state=inactive]:border-transparent data-[state=inactive]:text-slate-500 hover:text-emerald-600 transition-colors focus:outline-none"
+              <Tabs.Trigger
+                value="payroll"
+                className="whitespace-nowrap px-4 sm:px-6 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold border-2 data-[state=active]:bg-emerald-50 data-[state=active]:border-emerald-600 data-[state=active]:text-emerald-700 data-[state=inactive]:border-transparent data-[state=inactive]:text-slate-500 hover:text-emerald-600 transition-colors focus:outline-none"
               >
                 BẢNG LƯƠNG TỔNG HỢP
               </Tabs.Trigger>
             </Tabs.List>
-            
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 bg-slate-100 rounded-lg p-1 mr-4">
-                <button onClick={() => setMonth(m => m === 1 ? 12 : m - 1)} className="p-1 hover:bg-white rounded text-slate-500 hover:text-slate-700"><ChevronLeft className="w-5 h-5" /></button>
+
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 bg-slate-100 rounded-lg p-1 sm:mr-4">
+                <button onClick={handlePrevMonth} aria-label="Tháng trước" className="p-1 hover:bg-white rounded text-slate-500 hover:text-slate-700"><ChevronLeft className="w-5 h-5" /></button>
                 <div className="px-2 font-black text-slate-700 whitespace-nowrap min-w-[100px] text-center">Tháng {month}/{year}</div>
-                <button onClick={() => setMonth(m => m === 12 ? 1 : m + 1)} className="p-1 hover:bg-white rounded text-slate-500 hover:text-slate-700"><ChevronRight className="w-5 h-5" /></button>
+                <button onClick={handleNextMonth} aria-label="Tháng sau" className="p-1 hover:bg-white rounded text-slate-500 hover:text-slate-700"><ChevronRight className="w-5 h-5" /></button>
               </div>
-              
+
               {activeTab === 'attendance' ? (
-                <button onClick={handleSaveAttendance} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
-                  <Save className="w-4 h-4" /> Lưu Bảng Công
+                <button onClick={handleSaveAttendance} className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                  <Save className="w-4 h-4 shrink-0" /> Lưu Bảng Công
                 </button>
               ) : (
                 <>
-                  <button onClick={handleCalculatePayroll} className="flex items-center gap-2 px-4 py-2 bg-slate-800 text-white font-semibold rounded-lg hover:bg-slate-900 transition-colors shadow-sm">
-                    <Calculator className="w-4 h-4" /> Tính Lương
+                  <button onClick={handleCalculatePayroll} className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-slate-800 text-white text-sm font-semibold rounded-lg hover:bg-slate-900 transition-colors shadow-sm">
+                    <Calculator className="w-4 h-4 shrink-0" /> Tính Lương
                   </button>
-                  <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 transition-colors shadow-sm">
-                    <FileSpreadsheet className="w-4 h-4" /> Xuất Excel
+                  <button onClick={handleExportExcel} className="flex items-center gap-2 px-3 sm:px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-lg hover:bg-emerald-700 transition-colors shadow-sm">
+                    <FileSpreadsheet className="w-4 h-4 shrink-0" /> Xuất Excel
                   </button>
                 </>
               )}
@@ -162,7 +245,7 @@ export default function PayrollClient({ staffs, initialMonth, initialYear, initi
           <CardContent className="p-0 flex-1 overflow-hidden">
             {/* BẢNG CHẤM CÔNG */}
             <Tabs.Content value="attendance" className="h-full focus:outline-none flex flex-col">
-              <div className="bg-indigo-50/50 p-3 border-b border-indigo-100 text-xs font-semibold text-indigo-800 flex gap-6 shrink-0">
+              <div className="bg-indigo-50/50 p-3 border-b border-indigo-100 text-xs font-semibold text-indigo-800 flex flex-wrap gap-x-4 gap-y-1 shrink-0">
                 <span><b className="text-indigo-600">Đ:</b> Đi làm cả ngày</span>
                 <span><b className="text-amber-600">N:</b> Nửa ngày</span>
                 <span><b className="text-blue-600">P:</b> Nghỉ phép</span>
@@ -172,7 +255,34 @@ export default function PayrollClient({ staffs, initialMonth, initialYear, initi
                 <span className="ml-auto text-slate-500 italic">Nhấp vào ô để thay đổi trạng thái</span>
               </div>
               
-              <div className="flex-1 overflow-auto bg-slate-50/30">
+              <div className="md:hidden flex-1 min-h-0 overflow-y-auto space-y-3 p-3 bg-slate-50/30">
+                {staffs.map((staff) => {
+                  const agg = getAggregates(staff.Id);
+                  return (
+                    <div key={staff.Id} className="bg-white border border-slate-200 rounded-xl p-3">
+                      <div className="font-bold text-slate-800">{staff.HoTen}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{staff.LoaiNhanSu} · Tổng công: <b className="text-indigo-700">{agg.tong}</b></div>
+                      <div className="grid grid-cols-7 gap-1 mt-2">
+                        {daysArray.map((day) => {
+                          const val = attendance[staff.Id]?.[day];
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              onClick={() => handleDayClick(staff.Id, day)}
+                              className="h-10 rounded border border-slate-200 text-[11px] font-bold text-slate-700 bg-white"
+                            >
+                              <span className="block text-[10px] font-semibold text-slate-400">{day}</span>
+                              {val || ""}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block flex-1 min-h-0 overflow-auto bg-slate-50/30">
                 <table className="w-full text-left text-sm text-slate-600 border-collapse">
                   <thead className="bg-white sticky top-0 z-10 text-slate-700 font-extrabold text-xs shadow-sm">
                     <tr>
@@ -222,7 +332,33 @@ export default function PayrollClient({ staffs, initialMonth, initialYear, initi
             
             {/* BẢNG LƯƠNG */}
             <Tabs.Content value="payroll" className="h-full focus:outline-none flex flex-col">
-              <div className="flex-1 overflow-auto bg-slate-50/30">
+              <div className="md:hidden flex-1 min-h-0 overflow-y-auto space-y-3 p-3">
+                {staffs.map((staff) => {
+                  const agg = getAggregates(staff.Id);
+                  const luongCB = staff.LuongCoBan || 0;
+                  const luongTT = (luongCB / 26) * agg.tong;
+                  const bhxh = staff.TinhTrangBHXH ? luongCB * 0.08 : 0;
+                  const bhyt = staff.TinhTrangBHXH ? luongCB * 0.015 : 0;
+                  const bhtn = staff.TinhTrangBHXH ? luongCB * 0.01 : 0;
+                  const thucNhan = luongTT - bhxh - bhyt - bhtn;
+                  return (
+                    <div key={staff.Id} className="bg-white border border-slate-200 rounded-xl p-3 text-sm">
+                      <div className="font-bold text-slate-800">{staff.HoTen}</div>
+                      <div className="text-[11px] text-slate-400">{staff.LoaiNhanSu}</div>
+                      <div className="mt-2 space-y-1 text-xs text-slate-600">
+                        <div className="flex justify-between"><span>Lương hợp đồng</span><b>{luongCB.toLocaleString()}</b></div>
+                        <div className="flex justify-between"><span>Ngày công</span><b>{agg.tong}</b></div>
+                        <div className="flex justify-between"><span>Lương thực tế</span><b>{Math.round(luongTT).toLocaleString()}</b></div>
+                        <div className="flex justify-between"><span>BHXH 8%</span><b>{Math.round(bhxh).toLocaleString()}</b></div>
+                        <div className="flex justify-between"><span>BHYT 1.5%</span><b>{Math.round(bhyt).toLocaleString()}</b></div>
+                        <div className="flex justify-between"><span>BHTN 1%</span><b>{Math.round(bhtn).toLocaleString()}</b></div>
+                        <div className="flex justify-between text-emerald-700 font-black"><span>Thực nhận</span><span>{Math.round(thucNhan).toLocaleString()}</span></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block flex-1 min-h-0 overflow-auto bg-slate-50/30">
                 <table className="w-full text-left text-sm text-slate-600 border-collapse whitespace-nowrap">
                   <thead className="bg-white sticky top-0 z-10 text-slate-700 font-extrabold text-xs shadow-sm">
                     <tr>
@@ -259,8 +395,8 @@ export default function PayrollClient({ staffs, initialMonth, initialYear, initi
                       const bhyt = staff.TinhTrangBHXH ? luongCB * 0.015 : 0;
                       const bhtn = staff.TinhTrangBHXH ? luongCB * 0.01 : 0;
                       
-                      // Allowances (mocked as 0 for initial view unless set)
-                      const an = 0, dt = 0, xang = 0, hq = 0;
+                      const al = allowances[staff.Id] || { an: 0, dt: 0, xang: 0, hq: 0 };
+                      const { an, dt, xang, hq } = al;
                       
                       const thucNhan = luongTT + an + dt + xang + hq - bhxh - bhyt - bhtn;
 
@@ -274,10 +410,10 @@ export default function PayrollClient({ staffs, initialMonth, initialYear, initi
                           <td className="px-3 py-2 border-r border-slate-200 text-center font-bold">{agg.tong}</td>
                           <td className="px-3 py-2 border-r border-slate-200 text-right font-bold text-slate-700">{Math.round(luongTT).toLocaleString()}</td>
                           
-                          <td className="px-3 py-2 border-r border-slate-200 text-right text-blue-700"><input type="number" className="w-20 text-right outline-none bg-transparent" placeholder="0" /></td>
-                          <td className="px-3 py-2 border-r border-slate-200 text-right text-blue-700"><input type="number" className="w-20 text-right outline-none bg-transparent" placeholder="0" /></td>
-                          <td className="px-3 py-2 border-r border-slate-200 text-right text-blue-700"><input type="number" className="w-20 text-right outline-none bg-transparent" placeholder="0" /></td>
-                          <td className="px-3 py-2 border-r border-slate-200 text-right text-blue-700"><input type="number" className="w-20 text-right outline-none bg-transparent" placeholder="0" /></td>
+                          <td className="px-3 py-2 border-r border-slate-200 text-right text-blue-700"><input type="number" value={an || ""} onChange={e => handleAllowanceChange(staff.Id, "an", Number(e.target.value))} className="w-20 text-right outline-none bg-transparent focus:bg-blue-50/50 rounded px-1" placeholder="0" /></td>
+                          <td className="px-3 py-2 border-r border-slate-200 text-right text-blue-700"><input type="number" value={dt || ""} onChange={e => handleAllowanceChange(staff.Id, "dt", Number(e.target.value))} className="w-20 text-right outline-none bg-transparent focus:bg-blue-50/50 rounded px-1" placeholder="0" /></td>
+                          <td className="px-3 py-2 border-r border-slate-200 text-right text-blue-700"><input type="number" value={xang || ""} onChange={e => handleAllowanceChange(staff.Id, "xang", Number(e.target.value))} className="w-20 text-right outline-none bg-transparent focus:bg-blue-50/50 rounded px-1" placeholder="0" /></td>
+                          <td className="px-3 py-2 border-r border-slate-200 text-right text-blue-700"><input type="number" value={hq || ""} onChange={e => handleAllowanceChange(staff.Id, "hq", Number(e.target.value))} className="w-20 text-right outline-none bg-transparent focus:bg-blue-50/50 rounded px-1" placeholder="0" /></td>
                           
                           <td className="px-3 py-2 border-r border-slate-200 text-right text-amber-700">{Math.round(bhxh).toLocaleString()}</td>
                           <td className="px-3 py-2 border-r border-slate-200 text-right text-amber-700">{Math.round(bhyt).toLocaleString()}</td>

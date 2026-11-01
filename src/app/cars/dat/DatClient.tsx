@@ -111,7 +111,7 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
               <div className="p-1.5 bg-indigo-100 rounded-md">
                 <MonitorSmartphone className="h-5 w-5 text-indigo-700" />
               </div>
-              Danh sách Thiết bị DAT ({total})
+              Danh sách ({total})
             </CardTitle>
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
               <button
@@ -143,7 +143,7 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
             </div>
           )}
           
-          <div className="overflow-x-auto min-h-[400px]">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
                 <tr>
@@ -183,7 +183,8 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
                       <td className="px-4 py-3 text-right">
                         <button 
                           onClick={() => handleEditClick(dat)}
-                          className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors opacity-0 group-hover:opacity-100"
+                          aria-label="Sửa lịch nhận DAT"
+                          className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors opacity-70 group-hover:opacity-100 focus:opacity-100"
                         >
                           <Edit className="w-4 h-4" />
                         </button>

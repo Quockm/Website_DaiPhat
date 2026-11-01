@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, CheckCircle2 } from "lucide-react";
+import { Search, CheckCircle2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -63,15 +63,6 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
 
   return (
     <div className="p-6">
-      <div className="mb-6 flex flex-col gap-2">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-          Danh Sách Chờ Duyệt
-        </h1>
-        <p className="text-slate-500">
-          Các khóa học đã nhập đủ học viên và đang chờ xét duyệt để bắt đầu khai giảng.
-        </p>
-      </div>
-
       <Card>
         <CardHeader className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between pb-4 border-b border-slate-100 mb-4">
           <div className="flex items-center gap-4">
@@ -114,7 +105,7 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
           </div>
         </div>
         <CardContent>
-          <div className="rounded-md border border-slate-200 overflow-hidden">
+          <div className="rounded-md border border-slate-200 overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                 <tr>
@@ -143,35 +134,66 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
                         <span className="text-slate-400"> / {c.luuLuong}</span>
                       </td>
                       <td className="px-4 py-4">
-                        <div className="flex gap-1.5 items-center">
+                        <div className="flex flex-wrap gap-1.5 items-center">
                           {['A', 'A1'].includes(c.hangXe) ? (
-                            <div title="Hồ sơ" className={`w-3 h-3 rounded-full ${c.duyetHoSo ? 'bg-green-500' : 'bg-slate-300 shadow-inner'}`} />
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              ✓ Mô tô (Sẵn sàng)
+                            </span>
                           ) : (
                             <>
-                              <div title="Xe" className={`w-3 h-3 rounded-full ${c.duyetXe ? 'bg-green-500' : 'bg-slate-300 shadow-inner'}`} />
-                              <div title="Giáo viên" className={`w-3 h-3 rounded-full ${c.duyetGV ? 'bg-green-500' : 'bg-slate-300 shadow-inner'}`} />
-                              <div title="Hồ sơ" className={`w-3 h-3 rounded-full ${c.duyetHoSo ? 'bg-green-500' : 'bg-slate-300 shadow-inner'}`} />
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${
+                                  c.duyetXe
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                }`}
+                              >
+                                {c.duyetXe ? '✓ Xe: Đã duyệt' : '⏳ Xe: Chờ duyệt'}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${
+                                  c.duyetGV
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                                }`}
+                              >
+                                {c.duyetGV ? '✓ GV: Đã duyệt' : '⏳ GV: Chờ duyệt'}
+                              </span>
                             </>
                           )}
                         </div>
                       </td>
                       <td className="px-4 py-4 text-right">
-                        <Button 
-                          size="sm" 
-                          className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white"
-                          onClick={() => handleDetailsClick(c.id)}
-                          disabled={loadingDetails}
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          Chi tiết Duyệt
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {(['A', 'A1'].includes(c.hangXe) || (c.duyetXe && c.duyetGV)) && (
+                            <Button
+                              size="sm"
+                              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                              onClick={() => handleApprove(c.id)}
+                              disabled={submitting === c.id}
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              Duyệt mở khóa
+                            </Button>
+                          )}
+                          <Button 
+                            size="sm" 
+                            variant={(['A', 'A1'].includes(c.hangXe) || (c.duyetXe && c.duyetGV)) ? "outline" : "default"}
+                            className={`gap-2 ${(['A', 'A1'].includes(c.hangXe) || (c.duyetXe && c.duyetGV)) ? "" : "bg-indigo-600 hover:bg-indigo-700 text-white"}`}
+                            onClick={() => handleDetailsClick(c.id)}
+                            disabled={loadingDetails}
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            Chi tiết Duyệt
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
                       Không có khóa học nào đang chờ duyệt.
                     </td>
                   </tr>
@@ -203,8 +225,16 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
       {/* Modal Danh Sách Đã Duyệt */}
       <Dialog open={isApprovedModalOpen} onOpenChange={setIsApprovedModalOpen}>
         <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col p-6">
-          <DialogHeader>
+          <DialogHeader className="flex flex-row items-center justify-between space-y-0">
             <DialogTitle className="text-2xl font-bold text-black">Danh sách khóa đã duyệt (Đang đào tạo)</DialogTitle>
+            <button
+              type="button"
+              onClick={() => setIsApprovedModalOpen(false)}
+              aria-label="Đóng"
+              className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </DialogHeader>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto pr-2 mt-4">
             {/* OTO Column */}

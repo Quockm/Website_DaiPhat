@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Package, Plus, Trash, Pencil } from "lucide-react";
+import { Plus, Trash, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { 
@@ -80,13 +80,7 @@ export function StorageLocationsTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
-            <Package className="w-5 h-5" />
-          </div>
-          <h2 className="text-xl font-bold text-slate-800">Quản lý ngăn xếp / vị trí lưu kho</h2>
-        </div>
+      <div className="flex justify-end border-b border-slate-200 pb-4">
         <div>
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>

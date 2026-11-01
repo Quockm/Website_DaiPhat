@@ -192,18 +192,18 @@ export function TestingEligibilityTab() {
           </Button>
         </div>
 
-        <div className="flex gap-4">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
           <input
             type="text"
             placeholder="Tìm theo CCCD hoặc Tên..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1 border border-slate-300 rounded-md px-3 py-2"
+            className="flex-1 min-w-0 border border-slate-300 rounded-md px-3 py-2"
           />
           <select
             value={filterHang}
             onChange={(e) => setFilterHang(e.target.value)}
-            className="border border-slate-300 rounded-md px-3 py-2 w-48"
+            className="border border-slate-300 rounded-md px-3 py-2 w-full sm:w-48"
           >
             <option value="">Tất cả các hạng</option>
             <option value="B-TD">B-TD</option>

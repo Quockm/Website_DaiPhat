@@ -11,6 +11,8 @@ export function ManageStudentsTab() {
   const [loading, setLoading] = React.useState(true);
   const [schedules, setSchedules] = React.useState<any[]>([]);
   const [selectedScheduleId, setSelectedScheduleId] = React.useState<string>("");
+  const [searchQuery, setSearchQuery] = React.useState<string>("");
+  const [hangFilter, setHangFilter] = React.useState<string>("");
 
   React.useEffect(() => {
     getExamSchedules('SH').then(res => {
@@ -83,6 +85,23 @@ export function ManageStudentsTab() {
   return true;
 };
 
+  const availableHangs = React.useMemo(
+    () => Array.from(new Set(students.map(s => s.hang).filter(Boolean))),
+    [students]
+  );
+
+  const filteredStudents = React.useMemo(() => {
+    return students.filter(student => {
+      const matchSearch =
+        !searchQuery.trim() ||
+        [student.name, student.cccd, student.sbd, student.ma_dk].some(v =>
+          String(v || "").toLowerCase().includes(searchQuery.trim().toLowerCase())
+        );
+      const matchHang = !hangFilter || student.hang === hangFilter;
+      return matchSearch && matchHang;
+    });
+  }, [students, searchQuery, hangFilter]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
@@ -112,7 +131,24 @@ export function ManageStudentsTab() {
           
           <div className="relative flex-1 md:w-80">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input className="pl-9 bg-slate-50 border-slate-200" placeholder="Tìm theo Tên, CCCD hoặc SBD..." />
+            <Input value={searchQuery} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)} className="pl-9 bg-slate-50 border-slate-200" placeholder="Tìm theo Tên, CCCD hoặc SBD..." />
+          </div>
+          <select
+            className="bg-white border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block p-2 outline-none font-medium"
+            value={hangFilter}
+            onChange={(e) => setHangFilter(e.target.value)}
+          >
+            <option value="">Tất cả hạng ({students.length})</option>
+            {availableHangs.map((h) => (
+              <option key={String(h)} value={String(h)}>Hạng {String(h)}</option>
+            ))}
+          </select>
+          {(searchQuery || hangFilter) && (
+            <Button variant="ghost" size="sm" onClick={() => { setSearchQuery(""); setHangFilter(""); }} className="text-slate-500 hover:text-rose-600 shrink-0">
+              Xóa lọc
+            </Button>
+          )}
+          <div className="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1.5 rounded-lg border border-indigo-100 shrink-0 hidden lg:block">{filteredStudents.length}/{students.length} HV
           </div>
           <Button variant="outline" className="gap-2 shrink-0" onClick={() => loadData(selectedScheduleId)} disabled={loading}>
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Làm mới
@@ -136,10 +172,10 @@ export function ManageStudentsTab() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr><td colSpan={6} className="p-10 text-center text-slate-500 font-medium">Đang kết nối Database DP_SH_System và tải dữ liệu...</td></tr>
-              ) : students.length === 0 ? (
-                <tr><td colSpan={5} className="p-10 text-center text-slate-400">Không tìm thấy học viên nào trong Database.</td></tr>
+              ) : filteredStudents.length === 0 ? (
+                <tr><td colSpan={6} className="p-10 text-center text-slate-400">Không tìm thấy học viên nào phù hợp.</td></tr>
               ) : (
-                students.map((student, idx) => (
+                filteredStudents.map((student, idx) => (
                   <tr key={student.cccd || idx} className="hover:bg-slate-50 transition-colors">
                     <td className="p-4 text-center font-medium text-slate-500">{student.stt || idx + 1}</td>
                     <td className="p-4 text-center w-24">
@@ -173,14 +209,14 @@ export function ManageStudentsTab() {
                     <td className="p-4">
                       <div className="flex justify-center gap-2">
                         {!isRequired(student.ndsh, 'hinh', student.hang) ? null : student.qr_hinh ? 
-                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold">HÌNH</span> : 
-                          <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold">HÌNH</span>}
+                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold">✓ HÌNH</span> : 
+                          <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold">✗ HÌNH</span>}
                         {!isRequired(student.ndsh, 'duong', student.hang) ? null : student.qr_duong ? 
-                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold">ĐƯỜNG</span> : 
-                          <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold">ĐƯỜNG</span>}
+                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold">✓ ĐƯỜNG</span> : 
+                          <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold">✗ ĐƯỜNG</span>}
                         {!isRequired(student.ndsh, 'gplx', student.hang) ? null : student.qr_gplx ? 
-                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold">GPLX</span> : 
-                          <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold">GPLX</span>}
+                          <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-bold">✓ GPLX</span> : 
+                          <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-bold">✗ GPLX</span>}
                       </div>
                     </td>
                   </tr>

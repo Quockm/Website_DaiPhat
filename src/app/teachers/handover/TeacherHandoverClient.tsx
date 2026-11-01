@@ -3,18 +3,33 @@
 import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Search, ChevronLeft, ChevronRight, FileCheck, CheckCircle2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getTeachers, updateTeacher, TeacherData } from "@/actions/teachers";
+
+type Stats = {
+  empty: number;
+  partial: number;
+  full: number;
+  handover: number;
+  confirmed: number;
+};
 
 type Props = {
   initialTeachers: TeacherData[];
   initialTotal: number;
   initialPages: number;
+  initialCenter: string;
+  initialStats: Stats;
 };
 
-export default function TeacherHandoverClient({ initialTeachers, initialTotal, initialPages }: Props) {
+export default function TeacherHandoverClient({ initialTeachers, initialTotal, initialPages, initialCenter, initialStats }: Props) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [teachers, setTeachers] = useState<TeacherData[]>(initialTeachers);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(initialPages);
+  const [stats, setStats] = useState<Stats>(initialStats);
+  const [center, setCenter] = useState(initialCenter);
   
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -29,16 +44,31 @@ export default function TeacherHandoverClient({ initialTeachers, initialTotal, i
     
     const timer = setTimeout(async () => {
       setLoading(true);
-      const res = await getTeachers(page, 50, search, "all", "all", "Đại Phát", "Giáo viên");
+      const res = await getTeachers(page, 50, search, "all", "all", center, "Giáo viên");
       setTeachers(res.data);
       setTotal(res.totalRecords);
       setTotalPages(res.totalPages);
       setPage(res.currentPage);
+      setStats({
+        empty: res.emptyCount || 0,
+        partial: res.partialCount || 0,
+        full: res.fullCount || 0,
+        handover: res.handoverCount || 0,
+        confirmed: res.confirmedCount || 0
+      });
       setLoading(false);
     }, 500);
     
     return () => clearTimeout(timer);
-  }, [page, search]);
+  }, [page, search, center]);
+
+  const handleCenterChange = (newCenter: string) => {
+    setCenter(newCenter);
+    setPage(1);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('center', newCenter);
+    router.push(`?${params.toString()}`);
+  };
 
   const handleUpdate = async (id: number, updates: Partial<TeacherData>) => {
     setTeachers(prev => prev.map(t => t.Id === id ? { ...t, ...updates } : t));
@@ -46,17 +76,72 @@ export default function TeacherHandoverClient({ initialTeachers, initialTotal, i
     const res = await updateTeacher(id, updates);
     if (!res.success) {
       alert("Lỗi khi cập nhật: " + res.error);
-      const freshRes = await getTeachers(page, 50, search, "all", "all", "Đại Phát", "Giáo viên");
+      const freshRes = await getTeachers(page, 50, search, "all", "all", center, "Giáo viên");
       setTeachers(freshRes.data);
+      setStats({
+        empty: freshRes.emptyCount || 0,
+        partial: freshRes.partialCount || 0,
+        full: freshRes.fullCount || 0,
+        handover: freshRes.handoverCount || 0,
+        confirmed: freshRes.confirmedCount || 0
+      });
+    } else {
+      const freshRes = await getTeachers(page, 50, search, "all", "all", center, "Giáo viên");
+      setStats({
+        empty: freshRes.emptyCount || 0,
+        partial: freshRes.partialCount || 0,
+        full: freshRes.fullCount || 0,
+        handover: freshRes.handoverCount || 0,
+        confirmed: freshRes.confirmedCount || 0
+      });
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">Bàn giao Hồ sơ Giáo viên</h1>
-          <p className="text-slate-500 text-sm mt-1">Đánh dấu 05 loại hồ sơ và chuyển trạng thái để bàn giao sang Nhân sự</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Center Selection Ribbon */}
+        <div className="flex bg-slate-200/50 p-1.5 rounded-lg w-max">
+          <button
+            onClick={() => handleCenterChange("Đại Phát")}
+            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${
+              center === "Đại Phát" 
+                ? "bg-white text-indigo-700 shadow-sm" 
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+            }`}
+          >
+            Đại Phát
+          </button>
+          <button
+            onClick={() => handleCenterChange("Tiến Thành")}
+            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${
+              center === "Tiến Thành" 
+                ? "bg-white text-indigo-700 shadow-sm" 
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+            }`}
+          >
+            Tiến Thành
+          </button>
+        </div>
+
+        {/* Stats Section */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 bg-rose-50 border border-rose-100 text-rose-700 px-3 py-1.5 rounded-full text-sm font-medium">
+            <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+            Thiếu: {stats.empty + stats.partial}
+          </div>
+          <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 text-emerald-700 px-3 py-1.5 rounded-full text-sm font-medium">
+            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Đủ: {stats.full}
+          </div>
+          <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-100 text-indigo-700 px-3 py-1.5 rounded-full text-sm font-medium">
+            <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
+            Đã bàn giao: {stats.handover}
+          </div>
+          <div className="flex items-center gap-2 bg-blue-50 border border-blue-100 text-blue-700 px-3 py-1.5 rounded-full text-sm font-medium">
+            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+            Đã XN: {stats.confirmed}
+          </div>
         </div>
       </div>
 
@@ -89,7 +174,7 @@ export default function TeacherHandoverClient({ initialTeachers, initialTotal, i
             </div>
           )}
           
-          <div className="overflow-x-auto min-h-[400px]">
+          <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
                 <tr>

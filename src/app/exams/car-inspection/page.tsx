@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Wrench, Plus, Trash2, CalendarDays } from "lucide-react";
+import { Plus, Trash2, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getExamSchedules, addExamSchedule, deleteExamSchedule } from "@/actions/exam-schedules.actions";
@@ -72,17 +72,7 @@ export default function CarInspectionPage() {
   };
 
   return (
-    <div className="p-6 w-full space-y-6 bg-slate-50 min-h-screen">
-      <div className="flex items-center gap-3 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div className="p-2 bg-amber-100 text-amber-600 rounded-lg">
-          <Wrench className="w-6 h-6" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Quản lý Lịch Kiểm Tra Xe</h1>
-          <p className="text-slate-500 font-medium mt-1">Lên lịch kiểm định, bảo dưỡng phương tiện</p>
-        </div>
-      </div>
-
+    <div className="w-full min-w-0 space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Form thêm mới */}
         <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 h-fit">

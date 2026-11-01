@@ -166,13 +166,6 @@ export default function DecisionsClient({ courses }: Props) {
     <div className="space-y-6">
       <input type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.doc,.docx,.xls,.xlsx" />
       
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-800">Lưu trữ Quyết định (Hồ sơ khóa học)</h1>
-          <p className="text-slate-500 mt-1">Quản lý và lưu trữ các biểu mẫu, quyết định đã hoàn thiện lên Google Drive theo Khóa đào tạo.</p>
-        </div>
-      </div>
-
       <Card className="bg-white shadow-sm border-slate-200">
         <CardContent className="p-4 sm:p-6 flex flex-col gap-4 bg-slate-50 rounded-lg">
           <div className="flex flex-col sm:flex-row gap-4 items-end">

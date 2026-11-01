@@ -30,18 +30,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url));
   }
 
-  // --- Kiểm tra bảo mật phân hệ Kế toán ---
-  if (path.startsWith('/accounting/') && !path.startsWith('/accounting/auth')) {
-    const accountingSession = request.cookies.get('accounting_session')?.value;
-    if (accountingSession !== 'authenticated') {
-      const redirectRes = NextResponse.redirect(new URL('/accounting/auth', request.url));
-      // Sao chép lại các cookie đã được updateSession set (nếu có) sang redirectRes
-      res.cookies.getAll().forEach(cookie => {
-        redirectRes.cookies.set(cookie.name, cookie.value, cookie);
-      });
-      return redirectRes;
-    }
-  }
+
 
   return res;
 }

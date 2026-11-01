@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { CalendarDays, Plus, Trash2, CalendarCheck2 } from "lucide-react";
+import { CalendarDays, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getExamSchedules, addExamSchedule, deleteExamSchedule } from "@/actions/exam-schedules.actions";
@@ -79,17 +79,7 @@ export default function ExamSchedulePage() {
   };
 
   return (
-    <div className="p-6 w-full space-y-6 bg-slate-50 min-h-screen">
-      <div className="flex items-center gap-3 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
-          <CalendarCheck2 className="w-6 h-6" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Quản lý Lịch Thi</h1>
-          <p className="text-slate-500 font-medium mt-1">Tạo lịch thi Tốt nghiệp và Sát hạch</p>
-        </div>
-      </div>
-
+    <div className="w-full min-w-0 space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Form thêm mới */}
         <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 h-fit">

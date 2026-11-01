@@ -12,9 +12,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing template or ma_khoa" }, { status: 400 });
     }
 
-    const templatePath = path.join(process.cwd(), "public", "templates", "lesson-plans", template);
+    const templatesDir = path.join(process.cwd(), "public", "templates", "lesson-plans");
+    const templatePath = path.join(templatesDir, path.basename(template));
+    if (
+      path.extname(templatePath).toLowerCase() !== ".xlsx" ||
+      !templatePath.startsWith(templatesDir + path.sep)
+    ) {
+      return NextResponse.json({ error: "Invalid template name" }, { status: 400 });
+    }
     if (!fs.existsSync(templatePath)) {
-      return NextResponse.json({ error: `Template ${template} not found` }, { status: 404 });
+      return NextResponse.json({ error: `Template ${path.basename(template)} not found` }, { status: 404 });
     }
 
     const templateBuffer = fs.readFileSync(templatePath);

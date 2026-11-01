@@ -228,6 +228,82 @@ export async function updateStudentField(maDK: string, field: string, value: any
   }
 }
 
+export async function updateAllTrainingProgress(maDK: string, completeAll: boolean) {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    const val = completeAll ? "'1'" : "NULL";
+    await pool.request()
+      .input('maDK', sql.NVarChar, maDK)
+      .query(`
+        UPDATE App_HocVien_V2 
+        SET KT_XangDau = ${val},
+            DT_LT_PhapLuat = ${val},
+            DT_LT_KyThuat = ${val},
+            DT_LT_DaoDuc = ${val},
+            DT_LT_CauTao = ${val},
+            DT_LT_MoPhong = ${val},
+            DT_Cabin = ${val},
+            DT_DAT = ${val}
+        WHERE MaDK = @maDK
+      `);
+
+    // Sync to graduation_students
+    const studentReq = pool.request();
+    studentReq.input('maDKCheck', sql.NVarChar, maDK);
+    const studentRes = await studentReq.query(`
+      SELECT h.CCCD, h.HoTen, h.NgaySinh, k.Hang, k.MaKhoa
+      FROM App_HocVien_V2 h
+      LEFT JOIN App_Khoa k ON h.MaKhoa = k.MaKhoa
+      WHERE h.MaDK = @maDKCheck
+    `);
+
+    if (studentRes.recordset.length > 0) {
+      const student = studentRes.recordset[0];
+      const isAuto = student.MaKhoa && (student.MaKhoa.includes('B') || student.MaKhoa.includes('C'));
+
+      if (isAuto && student.CCCD) {
+        try {
+          const shPool = await getDbConnection("DP_SH_System");
+          const bitVal = completeAll ? 1 : 0;
+          const gradReq = shPool.request();
+          gradReq.input('cccdGrad', sql.VarChar, student.CCCD);
+          
+          const gradCheck = await gradReq.query(`SELECT id FROM graduation_students WHERE cccd = @cccdGrad`);
+          if (gradCheck.recordset.length > 0) {
+            const updateGradReq = shPool.request();
+            updateGradReq.input('cccdUpd', sql.VarChar, student.CCCD);
+            await updateGradReq.query(`
+              UPDATE graduation_students 
+              SET has_5_pdf_lt = ${bitVal}, has_file_dat = ${bitVal}, has_file_mp = ${bitVal}, has_xang_dau = ${bitVal}, updated_at = GETDATE()
+              ${completeAll ? ", file_completion_date = CONVERT(VARCHAR(10), GETDATE(), 120)" : ""}
+              WHERE cccd = @cccdUpd
+            `);
+          } else if (completeAll) {
+            const insGradReq = shPool.request();
+            insGradReq.input('cccdIns', sql.VarChar, student.CCCD || '');
+            insGradReq.input('nameIns', sql.NVarChar, student.HoTen || '');
+            insGradReq.input('dobIns', sql.VarChar, student.NgaySinh || '');
+            insGradReq.input('hangIns', sql.VarChar, student.Hang || '');
+            insGradReq.input('schoolIns', sql.NVarChar, 'Đại Phát');
+            
+            await insGradReq.query(`
+              INSERT INTO graduation_students (cccd, name, dob, hang, school, has_5_pdf_lt, has_file_dat, has_file_mp, has_xang_dau, stt, sbd, exam_date, is_retake, file_completion_date)
+              VALUES (@cccdIns, @nameIns, @dobIns, @hangIns, @schoolIns, 1, 1, 1, 1, '', '', '', 0, CONVERT(VARCHAR(10), GETDATE(), 120))
+            `);
+          }
+        } catch (syncErr) {
+          console.error("Lỗi đồng bộ sang graduation_students:", syncErr);
+        }
+      }
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error("Error updating all training progress:", err);
+    return { success: false, error: String(err) };
+  }
+}
+
 export async function getStudents(page = 1, pageSize = 100, course = "", search = "", category = "") {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
@@ -339,10 +415,18 @@ export async function getAppKhoaInfo(maKhoa: string) {
     
     const result = await request.query(`
       SELECT 
-        CONVERT(varchar, NgayKhaiGiang, 103) as NgayKhaiGiang,
-        CONVERT(varchar, NgayBeGiang, 103) as NgayBeGiang
-      FROM App_Khoa
-      WHERE MaKhoa = @maKhoa
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayKhaiGiang)), N''), ISNULL(d.NgayHoc, N'')) as NgayKhaiGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayBeGiang)), N''), ISNULL(d.NgayKt, N'')) as NgayBeGiang,
+        ISNULL(k.Hang, N'') as Hang,
+        ISNULL(d.LtBD, N'') as LtBD,
+        ISNULL(d.LtKT, N'') as LtKT,
+        ISNULL(d.ShBD, N'') as ShBD,
+        ISNULL(d.ShKT, N'') as ShKT,
+        ISNULL(d.DatBD, N'') as DatBD,
+        ISNULL(d.DatKT, N'') as DatKT
+      FROM App_Khoa k
+      LEFT JOIN App_DieuChinh_Khoa d ON LTRIM(RTRIM(d.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+      WHERE LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(@maKhoa))
     `);
     
     if (result.recordset.length > 0) {

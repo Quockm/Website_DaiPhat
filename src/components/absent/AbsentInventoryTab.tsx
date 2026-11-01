@@ -5,10 +5,10 @@ import { Package, Search, Plus, Archive, ExternalLink, RotateCcw, Trash2, UserSe
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { 
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger 
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter
 } from "@/components/ui/dialog";
 import { 
-  getAbsentRecords, addAbsentRecord, checkoutAbsentRecord, returnAbsentRecord, deleteAbsentRecord, getStudentInfoByCCCD, searchStudentsByCCCD, updateAbsentRecordLocation, updateAbsentRecord
+  getAbsentRecords, addAbsentRecord, checkoutAbsentRecord, returnAbsentRecord, deleteAbsentRecord, searchStudentsByCCCD, updateAbsentRecord
 } from "@/actions/absent/absent.actions";
 import { getStorageLocations } from "@/actions/absent/storage.actions";
 import { getExamSchedules } from "@/actions/exam-schedules.actions";
@@ -103,20 +103,22 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
     setLoading(true);
     const res = await getAbsentRecords(type);
     if (res.success) {
-      setRecords(res.data);
+      setRecords(res.data || []);
     }
     setLoading(false);
   };
 
   const loadStorageLocations = async () => {
     const res = await getStorageLocations();
-    if (res.success) setStorageLocations(res.data);
+    if (res.success) setStorageLocations(res.data || []);
   };
 
   const loadExamSchedules = async () => {
-    const res = await getExamSchedules();
+    const res = await getExamSchedules(type);
     if (res.success) {
-      const futureSchedules = res.data.filter((s: any) => new Date(s.exam_date) >= new Date());
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const futureSchedules = (res.data || []).filter((s: any) => new Date(s.exam_date) >= today);
       setSchedules(futureSchedules);
     }
   };
@@ -126,7 +128,7 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
     if (val.length >= 3) {
       setSearchingStudent(true);
       const res = await searchStudentsByCCCD(val, type);
-      if (res.success && res.data.length > 0) {
+      if (res.success && res.data && res.data.length > 0) {
         setStudentSuggestions(res.data);
         setShowStudentSuggestions(true);
       } else {
@@ -263,7 +265,7 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
                       <p>Đang tải dữ liệu {title}...</p>
@@ -272,7 +274,7 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
                     <Package className="w-10 h-10 mx-auto text-slate-300 mb-3" />
                     <p>Không có hồ sơ nào.</p>
                   </td>
@@ -325,7 +327,7 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
                       )}
                     </td>
                     <td className="px-5 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-2 opacity-70 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                         {r.status === "Đang lưu kho" ? (
                           <>
                             <button 
@@ -693,7 +695,7 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
                       }}
                     >
                       <span className="font-semibold text-indigo-600">{new Date(s.exam_date).toLocaleDateString('vi-VN')}</span>
-                      <span className="ml-2 text-slate-500 truncate inline-block align-bottom max-w-[200px]">{s.name}</span>
+                      <span className="ml-2 text-slate-500 truncate inline-block align-bottom max-w-[200px]">{s.title || s.type || ""}</span>
                     </div>
                   ))}
                 </div>

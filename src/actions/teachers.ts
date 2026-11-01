@@ -20,6 +20,7 @@ export type TeacherData = {
   HanGPLX: string | null;
   Avatar: string | null;
   TrungTam: string | null;
+  KhoaDangDaoTao?: string | null;
   UploadedDocs?: number;
   
   BanGiaoCCCD?: boolean;
@@ -62,7 +63,27 @@ export type TeacherData = {
   MaSoThue?: string | null;
 };
 
-export async function getTeachers(page = 1, pageSize = 50, search = "", category = "", docStatus = "", trungTam = "Đại Phát", loaiNhanSu = "Giáo viên", handoverOnly = false) {
+// Danh sách rút gọn (họ tên + SĐT) dùng cho các dropdown/combobox chọn giáo viên
+export async function getTeachersForSelect(trungTam = "Đại Phát") {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    const request = pool.request();
+    request.input('TrungTam', sql.NVarChar, trungTam);
+    const result = await request.query(`
+      SELECT Id, HoTen, SDT
+      FROM dp_system.dbo.App_GiaoVien
+      WHERE ISNULL(TrungTam, N'Đại Phát') = @TrungTam
+        AND HoTen IS NOT NULL AND LTRIM(RTRIM(HoTen)) != ''
+      ORDER BY HoTen ASC
+    `);
+    return { success: true, data: result.recordset as { Id: number; HoTen: string; SDT: string | null }[] };
+  } catch (err: any) {
+    console.error("Error fetching teachers for select:", err);
+    return { success: false, error: err.message, data: [] };
+  }
+}
+
+export async function getTeachers(page = 1, pageSize = 50, search = "", category = "", docStatus = "", trungTam = "Đại Phát", loaiNhanSu = "Giáo viên", handoverOnly = false, expiryStatus = "") {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
@@ -79,7 +100,8 @@ export async function getTeachers(page = 1, pageSize = 50, search = "", category
         WHERE LoaiHoSo != 'Avatar'
         GROUP BY GiaoVienId
       ) H ON g.Id = H.GiaoVienId
-      WHERE ISNULL(g.TrungTam, N'Đại Phát') = @TrungTam
+      WHERE 1=1
+      ${trungTam !== 'all' ? `AND ISNULL(g.TrungTam, N'Đại Phát') = @TrungTam` : ''}
       ${loaiNhanSu !== 'all' ? `AND ISNULL(g.LoaiNhanSu, N'Giáo viên') = @LoaiNhanSu` : ''}
       AND (g.HoTen LIKE @Search OR g.CCCD LIKE @Search OR g.SDT LIKE @Search)
     `;
@@ -93,13 +115,19 @@ export async function getTeachers(page = 1, pageSize = 50, search = "", category
         COUNT(*) as Total,
         SUM(CASE WHEN ISNULL(H.DocCount, 0) = 0 THEN 1 ELSE 0 END) as EmptyCount,
         SUM(CASE WHEN ISNULL(H.DocCount, 0) > 0 AND ISNULL(H.DocCount, 0) < 9 THEN 1 ELSE 0 END) as PartialCount,
-        SUM(CASE WHEN ISNULL(H.DocCount, 0) >= 9 THEN 1 ELSE 0 END) as FullCount
+        SUM(CASE WHEN ISNULL(H.DocCount, 0) >= 9 THEN 1 ELSE 0 END) as FullCount,
+        SUM(CASE WHEN ISNULL(g.TrangThaiBanGiaoGV, '') = N'Đã bàn giao' THEN 1 ELSE 0 END) as HandoverCount,
+        SUM(CASE WHEN ISNULL(g.NhanSuXacNhanGV, 0) = 1 THEN 1 ELSE 0 END) as ConfirmedCount
       ${baseQuery}
     `;
     
     if (category && category !== "all") {
-      countRequest.input('Category', sql.NVarChar, category);
-      countQuery += ` AND ISNULL(g.HangGVTH, '') = @Category`;
+      if (category === "Chưa nhập") {
+        countQuery += ` AND (ISNULL(g.HangGVTH, '') = '' OR g.HangGVTH = N'Khác')`;
+      } else {
+        countRequest.input('Category', sql.NVarChar, category);
+        countQuery += ` AND ISNULL(g.HangGVTH, '') = @Category`;
+      }
     }
 
     if (docStatus === "empty") {
@@ -109,12 +137,30 @@ export async function getTeachers(page = 1, pageSize = 50, search = "", category
     } else if (docStatus === "full") {
       countQuery += ` AND ISNULL(H.DocCount, 0) >= 9`;
     }
+
+    if (expiryStatus && expiryStatus !== "all") {
+      const expiryClause = `
+        AND g.HanGPLX IS NOT NULL AND g.HanGPLX <> ''
+        AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) IS NOT NULL
+      `;
+      countQuery += expiryClause;
+      
+      if (expiryStatus === "expired") {
+        countQuery += ` AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) < CAST(GETDATE() AS DATE)`;
+      } else if (expiryStatus === "expiringSoon") {
+        countQuery += ` AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) >= CAST(GETDATE() AS DATE) AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) <= DATEADD(month, 3, CAST(GETDATE() AS DATE))`;
+      } else if (expiryStatus === "valid") {
+        countQuery += ` AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) > DATEADD(month, 3, CAST(GETDATE() AS DATE))`;
+      }
+    }
     
     const countResult = await countRequest.query(countQuery);
     const totalRecords = countResult.recordset[0].Total || 0;
     const emptyCount = countResult.recordset[0].EmptyCount || 0;
     const partialCount = countResult.recordset[0].PartialCount || 0;
     const fullCount = countResult.recordset[0].FullCount || 0;
+    const handoverCount = countResult.recordset[0].HandoverCount || 0;
+    const confirmedCount = countResult.recordset[0].ConfirmedCount || 0;
     
     const offset = (page - 1) * pageSize;
     
@@ -159,13 +205,36 @@ export async function getTeachers(page = 1, pageSize = 50, search = "", category
         g.TrinhDoVanHoa, g.TrinhDoChuyenMon, g.TrinhDoSuPham, g.BacNVSP,
         g.NgayTrungTuyenGPLX, g.TinhTrangHanGPLX, g.HangGiaoVien, g.HanSucKhoe,
         g.TrangThaiBHXH, g.NoiSinh, g.DiaChiThuongTru, g.NoiDangKyKhamChuaBenh, g.MaSoThue,
-        ISNULL(H.DocCount, 0) as UploadedDocs
-      ${baseQuery}
+        ISNULL(H.DocCount, 0) as UploadedDocs,
+        khoa.KhoaDangDaoTao
+      ${baseQuery.replace("WHERE 1=1", `OUTER APPLY (
+        SELECT STUFF((
+          SELECT N', ' + ISNULL(NULLIF(LTRIM(RTRIM(src.TenKhoa)), N''), src.MaKhoa)
+          FROM (
+            SELECT DISTINCT k.MaKhoa, k.TenKhoa,
+              ISNULL(NULLIF(LTRIM(RTRIM(d.NgayKt)), N''), ISNULL(LTRIM(RTRIM(k.NgayBeGiang)), N'')) AS NgayKetThuc
+            FROM App_PhanCong_GV pg
+            INNER JOIN App_Khoa k ON LTRIM(RTRIM(pg.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+            LEFT JOIN App_DieuChinh_Khoa d ON LTRIM(RTRIM(d.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+            WHERE LTRIM(RTRIM(pg.MaGV)) = CAST(g.Id AS NVARCHAR(50))
+              AND k.TinhTrang IN (N'Đang hoạt động', N'Đang tuyển sinh', N'Đang đào tạo', N'Mới tạo')
+          ) src
+          WHERE src.NgayKetThuc = N''
+            OR TRY_CONVERT(date, REPLACE(src.NgayKetThuc, '-', '/'), 103) IS NULL
+            OR TRY_CONVERT(date, REPLACE(src.NgayKetThuc, '-', '/'), 103) >= CAST(GETDATE() AS DATE)
+          FOR XML PATH('')
+        ), 1, 2, N'') AS KhoaDangDaoTao
+      ) khoa
+      WHERE 1=1`)}
     `;
     
     if (category && category !== "all") {
-      dataRequest.input('Category', sql.NVarChar, category);
-      dataQuery += ` AND ISNULL(g.HangGVTH, '') = @Category`;
+      if (category === "Chưa nhập") {
+        dataQuery += ` AND (ISNULL(g.HangGVTH, '') = '' OR g.HangGVTH = N'Khác')`;
+      } else {
+        dataRequest.input('Category', sql.NVarChar, category);
+        dataQuery += ` AND ISNULL(g.HangGVTH, '') = @Category`;
+      }
     }
 
     if (docStatus === "empty") {
@@ -175,8 +244,24 @@ export async function getTeachers(page = 1, pageSize = 50, search = "", category
     } else if (docStatus === "full") {
       dataQuery += ` AND ISNULL(H.DocCount, 0) >= 9`;
     }
+
+    if (expiryStatus && expiryStatus !== "all") {
+      const expiryClause = `
+        AND g.HanGPLX IS NOT NULL AND g.HanGPLX <> ''
+        AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) IS NOT NULL
+      `;
+      dataQuery += expiryClause;
+      
+      if (expiryStatus === "expired") {
+        dataQuery += ` AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) < CAST(GETDATE() AS DATE)`;
+      } else if (expiryStatus === "expiringSoon") {
+        dataQuery += ` AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) >= CAST(GETDATE() AS DATE) AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) <= DATEADD(month, 3, CAST(GETDATE() AS DATE))`;
+      } else if (expiryStatus === "valid") {
+        dataQuery += ` AND TRY_CONVERT(date, REPLACE(g.HanGPLX, '-', '/'), 103) > DATEADD(month, 3, CAST(GETDATE() AS DATE))`;
+      }
+    }
     
-    dataQuery += ` ORDER BY g.Id DESC OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`;
+    dataQuery += ` ORDER BY CASE WHEN NULLIF(LTRIM(RTRIM(ISNULL(khoa.KhoaDangDaoTao, N''))), N'') IS NULL THEN 1 ELSE 0 END, g.Id DESC OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`;
     
     const result = await dataRequest.query(dataQuery);
     // pool.close(); // Managed by db.ts
@@ -188,7 +273,9 @@ export async function getTeachers(page = 1, pageSize = 50, search = "", category
       currentPage: page,
       emptyCount,
       partialCount,
-      fullCount
+      fullCount,
+      handoverCount,
+      confirmedCount
     };
   } catch (err) {
     console.error("Error fetching teachers:", err);
@@ -270,28 +357,83 @@ export async function getTeacherStats(trungTam = "Đại Phát") {
     const result = await pool.request()
       .input('TrungTam', sql.NVarChar, trungTam)
       .query(`
-      SELECT ISNULL(HangGVTH, 'Khác') as Category, COUNT(*) as Count
+      SELECT HangGVTH, HanGPLX
       FROM dp_system.dbo.App_GiaoVien
       WHERE ISNULL(TrungTam, N'Đại Phát') = @TrungTam
-      GROUP BY HangGVTH
     `);
     
-    const stats: Record<string, number> = {};
+    const stats: Record<string, number> = {
+      "A": 0,
+      "A1": 0,
+      "B": 0,
+      "B1": 0,
+      "B2": 0,
+      "C": 0,
+      "C1": 0,
+      "D2": 0,
+      "Dm": 0,
+      "E": 0,
+      "GVLT": 0
+    };
     let total = 0;
     
+    let validCount = 0;
+    let expiringSoonCount = 0;
+    let expiredCount = 0;
+
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const threeMonthsFromNow = new Date();
+    threeMonthsFromNow.setMonth(now.getMonth() + 3);
+    
     for (const row of result.recordset) {
-      let cat = (row.Category || "Khác").trim();
+      let cat = (row.HangGVTH || "Khác").trim();
       if (!cat) cat = "Khác";
       
-      stats[cat] = (stats[cat] || 0) + row.Count;
-      total += row.Count;
+      // If it's a completely unknown category not pre-initialized, we'll add it before "Khác"
+      // But JS object order: inserting a new key appends it. So to ensure "Khác" is always last,
+      // we can handle it after the loop.
+      stats[cat] = (stats[cat] || 0) + 1;
+      total += 1;
+
+      if (row.HanGPLX) {
+        const parts = row.HanGPLX.split(/[-/]/);
+        if (parts.length === 3) {
+          // Determine order based on typical formats. We assume DD/MM/YYYY or YYYY-MM-DD
+          let day, month, year;
+          if (parts[0].length === 4) {
+            year = parseInt(parts[0]);
+            month = parseInt(parts[1]);
+            day = parseInt(parts[2]);
+          } else {
+            day = parseInt(parts[0]);
+            month = parseInt(parts[1]);
+            year = parseInt(parts[2]);
+          }
+          const expiryDate = new Date(year, month - 1, day);
+          if (!isNaN(expiryDate.getTime())) {
+             if (expiryDate < now) {
+                expiredCount++;
+             } else if (expiryDate <= threeMonthsFromNow) {
+                expiringSoonCount++;
+             } else {
+                validCount++;
+             }
+          }
+        }
+      }
     }
     
+    // Ensure "Chưa nhập" is always at the end
+    const khacCount = stats["Khác"] || 0;
+    delete stats["Khác"];
+    stats["Chưa nhập"] = khacCount;
+
     // pool.close(); // Managed by db.ts
-    return { total, details: stats };
+    return { total, details: stats, validCount, expiringSoonCount, expiredCount };
   } catch (err) {
     console.error("Error fetching teacher stats:", err);
-    return { total: 0, details: {} };
+    return { total: 0, details: {}, validCount: 0, expiringSoonCount: 0, expiredCount: 0 };
   }
 }
 
@@ -345,10 +487,10 @@ export async function addTeacher(data: Partial<TeacherData>) {
       'DiaChiThuongTru', 'NoiDangKyKhamChuaBenh', 'MaSoThue'
     ];
     
-    // Default LoaiNhanSu for Teachers is 1
+    // Default LoaiNhanSu for Teachers is Giáo viên
     columns.push('LoaiNhanSu');
     values.push('@LoaiNhanSu');
-    request.input('LoaiNhanSu', 1);
+    request.input('LoaiNhanSu', sql.NVarChar, 'Giáo viên');
 
     for (const field of fields) {
       if ((data as any)[field] !== undefined) {

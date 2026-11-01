@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useState } from "react";
 import { updateZaloConfig, refreshZaloToken, checkZaloConnection, checkZaloTemplate } from "@/actions/zalo";
-import { Save, RefreshCw, Key, Link as LinkIcon, Settings, Activity, FileCheck } from "lucide-react";
+import { Save, RefreshCw, Key, Link as LinkIcon, Activity, FileCheck } from "lucide-react";
 
 export default function ConfigClient({ initialConfig }: { initialConfig: any }) {
   const [loading, setLoading] = useState(false);
@@ -125,16 +125,6 @@ export default function ConfigClient({ initialConfig }: { initialConfig: any }) 
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
-          <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
-            <Settings className="w-6 h-6" />
-          </div>
-          Cấu hình Cổng Zalo OA
-        </h1>
-        <p className="text-slate-600 mt-2 text-base font-medium">Thiết lập kết nối với Zalo ZNS để gửi thông báo tự động.</p>
-      </div>
-
       <Card className="shadow-md border-slate-200">
         <CardHeader className="bg-slate-50 border-b border-slate-100">
           <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
