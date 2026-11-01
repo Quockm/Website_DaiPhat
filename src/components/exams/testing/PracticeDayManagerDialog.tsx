@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Wallet, Loader2, Save, User, Car } from "lucide-react";
+import { Wallet, Loader2, Save, User, Car, Filter } from "lucide-react";
 import { getPracticeRates, updatePracticeRate, PracticeRate } from "@/actions/testing/practice-rates.actions";
 import { CarPracticeSchedule } from "@/actions/testing/car-practice.actions";
 import { PracticeDay } from "@/actions/testing/practice-days.actions";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 const HANG_XE_ORDER = ["B", "B.01", "C1", "C", "D2"];
 
@@ -31,6 +32,7 @@ export default function PracticeDayManagerDialog({
   const [rateInputs, setRateInputs] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [savingHang, setSavingHang] = useState<string | null>(null);
+  const [registrantFilter, setRegistrantFilter] = useState("");
 
   const fetchRates = async () => {
     setLoading(true);
@@ -77,12 +79,12 @@ export default function PracticeDayManagerDialog({
   const registrantSummary = useMemo(() => {
     const map = new Map<
       string,
-      { name: string; type: string; totalHours: number; byHang: Map<string, number>; fee: number }
+      { key: string; name: string; type: string; totalHours: number; byHang: Map<string, number>; fee: number }
     >();
     for (const s of activeSchedules) {
       const key = `${s.registrant_type}-${s.registrant_id}`;
       if (!map.has(key)) {
-        map.set(key, { name: s.registrant_name, type: s.registrant_type, totalHours: 0, byHang: new Map(), fee: 0 });
+        map.set(key, { key, name: s.registrant_name, type: s.registrant_type, totalHours: 0, byHang: new Map(), fee: 0 });
       }
       const entry = map.get(key)!;
       const hang = s.hang_xe || "Khác";
@@ -93,7 +95,17 @@ export default function PracticeDayManagerDialog({
     return Array.from(map.values()).sort((a, b) => b.fee - a.fee);
   }, [activeSchedules, rateMap]);
 
-  const totalFee = registrantSummary.reduce((sum, r) => sum + r.fee, 0);
+  const registrantOptions = useMemo(
+    () => registrantSummary.map((r) => ({ value: r.key, label: r.name, sublabel: r.type === "teacher" ? "Giáo viên" : "Đầu mối" })),
+    [registrantSummary]
+  );
+
+  const filteredSummary = useMemo(
+    () => (registrantFilter ? registrantSummary.filter((r) => r.key === registrantFilter) : registrantSummary),
+    [registrantSummary, registrantFilter]
+  );
+
+  const totalFee = filteredSummary.reduce((sum, r) => sum + r.fee, 0);
 
   // Số xe đã tập (khác nhau) theo từng khung giờ trong ngày
   const hourStats = useMemo(() => {
@@ -126,7 +138,7 @@ export default function PracticeDayManagerDialog({
           </DialogHeader>
         </div>
 
-        <div className="flex flex-col overflow-y-auto p-6 bg-slate-50/50 gap-6">
+        <div className="flex flex-col overflow-y-auto p-6 bg-slate-50/50 gap-6 max-h-[calc(90vh-96px)]">
           {/* Đơn giá theo hạng xe */}
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
             <h3 className="text-sm font-semibold text-slate-800 mb-1">Đơn giá theo hạng xe</h3>
@@ -171,10 +183,25 @@ export default function PracticeDayManagerDialog({
               <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
                 <User className="w-4 h-4 text-violet-500" /> Theo giáo viên / đầu mối
               </h3>
-              <span className="text-sm font-bold text-violet-700">Tổng thu: {formatMoney(totalFee)}</span>
+              <span className="text-sm font-bold text-violet-700">
+                {registrantFilter ? "Tổng thu (đã lọc)" : "Tổng thu"}: {formatMoney(totalFee)}
+              </span>
             </div>
-            {registrantSummary.length === 0 ? (
-              <div className="px-5 py-6 text-center text-sm text-slate-400">Chưa có lượt đăng ký nào trong ngày này.</div>
+            <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
+              <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+              <SearchableSelect
+                options={registrantOptions}
+                value={registrantFilter}
+                onChange={setRegistrantFilter}
+                placeholder="Tất cả giáo viên / đầu mối"
+                searchPlaceholder="Tìm theo tên..."
+                className="max-w-xs"
+              />
+            </div>
+            {filteredSummary.length === 0 ? (
+              <div className="px-5 py-6 text-center text-sm text-slate-400">
+                {registrantSummary.length === 0 ? "Chưa có lượt đăng ký nào trong ngày này." : "Không có dữ liệu cho người được chọn."}
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
@@ -188,7 +215,7 @@ export default function PracticeDayManagerDialog({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {registrantSummary.map((r, i) => (
+                    {filteredSummary.map((r, i) => (
                       <tr key={i} className="hover:bg-violet-50/40">
                         <td className="px-4 py-2 font-semibold text-slate-700">{r.name}</td>
                         <td className="px-4 py-2 text-slate-500">{r.type === "teacher" ? "Giáo viên" : "Đầu mối"}</td>
