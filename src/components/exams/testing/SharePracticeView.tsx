@@ -44,12 +44,12 @@ export default function SharePracticeView() {
     if (resSites.success) setAllSites(resSites.data || []);
   };
 
-  const loadDayData = async () => {
-    setLoading(true);
+  const loadDayData = async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) setLoading(true);
     const [resDays, resSchedules] = await Promise.all([getPracticeDays(dateISO), getCarPracticeSchedules(dateISO)]);
     if (resDays.success) setPracticeDays(resDays.data || []);
     if (resSchedules.success) setSchedules(resSchedules.data || []);
-    setLoading(false);
+    if (!opts?.silent) setLoading(false);
   };
 
   useEffect(() => {
@@ -58,6 +58,17 @@ export default function SharePracticeView() {
 
   useEffect(() => {
     loadDayData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateISO]);
+
+  // Tự động làm mới ngầm để các giáo viên khác thấy khung giờ vừa được đăng ký mà không cần tải lại trang
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadDayData({ silent: true });
+      }
+    }, 8000);
+    return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateISO]);
 

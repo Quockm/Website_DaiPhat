@@ -100,14 +100,15 @@ export function CarPracticeTab() {
     if (resSites.success) setAllSites(resSites.data || []);
   };
 
-  const loadDayData = async () => {
-    setLoading(true);
+  const loadDayData = async (opts?: { silent?: boolean }) => {
+    const silent = opts?.silent;
+    if (!silent) setLoading(true);
     const [resDays, resSchedules] = await Promise.all([getPracticeDays(dateISO), getCarPracticeSchedules(dateISO)]);
     if (resDays.success) setPracticeDays(resDays.data || []);
-    else alert("Lỗi tải ngày tập xe: " + resDays.error);
+    else if (!silent) alert("Lỗi tải ngày tập xe: " + resDays.error);
     if (resSchedules.success) setSchedules(resSchedules.data || []);
-    else alert("Lỗi tải lịch tập: " + resSchedules.error);
-    setLoading(false);
+    else if (!silent) alert("Lỗi tải lịch tập: " + resSchedules.error);
+    if (!silent) setLoading(false);
   };
 
   useEffect(() => {
@@ -116,6 +117,17 @@ export function CarPracticeTab() {
 
   useEffect(() => {
     loadDayData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateISO]);
+
+  // Tự động làm mới dữ liệu ngầm để nhận lượt đăng ký mới từ giáo viên (qua link chia sẻ) mà không cần tải lại trang
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadDayData({ silent: true });
+      }
+    }, 8000);
+    return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateISO]);
 
