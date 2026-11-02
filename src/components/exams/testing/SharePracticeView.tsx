@@ -197,7 +197,7 @@ export default function SharePracticeView() {
                                     <span className="font-bold text-slate-800 text-sm">Xe {car.so_xe || "—"}</span>
                                     <span className="text-xs text-slate-400">{car.bien_so}</span>
                                   </div>
-                                  <div className="flex flex-wrap gap-1.5">
+                                  <div className="grid gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(70px, 1fr))" }}>
                                     {hours.map((h) => {
                                       const booking = carBookings.find((b) => b.start_hour <= h && h < b.start_hour + b.duration_hours);
                                       if (booking) {
@@ -210,7 +210,7 @@ export default function SharePracticeView() {
                                             key={h}
                                             onClick={() => setDetailItem(booking)}
                                             title={`${booking.registrant_name} • ${h}:00-${h + 1}:00 • ${booking.status}`}
-                                            className={`min-w-[76px] rounded-lg px-2 py-2 text-left leading-tight active:opacity-70 transition-opacity border ${colorClass} ${
+                                            className={`w-full rounded-lg px-2 py-2 text-left leading-tight active:opacity-70 transition-opacity border overflow-hidden ${colorClass} ${
                                               isCancelled ? "line-through" : ""
                                             }`}
                                           >
@@ -225,7 +225,7 @@ export default function SharePracticeView() {
                                         <button
                                           key={h}
                                           onClick={() => openForm(car.id, h, pd.end_hour)}
-                                          className="min-w-[76px] rounded-lg px-2 py-2 text-center border border-dashed border-slate-300 text-slate-400 text-[11px] font-semibold bg-white hover:border-sky-400 hover:text-sky-600 hover:bg-sky-50 active:bg-sky-100 transition-colors"
+                                          className="w-full rounded-lg px-2 py-2 text-center border border-dashed border-slate-300 text-slate-400 text-[11px] font-semibold bg-white hover:border-sky-400 hover:text-sky-600 hover:bg-sky-50 active:bg-sky-100 transition-colors"
                                         >
                                           {h}H-{h + 1}H
                                         </button>
