@@ -466,7 +466,7 @@ export function CarPracticeTab() {
           </div>
 
           <div className="flex flex-col overflow-y-auto min-h-0 p-6 bg-slate-50/50">
-            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm shrink-0">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
                   Sân thi <span className="text-rose-500">*</span>

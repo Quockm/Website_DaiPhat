@@ -140,7 +140,7 @@ export default function PracticeDayManagerDialog({
 
         <div className="flex flex-col overflow-y-auto min-h-0 p-6 bg-slate-50/50 gap-6">
           {/* Đơn giá theo hạng xe */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm shrink-0">
             <h3 className="text-sm font-semibold text-slate-800 mb-1">Đơn giá theo hạng xe</h3>
             <p className="text-xs text-slate-400 mb-4">Áp dụng tính tiền thu giáo viên/đầu mối theo giờ tập (đồng/giờ).</p>
             {loading ? (
@@ -178,7 +178,7 @@ export default function PracticeDayManagerDialog({
           </div>
 
           {/* Theo giáo viên / đầu mối */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden shrink-0">
             <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2 flex-wrap">
               <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
                 <User className="w-4 h-4 text-violet-500" /> Theo giáo viên / đầu mối
@@ -239,7 +239,7 @@ export default function PracticeDayManagerDialog({
           </div>
 
           {/* Số xe tập theo khung giờ */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden shrink-0">
             <div className="px-5 py-3 border-b border-slate-200">
               <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
                 <Car className="w-4 h-4 text-violet-500" /> Số xe tập theo khung giờ
