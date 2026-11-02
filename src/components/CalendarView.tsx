@@ -22,17 +22,19 @@ type Course = {
   dat?: { bd: string; kt: string };
 };
 
-export default function CalendarView({ 
-  initialCourses, 
-  initialSchedules = [], 
+export default function CalendarView({
+  initialCourses,
+  initialSchedules = [],
   initialDats = [],
+  initialPracticeDays = [],
   selectedCenter = 'Đại Phát',
   currentCapacity = 0,
   currentMotoCapacity = 0
-}: { 
-  initialCourses: Course[], 
-  initialSchedules?: any[], 
+}: {
+  initialCourses: Course[],
+  initialSchedules?: any[],
   initialDats?: any[],
+  initialPracticeDays?: any[],
   selectedCenter?: string,
   currentCapacity?: number,
   currentMotoCapacity?: number
@@ -145,6 +147,19 @@ export default function CalendarView({
           phase: `Bàn giao DAT (${dat.SoLuong})`,
           color: 'bg-teal-500 text-white border-teal-600 shadow-md ring-2 ring-teal-300 ring-offset-1',
           statusText: dat.NguoiNhan ? `Giao cho: ${dat.NguoiNhan}` : 'Nhận DAT'
+        });
+      }
+    });
+
+    // Process practice days (Lịch tập xe - Sát hạch)
+    initialPracticeDays.forEach(pd => {
+      const pdTime = parseDate(pd.practice_date)?.getTime();
+      if (pdTime === currentLoopDate) {
+        events.push({
+          schedule: { id: `practice-${pd.id}`, type: 'TẬP XE', title: `Tập xe — ${pd.ten_san}`, location: pd.dia_diem || pd.ten_san },
+          phase: `Tập xe — ${pd.ten_san}`,
+          color: 'bg-cyan-600 text-white border-cyan-700 shadow-md ring-2 ring-cyan-300 ring-offset-1',
+          statusText: `${pd.start_hour}H-${pd.end_hour}H`
         });
       }
     });
@@ -434,6 +449,10 @@ export default function CalendarView({
           <span className="text-slate-600 font-medium">Sát hạch</span>
         </div>
         <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded bg-cyan-600 border border-cyan-700"></div>
+          <span className="text-slate-600 font-medium">Tập xe (Sát hạch)</span>
+        </div>
+        <div className="flex items-center gap-2">
           <div className="w-4 h-4 rounded bg-slate-100 border-2 border-dashed border-slate-300"></div>
           <span className="text-slate-600 font-medium">Bế giảng</span>
         </div>
@@ -499,7 +518,13 @@ export default function CalendarView({
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-500 font-medium text-sm">Loại lịch:</span>
-                      <span className="font-bold text-slate-800">{selectedEvent.schedule.type === 'DAT' ? 'Bàn giao DAT' : 'Lịch Thi'}</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedEvent.schedule.type === 'DAT'
+                          ? 'Bàn giao DAT'
+                          : selectedEvent.schedule.type === 'TẬP XE'
+                          ? 'Lịch tập xe (Sát hạch)'
+                          : 'Lịch Thi'}
+                      </span>
                     </div>
                   </>
                 )}

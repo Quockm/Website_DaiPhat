@@ -27,6 +27,25 @@ async function ensureTable(pool: sql.ConnectionPool) {
   `);
 }
 
+// Toàn bộ "Ngày tập xe" đã mở (mọi ngày, mọi sân) — dùng để hiển thị trên Lịch biểu chung
+export async function getAllPracticeDays() {
+  try {
+    const pool = await getDbConnection("DP_SH_System");
+    await ensureTable(pool);
+    const result = await pool.request().query(`
+      SELECT p.id, CONVERT(varchar, p.practice_date, 23) as practice_date, p.exam_site_id,
+        s.ten_san, s.dia_diem, s.start_hour, s.end_hour
+      FROM practice_days p
+      JOIN exam_sites s ON s.id = p.exam_site_id
+      ORDER BY p.practice_date ASC
+    `);
+    return { success: true, data: result.recordset as PracticeDay[] };
+  } catch (error: any) {
+    console.error("Lỗi khi lấy toàn bộ ngày tập xe:", error);
+    return { success: false, error: error.message, data: [] };
+  }
+}
+
 // Danh sách các "Ngày tập xe" (sân thi đã mở cho ngày đó) của 1 ngày cụ thể
 export async function getPracticeDays(date: string) {
   try {
@@ -75,6 +94,7 @@ export async function addPracticeDay(date: string, examSiteId: number) {
       .query(`INSERT INTO practice_days (practice_date, exam_site_id) VALUES (@date, @exam_site_id)`);
 
     revalidatePath("/exams/testing/practice");
+    revalidatePath("/calendar");
     return { success: true };
   } catch (error: any) {
     console.error("Lỗi khi tạo ngày tập xe:", error);
@@ -88,6 +108,7 @@ export async function deletePracticeDay(id: number) {
     await ensureTable(pool);
     await pool.request().input("id", sql.Int, id).query(`DELETE FROM practice_days WHERE id = @id`);
     revalidatePath("/exams/testing/practice");
+    revalidatePath("/calendar");
     return { success: true };
   } catch (error: any) {
     console.error("Lỗi khi xóa ngày tập xe:", error);
