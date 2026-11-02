@@ -617,7 +617,6 @@ export async function assignCarToTeacher(carId: number, teacherId: number | null
     }
     
     revalidatePath('/cars');
-    revalidatePath('/hr/staff-info');
     return { success: true };
   } catch (err: any) {
     console.error("Error assigning car:", err);

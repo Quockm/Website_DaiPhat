@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from "react";
 import Sidebar from "./Sidebar";
-import { Menu, LogOut, Bell, PlusCircle, UserPlus, CheckCircle2, CalendarDays } from "lucide-react";
+import { Menu, LogOut, PlusCircle, UserPlus, CheckCircle2, CalendarDays } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { SessionPayload } from "@/lib/auth";
-import { getPendingHandoversCount } from "@/actions/handover";
 import Link from "next/link";
 
 export default function AppShell({ children, user }: { children: React.ReactNode, user?: SessionPayload | null }) {
@@ -13,7 +12,6 @@ export default function AppShell({ children, user }: { children: React.ReactNode
   const [sidebarOverride, setSidebarOverride] = useState<boolean | null>(null);
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [pendingHandovers, setPendingHandovers] = useState(0);
 
   const center = searchParams?.get('center') || 'Đại Phát';
   let pageTitle = "Hệ thống Quản lý";
@@ -117,18 +115,6 @@ export default function AppShell({ children, user }: { children: React.ReactNode
     pageTitle = "Giáo án OTO";
   } else if (pathname?.startsWith('/lesson-plans')) {
     pageTitle = "Giáo án";
-  } else if (pathname?.startsWith('/hr/payroll')) {
-    pageTitle = "Bảng Lương";
-  } else if (pathname?.startsWith('/hr/salary-config')) {
-    pageTitle = "Cấu hình Lương";
-  } else if (pathname?.startsWith('/hr/staff-list')) {
-    pageTitle = "Danh sách nhân sự";
-  } else if (pathname?.startsWith('/hr/staff-info')) {
-    pageTitle = "Thông tin nhân sự";
-  } else if (pathname?.startsWith('/hr/handover')) {
-    pageTitle = "Danh sách bàn giao";
-  } else if (pathname?.startsWith('/hr')) {
-    pageTitle = "Nhân sự";
   } else if (pathname?.startsWith('/zalo-oa/moto')) {
     pageTitle = "Chiến dịch ZNS Moto";
   } else if (pathname?.startsWith('/zalo-oa/oto-queue')) {
@@ -161,17 +147,6 @@ export default function AppShell({ children, user }: { children: React.ReactNode
   } else if (pathname?.startsWith('/assignments')) {
     pageTitle = "Phân công nguồn lực";
   }
-
-  // Lấy số lượng hồ sơ chờ duyệt
-  useEffect(() => {
-    if (user?.role === 'HR' || user?.role === 'Admin') {
-      getPendingHandoversCount().then(res => {
-        if (res.success && res.data) {
-          setPendingHandovers(res.data.total);
-        }
-      });
-    }
-  }, [user?.role]);
 
   // Đóng menu sau khi chọn trang trên điện thoại
   useEffect(() => {
@@ -289,15 +264,6 @@ export default function AppShell({ children, user }: { children: React.ReactNode
                 Lịch biểu
               </Link>
             </div>
-            {pendingHandovers > 0 && !pathname?.includes('/hr/handover') && (
-              <Link href="/hr/handover" className="relative p-2 text-slate-500 hover:bg-slate-100 hover:text-indigo-600 rounded-full transition-colors mr-1 sm:mr-2" title="Có hồ sơ bàn giao chờ duyệt">
-                <Bell className="w-5 h-5 sm:w-6 sm:h-6" />
-                <span className="absolute top-1 right-1 flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-rose-500 text-[10px] sm:text-xs font-bold text-white ring-2 ring-white animate-pulse">
-                  {pendingHandovers > 99 ? '99+' : pendingHandovers}
-                </span>
-              </Link>
-            )}
-            
             {user && (
               <div className="flex items-center gap-3">
                 <div className="flex flex-col items-end hidden sm:flex">

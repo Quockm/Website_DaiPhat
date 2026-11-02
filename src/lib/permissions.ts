@@ -13,7 +13,6 @@ export const ROLE_MATRIX = [
   { id: 'tot_nghiep', name: 'Tốt nghiệp', roles: ['Admin', 'Đào tạo'] },
   { id: 'sat_hach', name: 'Sát hạch', roles: ['Admin', 'Đào tạo'] },
   { id: 'quan_ly_ky_thi', name: 'Quản lý kỳ thi', roles: ['Admin', 'Đào tạo'] },
-  { id: 'nhan_su', name: 'Nhân sự', roles: ['Admin'] },
   { id: 'cau_hinh', name: 'Cấu hình', roles: ['Admin'] },
 ];
 

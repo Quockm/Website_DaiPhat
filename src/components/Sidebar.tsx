@@ -19,7 +19,6 @@ import {
   ChevronDown,
   ChevronRight,
   Circle,
-  Users,
   MessageSquare,
   FolderOpen,
   UserMinus,
@@ -192,17 +191,6 @@ const navItems: NavItem[] = [
     subItems: [
       { name: "Chuyển Đổi XML Moto", href: "/migrate-moto", implemented: true },
       { name: "Chuyển Đổi XML Oto", href: "/migrate-oto", implemented: true },
-    ]
-  },
-  { 
-    name: "Nhân sự", 
-    icon: Users,
-    subItems: [
-      { name: "Danh sách nhân sự", href: "/hr/staff-list", implemented: true },
-      { name: "Cấu hình Lương", href: "/hr/salary-config", implemented: true },
-      { name: "Bảng Lương", href: "/hr/payroll", implemented: true },
-      { name: "Danh sách bàn giao", href: "/hr/handover", implemented: true },
-      { name: "Thông tin nhân sự", href: "/hr/staff-info", implemented: true },
     ]
   },
   { name: "Cấu hình", href: "/settings", icon: Settings },
