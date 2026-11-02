@@ -24,6 +24,19 @@ export function groupCarsByHang(cars: ExamCar[]): [string, ExamCar[]][] {
   });
 }
 
+// Bảng màu để phân biệt trực quan từng hạng xe (B, B.01, C1, C, D2, ...)
+export const HANG_XE_BADGE_COLORS: Record<string, string> = {
+  B: "bg-blue-100 text-blue-700 border-blue-300",
+  "B.01": "bg-sky-100 text-sky-700 border-sky-300",
+  C1: "bg-violet-100 text-violet-700 border-violet-300",
+  C: "bg-amber-100 text-amber-700 border-amber-300",
+  D2: "bg-rose-100 text-rose-700 border-rose-300",
+};
+
+export function hangBadgeColor(hangXe: string) {
+  return HANG_XE_BADGE_COLORS[hangXe] || "bg-slate-100 text-slate-700 border-slate-300";
+}
+
 // Bảng màu để phân biệt trực quan các giáo viên/đầu mối khác nhau trong lịch
 export const REGISTRANT_COLORS = [
   "bg-blue-100 text-blue-800 border-blue-300",

@@ -14,6 +14,7 @@ import {
   abbreviateRegistrantName,
   formatDateISO,
   formatDateDisplayFull,
+  hangBadgeColor,
 } from "./practice-grid-utils";
 
 export default function SharePracticeView() {
@@ -23,6 +24,9 @@ export default function SharePracticeView() {
   const [allCars, setAllCars] = useState<ExamCar[]>([]);
   const [allSites, setAllSites] = useState<ExamSite[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Bộ lọc hạng xe đang chọn theo từng sân thi (key = practice_day id, "" = tất cả hạng)
+  const [hangFilter, setHangFilter] = useState<Record<number, string>>({});
 
   // Dialog đăng ký khung giờ (yêu cầu nhập tên trước)
   const [formOpen, setFormOpen] = useState(false);
@@ -173,6 +177,9 @@ export default function SharePracticeView() {
               practiceDays.map((pd) => {
                 const siteCars = carsBySite.get(pd.exam_site_id) || [];
                 const hours = Array.from({ length: pd.end_hour - pd.start_hour }, (_, i) => pd.start_hour + i);
+                const hangGroups = groupCarsByHang(siteCars);
+                const selectedHang = hangFilter[pd.id] || "";
+                const visibleGroups = selectedHang ? hangGroups.filter(([h]) => h === selectedHang) : hangGroups;
                 return (
                   <div key={pd.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <div className="bg-slate-800 text-white px-4 py-3 font-bold text-sm flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -185,20 +192,61 @@ export default function SharePracticeView() {
                     {siteCars.length === 0 ? (
                       <div className="p-6 text-center text-sm text-slate-400">Sân này chưa có xe thi nào.</div>
                     ) : (
-                      <div className="p-3 sm:p-4 space-y-4">
-                        {groupCarsByHang(siteCars).map(([hangXe, carsInHang]) => (
-                          <div key={hangXe} className="space-y-2.5">
-                            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Hạng {hangXe}</div>
-                            {carsInHang.map((car) => {
-                              const carBookings = getCarSchedules(car.id);
-                              return (
-                                <div key={car.id} className="bg-slate-50 rounded-xl border border-slate-200 p-2.5">
-                                  <div className="flex items-baseline gap-2 mb-2 px-0.5">
-                                    <span className="font-bold text-slate-800 text-sm">Xe {car.so_xe || "—"}</span>
-                                    <span className="text-xs text-slate-400">{car.bien_so}</span>
-                                  </div>
-                                  <div className="grid gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(70px, 1fr))" }}>
-                                    {hours.map((h) => {
+                      <>
+                        <div className="flex flex-wrap gap-1.5 px-3 sm:px-4 pt-3">
+                          <button
+                            onClick={() => setHangFilter((prev) => ({ ...prev, [pd.id]: "" }))}
+                            className={`h-9 px-3 rounded-lg text-xs font-bold border transition-colors ${
+                              !selectedHang ? "bg-slate-800 text-white border-slate-800" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                            }`}
+                          >
+                            Tất cả ({siteCars.length})
+                          </button>
+                          {hangGroups.map(([hangXe, carsInHang]) => (
+                            <button
+                              key={hangXe}
+                              onClick={() => setHangFilter((prev) => ({ ...prev, [pd.id]: hangXe }))}
+                              className={`h-9 px-3 rounded-lg text-xs font-bold border transition-colors ${
+                                selectedHang === hangXe ? hangBadgeColor(hangXe) + " ring-2 ring-offset-1 ring-slate-400" : hangBadgeColor(hangXe) + " opacity-60 hover:opacity-100"
+                              }`}
+                            >
+                              Hạng {hangXe} ({carsInHang.length})
+                            </button>
+                          ))}
+                        </div>
+                        <div className="p-3 sm:p-4 space-y-4">
+                          {visibleGroups.map(([hangXe, carsInHang]) => (
+                            <div key={hangXe} className="space-y-2.5">
+                              <span className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-bold border ${hangBadgeColor(hangXe)}`}>
+                                Hạng {hangXe}
+                              </span>
+                              {carsInHang.map((car) => {
+                                const carBookings = getCarSchedules(car.id);
+                                const bookedHourSet = new Set<number>();
+                                for (const b of carBookings) {
+                                  if (b.status === "Đã hủy") continue;
+                                  for (let hh = b.start_hour; hh < b.start_hour + b.duration_hours; hh++) {
+                                    if (hh >= pd.start_hour && hh < pd.end_hour) bookedHourSet.add(hh);
+                                  }
+                                }
+                                const freeHours = hours.length - bookedHourSet.size;
+                                return (
+                                  <div key={car.id} className="bg-slate-50 rounded-xl border border-slate-200 p-2.5">
+                                    <div className="flex items-center justify-between gap-2 mb-2 px-0.5">
+                                      <div className="flex items-baseline gap-2 min-w-0">
+                                        <span className="font-bold text-slate-800 text-sm shrink-0">Xe {car.so_xe || "—"}</span>
+                                        <span className="text-xs text-slate-400 truncate">{car.bien_so}</span>
+                                      </div>
+                                      <span
+                                        className={`text-[11px] font-bold shrink-0 whitespace-nowrap ${
+                                          freeHours === 0 ? "text-rose-500" : freeHours <= 2 ? "text-amber-600" : "text-emerald-600"
+                                        }`}
+                                      >
+                                        còn {freeHours}h trống
+                                      </span>
+                                    </div>
+                                    <div className="grid gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(70px, 1fr))" }}>
+                                      {hours.map((h) => {
                                       const booking = carBookings.find((b) => b.start_hour <= h && h < b.start_hour + b.duration_hours);
                                       if (booking) {
                                         const isCancelled = booking.status === "Đã hủy";
@@ -237,7 +285,8 @@ export default function SharePracticeView() {
                             })}
                           </div>
                         ))}
-                      </div>
+                        </div>
+                      </>
                     )}
                   </div>
                 );
