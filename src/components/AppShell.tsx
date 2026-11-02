@@ -180,7 +180,7 @@ export default function AppShell({ children, user }: { children: React.ReactNode
     }
   }, [pathname]);
 
-  if (pathname?.includes('/print/') || pathname === '/login') {
+  if (pathname?.includes('/print/') || pathname === '/login' || pathname?.startsWith('/share/')) {
     return <>{children}</>;
   }
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { updateSession } from '@/lib/auth';
 
 // Add the routes that do NOT require authentication here
-const publicRoutes = ['/login', '/api/login', '/_next', '/favicon.ico'];
+const publicRoutes = ['/login', '/api/login', '/_next', '/favicon.ico', '/share'];
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
