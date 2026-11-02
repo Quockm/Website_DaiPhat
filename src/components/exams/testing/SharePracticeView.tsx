@@ -111,19 +111,19 @@ export default function SharePracticeView() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-6">
-      <div className="max-w-5xl mx-auto space-y-4">
+    <div className="min-h-screen bg-slate-50 p-3 sm:p-6">
+      <div className="max-w-3xl mx-auto space-y-4">
         <div className="flex items-center gap-2 text-slate-800">
-          <CalendarCheck className="w-6 h-6 text-sky-600" />
-          <h1 className="text-xl font-bold">Lịch tập xe — Đăng ký khung giờ</h1>
+          <CalendarCheck className="w-6 h-6 text-sky-600 shrink-0" />
+          <h1 className="text-lg sm:text-xl font-bold">Lịch tập xe — Đăng ký khung giờ</h1>
         </div>
         <p className="text-sm text-slate-500">
-          Bấm vào một ô giờ còn trống để đăng ký. Bạn sẽ được yêu cầu nhập tên trước khi đăng ký thành công.
+          Chạm vào một khung giờ còn trống để đăng ký. Bạn sẽ được yêu cầu nhập tên trước khi đăng ký thành công.
         </p>
 
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-col items-center gap-2">
-            <div className="flex flex-wrap items-center justify-center gap-2 bg-white p-2 rounded-lg border border-slate-200 shadow-sm w-full sm:w-fit">
+          <div className="p-3 sm:p-4 border-b border-slate-200 bg-slate-50 flex flex-col items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-fit">
               <button
                 onClick={() =>
                   setSelectedDate((d) => {
@@ -132,7 +132,7 @@ export default function SharePracticeView() {
                     return nd;
                   })
                 }
-                className="p-1.5 hover:bg-slate-100 rounded text-slate-600 shrink-0"
+                className="h-11 w-11 flex items-center justify-center bg-white hover:bg-slate-100 rounded-lg border border-slate-200 text-slate-600 shrink-0"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -140,7 +140,7 @@ export default function SharePracticeView() {
                 type="date"
                 value={dateISO}
                 onChange={(e) => e.target.value && setSelectedDate(new Date(e.target.value + "T00:00:00"))}
-                className="px-2 py-1.5 border border-slate-200 rounded-md font-bold text-slate-900 text-sm"
+                className="h-11 flex-1 min-w-0 px-2 border border-slate-200 rounded-lg font-bold text-slate-900 text-sm bg-white"
               />
               <button
                 onClick={() =>
@@ -150,13 +150,13 @@ export default function SharePracticeView() {
                     return nd;
                   })
                 }
-                className="p-1.5 hover:bg-slate-100 rounded text-slate-600 shrink-0"
+                className="h-11 w-11 flex items-center justify-center bg-white hover:bg-slate-100 rounded-lg border border-slate-200 text-slate-600 shrink-0"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
               <button
                 onClick={() => setSelectedDate(new Date())}
-                className="px-3 py-1.5 rounded text-sm font-semibold text-blue-600 hover:bg-blue-50 border border-blue-100 whitespace-nowrap shrink-0"
+                className="h-11 px-3 rounded-lg text-sm font-semibold text-sky-700 hover:bg-sky-50 border border-sky-200 bg-white whitespace-nowrap shrink-0"
               >
                 Hôm nay
               </button>
@@ -164,7 +164,7 @@ export default function SharePracticeView() {
             <div className="text-sm font-semibold text-slate-500">{formatDateDisplayFull(selectedDate)}</div>
           </div>
 
-          <div className="p-4 space-y-6 bg-slate-50/50">
+          <div className="p-3 sm:p-4 space-y-4 bg-slate-50/50">
             {loading ? (
               <div className="text-center py-10 text-slate-400 font-medium">Đang tải...</div>
             ) : practiceDays.length === 0 ? (
@@ -173,89 +173,70 @@ export default function SharePracticeView() {
               practiceDays.map((pd) => {
                 const siteCars = carsBySite.get(pd.exam_site_id) || [];
                 const hours = Array.from({ length: pd.end_hour - pd.start_hour }, (_, i) => pd.start_hour + i);
-                const gridTemplate = `90px repeat(${hours.length}, minmax(70px, 1fr))`;
                 return (
-                  <div key={pd.id} className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div className="bg-slate-800 text-white px-4 py-2 font-bold text-sm flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-slate-400" />
-                      SÂN THI {pd.ten_san}
-                      <span className="text-slate-400 font-normal">
+                  <div key={pd.id} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div className="bg-slate-800 text-white px-4 py-3 font-bold text-sm flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                      <span>SÂN THI {pd.ten_san}</span>
+                      <span className="text-slate-400 font-normal text-xs">
                         ({pd.start_hour}H-{pd.end_hour}H · {siteCars.length} xe)
                       </span>
                     </div>
                     {siteCars.length === 0 ? (
                       <div className="p-6 text-center text-sm text-slate-400">Sân này chưa có xe thi nào.</div>
                     ) : (
-                      <div className="overflow-x-auto">
-                        <div style={{ minWidth: `${90 + hours.length * 70}px` }}>
-                          <div className="grid border-b border-slate-200 bg-slate-100" style={{ gridTemplateColumns: gridTemplate }}>
-                            <div className="sticky left-0 z-20 px-2 py-2 text-[11px] font-bold text-slate-500 uppercase text-center flex items-center justify-center border-r border-slate-300 bg-slate-100">
-                              Số xe
-                            </div>
-                            {hours.map((h) => (
-                              <div key={h} className="px-1 py-2 text-[11px] font-bold text-slate-600 text-center border-l-2 border-slate-300">
-                                {h}H-{h + 1}H
-                              </div>
-                            ))}
-                          </div>
-
-                          {groupCarsByHang(siteCars).map(([hangXe, carsInHang]) => (
-                            <div key={hangXe}>
-                              <div className="px-3 py-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-100 border-b border-t border-slate-200">
-                                Hạng {hangXe}
-                              </div>
-                              {carsInHang.map((car) => {
-                                const carBookings = getCarSchedules(car.id);
-                                const cells: React.ReactNode[] = [];
-                                let h = pd.start_hour;
-                                while (h < pd.end_hour) {
-                                  const booking = carBookings.find((b) => b.start_hour === h);
-                                  if (booking) {
-                                    const span = Math.min(booking.duration_hours, pd.end_hour - h);
-                                    const isCancelled = booking.status === "Đã hủy";
-                                    const colorClass = isCancelled ? STATUS_STYLES["Đã hủy"] : colorForRegistrant(`${booking.registrant_type}-${booking.registrant_id}`);
-                                    const displayName = span >= 2 ? booking.registrant_name : abbreviateRegistrantName(booking.registrant_name);
-                                    cells.push(
-                                      <button
-                                        key={h}
-                                        onClick={() => setDetailItem(booking)}
-                                        title={`${booking.registrant_name} • ${h}:00-${h + span}:00 • ${booking.status}`}
-                                        style={{ gridColumn: `span ${span} / span ${span}` }}
-                                        className={`relative border-l-2 border-white text-[10px] font-semibold px-1.5 py-1.5 text-left leading-tight hover:opacity-80 transition-opacity overflow-hidden ${colorClass} ${
-                                          isCancelled ? "line-through" : ""
-                                        }`}
-                                      >
-                                        <div className="break-words pr-1">{displayName}</div>
-                                        <div className="truncate opacity-70">{booking.duration_hours}H</div>
-                                      </button>
-                                    );
-                                    h += span;
-                                  } else {
-                                    const hourForThisCell = h;
-                                    cells.push(
-                                      <button
-                                        key={h}
-                                        onClick={() => openForm(car.id, hourForThisCell, pd.end_hour)}
-                                        className="border-l-2 border-slate-200 hover:bg-sky-50 transition-colors min-h-[48px]"
-                                        title="Bấm để đăng ký"
-                                      />
-                                    );
-                                    h += 1;
-                                  }
-                                }
-                                return (
-                                  <div key={car.id} className="grid border-b border-slate-100" style={{ gridTemplateColumns: gridTemplate }}>
-                                    <div className="sticky left-0 z-10 px-2 py-2 text-sm font-bold text-slate-700 text-center flex flex-col items-center justify-center border-r border-slate-300 bg-slate-50">
-                                      <span>{car.so_xe || "-"}</span>
-                                      <span className="text-[10px] text-slate-400 font-normal">{car.bien_so}</span>
-                                    </div>
-                                    {cells}
+                      <div className="p-3 sm:p-4 space-y-4">
+                        {groupCarsByHang(siteCars).map(([hangXe, carsInHang]) => (
+                          <div key={hangXe} className="space-y-2.5">
+                            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Hạng {hangXe}</div>
+                            {carsInHang.map((car) => {
+                              const carBookings = getCarSchedules(car.id);
+                              return (
+                                <div key={car.id} className="bg-slate-50 rounded-xl border border-slate-200 p-2.5">
+                                  <div className="flex items-baseline gap-2 mb-2 px-0.5">
+                                    <span className="font-bold text-slate-800 text-sm">Xe {car.so_xe || "—"}</span>
+                                    <span className="text-xs text-slate-400">{car.bien_so}</span>
                                   </div>
-                                );
-                              })}
-                            </div>
-                          ))}
-                        </div>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {hours.map((h) => {
+                                      const booking = carBookings.find((b) => b.start_hour <= h && h < b.start_hour + b.duration_hours);
+                                      if (booking) {
+                                        const isCancelled = booking.status === "Đã hủy";
+                                        const colorClass = isCancelled
+                                          ? STATUS_STYLES["Đã hủy"]
+                                          : colorForRegistrant(`${booking.registrant_type}-${booking.registrant_id}`);
+                                        return (
+                                          <button
+                                            key={h}
+                                            onClick={() => setDetailItem(booking)}
+                                            title={`${booking.registrant_name} • ${h}:00-${h + 1}:00 • ${booking.status}`}
+                                            className={`min-w-[76px] rounded-lg px-2 py-2 text-left leading-tight active:opacity-70 transition-opacity border ${colorClass} ${
+                                              isCancelled ? "line-through" : ""
+                                            }`}
+                                          >
+                                            <div className="text-[9px] opacity-70">
+                                              {h}H-{h + 1}H
+                                            </div>
+                                            <div className="text-[11px] font-bold truncate">{abbreviateRegistrantName(booking.registrant_name)}</div>
+                                          </button>
+                                        );
+                                      }
+                                      return (
+                                        <button
+                                          key={h}
+                                          onClick={() => openForm(car.id, h, pd.end_hour)}
+                                          className="min-w-[76px] rounded-lg px-2 py-2 text-center border border-dashed border-slate-300 text-slate-400 text-[11px] font-semibold bg-white hover:border-sky-400 hover:text-sky-600 hover:bg-sky-50 active:bg-sky-100 transition-colors"
+                                        >
+                                          {h}H-{h + 1}H
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
