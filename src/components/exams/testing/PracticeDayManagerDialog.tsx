@@ -125,8 +125,8 @@ export default function PracticeDayManagerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden border-0 shadow-2xl rounded-2xl">
-        <div className="bg-gradient-to-r from-violet-600 to-purple-600 p-6 text-white shrink-0">
+      <DialogContent className="max-w-3xl max-h-[90vh] grid grid-rows-[auto_minmax(0,1fr)] p-0 overflow-hidden border-0 shadow-2xl rounded-2xl">
+        <div className="bg-gradient-to-r from-violet-600 to-purple-600 p-6 text-white">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
               <Wallet className="w-6 h-6 text-violet-100" />
@@ -138,7 +138,7 @@ export default function PracticeDayManagerDialog({
           </DialogHeader>
         </div>
 
-        <div className="flex flex-col overflow-y-auto p-6 bg-slate-50/50 gap-6 max-h-[calc(90vh-96px)]">
+        <div className="flex flex-col overflow-y-auto min-h-0 p-6 bg-slate-50/50 gap-6">
           {/* Đơn giá theo hạng xe */}
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
             <h3 className="text-sm font-semibold text-slate-800 mb-1">Đơn giá theo hạng xe</h3>

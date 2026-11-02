@@ -95,9 +95,9 @@ export default function DauMoiManagerDialog({ onUpdate }: { onUpdate?: () => voi
           Quản lý Đầu mối
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 overflow-hidden border-0 shadow-2xl rounded-2xl">
+      <DialogContent className="max-w-4xl max-h-[90vh] grid grid-rows-[auto_minmax(0,1fr)] p-0 overflow-hidden border-0 shadow-2xl rounded-2xl">
         {/* Premium Header */}
-        <div className="bg-gradient-to-r from-indigo-600 to-violet-600 p-6 text-white shrink-0">
+        <div className="bg-gradient-to-r from-indigo-600 to-violet-600 p-6 text-white">
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
               <Users className="w-6 h-6 text-indigo-100" />
@@ -109,7 +109,7 @@ export default function DauMoiManagerDialog({ onUpdate }: { onUpdate?: () => voi
           </DialogHeader>
         </div>
 
-        <div className="flex flex-col overflow-y-auto p-6 bg-slate-50/50 max-h-[calc(90vh-80px)]">
+        <div className="flex flex-col overflow-y-auto min-h-0 p-6 bg-slate-50/50">
           {/* Form Card */}
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm shrink-0 mb-6 transition-all hover:shadow-md">
             <h3 className="text-sm font-semibold text-slate-800 mb-4 flex items-center gap-2">

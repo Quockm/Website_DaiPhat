@@ -440,8 +440,8 @@ export function CarPracticeTab() {
 
       {/* Dialog: Tạo ngày tập xe (mở 1 sân thi cho ngày đang chọn) */}
       <Dialog open={dayFormOpen} onOpenChange={setDayFormOpen}>
-        <DialogContent className="max-w-md max-h-[90vh] flex flex-col p-0 overflow-hidden border-0 shadow-2xl rounded-2xl">
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white shrink-0">
+        <DialogContent className="max-w-md max-h-[90vh] grid grid-rows-[auto_minmax(0,1fr)] p-0 overflow-hidden border-0 shadow-2xl rounded-2xl">
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white">
             <DialogHeader>
               <DialogTitle className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
                 <CalendarPlus className="w-6 h-6 text-blue-100" />
@@ -453,7 +453,7 @@ export function CarPracticeTab() {
             </DialogHeader>
           </div>
 
-          <div className="flex flex-col overflow-y-auto p-6 bg-slate-50/50">
+          <div className="flex flex-col overflow-y-auto min-h-0 p-6 bg-slate-50/50">
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
