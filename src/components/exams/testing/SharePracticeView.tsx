@@ -210,14 +210,14 @@ export default function SharePracticeView() {
                                             key={h}
                                             onClick={() => setDetailItem(booking)}
                                             title={`${booking.registrant_name} • ${h}:00-${h + 1}:00 • ${booking.status}`}
-                                            className={`w-full rounded-lg px-2 py-2 text-left leading-tight active:opacity-70 transition-opacity border overflow-hidden ${colorClass} ${
+                                            className={`h-12 w-full rounded-lg px-2 flex flex-col items-start justify-center text-left leading-tight active:opacity-70 transition-opacity border overflow-hidden ${colorClass} ${
                                               isCancelled ? "line-through" : ""
                                             }`}
                                           >
                                             <div className="text-[9px] opacity-70">
                                               {h}H-{h + 1}H
                                             </div>
-                                            <div className="text-[11px] font-bold truncate">{abbreviateRegistrantName(booking.registrant_name)}</div>
+                                            <div className="text-[11px] font-bold truncate w-full">{abbreviateRegistrantName(booking.registrant_name)}</div>
                                           </button>
                                         );
                                       }
@@ -225,7 +225,7 @@ export default function SharePracticeView() {
                                         <button
                                           key={h}
                                           onClick={() => openForm(car.id, h, pd.end_hour)}
-                                          className="w-full rounded-lg px-2 py-2 text-center border border-dashed border-slate-300 text-slate-400 text-[11px] font-semibold bg-white hover:border-sky-400 hover:text-sky-600 hover:bg-sky-50 active:bg-sky-100 transition-colors"
+                                          className="h-12 w-full rounded-lg px-2 flex items-center justify-center border border-dashed border-slate-300 text-slate-400 text-[11px] font-semibold bg-white hover:border-sky-400 hover:text-sky-600 hover:bg-sky-50 active:bg-sky-100 transition-colors"
                                         >
                                           {h}H-{h + 1}H
                                         </button>
