@@ -93,8 +93,8 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
   const rate = selectedCourseData ? (courseDetails?.rates?.[selectedCourseData.hangXe] || 5) : 5;
 
   return (
-    <div className="p-6 w-full">
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+    <div className="w-full space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold uppercase text-slate-500 mr-1">Trung tâm:</span>
           {["Đại Phát", "Tiến Thành"].map((centerName) => {
@@ -108,14 +108,14 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
                   setTrungTamFilter(centerName);
                   setSelectedCourse("");
                 }}
-                className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all flex items-center gap-1.5 border ${
+                className={`px-3.5 py-1.5 rounded-lg text-sm font-bold transition-all flex items-center gap-1.5 border cursor-pointer ${
                   active
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                 }`}
               >
                 <span>{centerName}</span>
-                <span className={`text-xs px-1.5 py-0.2 rounded-full ${active ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-600"}`}>
+                <span className={`text-xs px-2 py-0.5 rounded-md font-bold leading-none ${active ? "bg-indigo-500 text-white" : "bg-slate-100 text-slate-700"}`}>
                   {count}
                 </span>
               </button>
@@ -126,24 +126,24 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
           <DauMoiManagerDialog onUpdate={fetchDauMoiList} />
           <Link
             href="/admissions/list"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors whitespace-nowrap"
           >
-            <ListChecks className="w-4 h-4" />
-            Danh sách đã tạo / Gửi duyệt
+            <ListChecks className="w-4 h-4 shrink-0" />
+            <span>Danh sách đã tạo / Gửi duyệt</span>
           </Link>
         </div>
       </div>
 
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         {/* Top Section: Course Info & Summary */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card>
-            <CardHeader className="bg-slate-50">
-              <CardTitle className="text-lg">1. Thông tin Khóa Đào Tạo</CardTitle>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <CardHeader className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200">
+              <CardTitle className="text-base sm:text-lg font-extrabold text-slate-900">1. Thông tin Khóa Đào Tạo</CardTitle>
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className="p-4 sm:p-5">
               <Select value={selectedCourse} onValueChange={setSelectedCourse}>
-                <SelectTrigger>
+                <SelectTrigger className="bg-white border-slate-200">
                   <SelectValue placeholder="-- Chọn khóa học --" />
                 </SelectTrigger>
                 <SelectContent>
@@ -157,25 +157,25 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
               </Select>
               
               {selectedCourseData && (
-                <div className="mt-4 p-4 bg-indigo-50/50 rounded-lg text-sm space-y-2 border border-indigo-100">
+                <div className="mt-4 p-4 bg-indigo-50/50 rounded-xl text-sm space-y-2 border border-indigo-100">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <div className="text-slate-500 mb-1">Mã khóa:</div>
-                      <div className="font-medium text-slate-900">{selectedCourseData.id}</div>
+                      <div className="text-slate-500 mb-1 text-xs font-medium">Mã khóa:</div>
+                      <div className="font-bold text-slate-900 whitespace-nowrap">{selectedCourseData.id}</div>
                     </div>
                     <div>
-                      <div className="text-slate-500 mb-1">Ngày khai giảng:</div>
-                      <div className="font-medium text-slate-900">{selectedCourseData.khaiGiang}</div>
+                      <div className="text-slate-500 mb-1 text-xs font-medium">Ngày khai giảng:</div>
+                      <div className="font-bold text-slate-900 whitespace-nowrap">{selectedCourseData.khaiGiang}</div>
                     </div>
                   </div>
                   <div className="pt-2 mt-2 border-t border-indigo-200/50">
                     <div className="flex justify-between items-center py-1">
                       <span className="text-slate-500">Số lượng đầu mối:</span>
-                      <span className="font-medium text-slate-900">{courseDetails?.cars?.length || 0}</span>
+                      <span className="font-bold text-slate-900 whitespace-nowrap">{courseDetails?.cars?.length || 0}</span>
                     </div>
                     <div className="flex justify-between items-center py-1">
                       <span className="text-slate-500">Số lượng HS/đầu mối được tuyển:</span>
-                      <span className="font-medium text-slate-900">{rate} học viên</span>
+                      <span className="font-bold text-slate-900 whitespace-nowrap">{rate} học viên</span>
                     </div>
                   </div>
                 </div>
@@ -184,19 +184,19 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
           </Card>
 
           {selectedCourseData && (
-            <Card>
-              <CardHeader className="bg-slate-50">
-                <CardTitle className="text-lg flex justify-between items-center">
+            <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+              <CardHeader className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200">
+                <CardTitle className="text-base sm:text-lg font-extrabold text-slate-900 flex flex-wrap justify-between items-center gap-2">
                   <span>Tổng quan khóa</span>
-                  <span className="text-sm font-normal text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">
+                  <span className="text-xs sm:text-sm font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-lg whitespace-nowrap">
                     Đã nhập {courseDetails?.students?.length || 0} / {selectedCourseData.luuLuong} hồ sơ
                   </span>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-6">
+              <CardContent className="p-4 sm:p-5">
                 <div className="space-y-4">
                   <div>
-                    <div className="text-slate-500 mb-1 text-sm">Xe được phân công:</div>
+                    <div className="text-slate-500 mb-1.5 text-sm">Xe được phân công:</div>
                     {courseDetails?.cars?.length > 0 ? (
                       <div className="flex flex-wrap gap-2">
                         {courseDetails.cars.map((car: any, index: number) => {
@@ -211,10 +211,10 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
                                   document.getElementById(`car-block-${car.bienSo}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                 }, 100);
                               }}
-                              className="px-2 py-1 bg-white border border-indigo-200 rounded text-xs font-medium text-indigo-700 cursor-pointer hover:bg-indigo-50 hover:border-indigo-300 transition-colors shadow-sm"
+                              className="px-2.5 py-1 bg-white border border-indigo-200 rounded-md text-xs font-semibold text-indigo-700 cursor-pointer hover:bg-indigo-50 hover:border-indigo-300 transition-colors shadow-2xs whitespace-nowrap"
                               title="Bấm để cuộn đến phần nhập hồ sơ cho xe này"
                             >
-                              {car.bienSo} {car.chuXe ? `(${car.chuXe})` : ''} - <span className="text-red-500 font-bold">{enrolled}/{rate}</span>
+                              {car.bienSo} {car.chuXe ? `(${car.chuXe})` : ''} - <span className="text-rose-600 font-bold">{enrolled}/{rate}</span>
                             </span>
                           );
                         })}
@@ -224,11 +224,11 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
                     )}
                   </div>
                   <div className="pt-2 border-t border-slate-100">
-                    <div className="text-slate-500 mb-1 text-sm">Giáo viên được phân công:</div>
+                    <div className="text-slate-500 mb-1.5 text-sm">Giáo viên được phân công:</div>
                     {courseDetails?.teachers?.length > 0 ? (
                       <div className="flex flex-wrap gap-2">
                         {courseDetails.teachers.map((teacher: any) => (
-                          <span key={teacher.id} className="px-2 py-1 bg-white border border-indigo-100 rounded text-xs font-medium text-indigo-700">
+                          <span key={teacher.id} className="px-2.5 py-1 bg-white border border-indigo-100 rounded-md text-xs font-semibold text-indigo-700 whitespace-nowrap">
                             {teacher.name}
                           </span>
                         ))}
@@ -244,16 +244,16 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
         </div>
 
         {/* Bottom Section: Teacher/Car Slots */}
-        <div className="mt-4">
+        <div>
           {!selectedCourse ? (
-            <div className="flex items-center justify-center border-2 border-dashed border-slate-200 rounded-xl bg-slate-50 p-12 text-center text-slate-500 h-64">
+            <div className="flex items-center justify-center border border-dashed border-slate-300 rounded-xl bg-slate-50 p-12 text-center text-slate-500 h-56 font-medium">
               Vui lòng chọn khóa đào tạo ở trên để hiển thị danh sách và nhập hồ sơ.
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-800">2. Dữ liệu nhập hồ sơ</h2>
+                  <h2 className="text-lg font-extrabold text-slate-900">2. Dữ liệu nhập hồ sơ</h2>
                   <p className="text-xs text-slate-500 mt-0.5">Mẹo: Nhập ngày sinh liền 8 số (VD: 15081995) sẽ tự động định dạng thành 15-08-1995. Nhấn Enter để lưu nhanh.</p>
                 </div>
                 {courseDetails?.cars?.length > 1 && (
@@ -262,7 +262,7 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
                     variant="outline"
                     size="sm"
                     onClick={() => setExpandAll(prev => !prev)}
-                    className="gap-1.5 self-start sm:self-auto"
+                    className="gap-1.5 self-start sm:self-auto bg-white"
                   >
                     <ChevronsUpDown className="w-4 h-4" />
                     {expandAll ? "Thu gọn các xe" : `Mở rộng tất cả (${courseDetails.cars.length} xe)`}
@@ -318,55 +318,55 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
                 return (
                   <>
                     {(!courseDetails?.cars || courseDetails.cars.length === 0) && (
-                      <div className="flex items-center justify-center border-2 border-dashed border-rose-200 rounded-xl bg-rose-50 p-8 text-center text-rose-500">
+                      <div className="flex items-center justify-center border border-dashed border-rose-200 rounded-xl bg-rose-50 p-8 text-center text-rose-600">
                         <div className="flex flex-col items-center gap-2">
                           <AlertCircle className="w-8 h-8" />
-                          <p className="font-semibold">Khóa này chưa được phân công xe nào!</p>
+                          <p className="font-bold">Khóa này chưa được phân công xe nào!</p>
                           <p className="text-sm">Bạn cần phân bổ xe cho khóa học trước khi có thể nhập hồ sơ theo xe.</p>
                         </div>
                       </div>
                     )}
                     {unallocatedStudents.length > 0 && (
-                      <Card className="shadow-sm border-orange-200 overflow-hidden mb-4 border-2">
-                        <div className="bg-orange-50 p-4 flex justify-between items-center">
-                          <div className="font-bold text-lg flex items-center gap-2 text-orange-700">
-                            <AlertCircle className="w-5 h-5" />
+                      <Card className="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden mb-4">
+                        <div className="bg-amber-50 border-b border-amber-200 p-4 flex justify-between items-center">
+                          <div className="font-bold text-base flex items-center gap-2 text-amber-800">
+                            <AlertCircle className="w-5 h-5 shrink-0" />
                             <span>
                               Hồ sơ cũ chưa có xe hoặc sai tên GV ({unallocatedStudents.length} HV)
                             </span>
                           </div>
                         </div>
-                        <div className="overflow-x-auto">
+                        <div className="overflow-x-auto overflow-y-hidden bg-white">
                           <div className="min-w-[1300px]">
                             {/* Header */}
-                            <div className="flex items-center gap-3 bg-orange-100/50 p-3 text-xs font-semibold text-orange-800 border-b border-orange-200">
-                              <div className="w-10 flex-shrink-0 text-center">STT</div>
+                            <div className="flex items-center gap-3 bg-amber-50/50 p-3 text-xs font-bold uppercase tracking-wider text-amber-800 border-b border-amber-200">
+                              <div className="w-10 flex-shrink-0 text-center whitespace-nowrap">STT</div>
                               <div className="flex-1 flex items-center gap-3">
-                                <div className="w-[180px] shrink-0">Họ tên</div>
-                                <div className="w-[120px] shrink-0">Ngày sinh</div>
-                                <div className="w-[120px] shrink-0">SĐT</div>
-                                <div className="w-[140px] shrink-0">CCCD</div>
-                                <div className="w-[110px] shrink-0">Tiền thu</div>
-                                <div className="w-[110px] shrink-0">Đầu mối (DB)</div>
-                                <div className="w-[120px] shrink-0">GV (DB)</div>
+                                <div className="w-[180px] shrink-0 whitespace-nowrap">Họ tên</div>
+                                <div className="w-[120px] shrink-0 whitespace-nowrap">Ngày sinh</div>
+                                <div className="w-[120px] shrink-0 whitespace-nowrap">SĐT</div>
+                                <div className="w-[140px] shrink-0 whitespace-nowrap">CCCD</div>
+                                <div className="w-[110px] shrink-0 whitespace-nowrap">Tiền thu</div>
+                                <div className="w-[110px] shrink-0 whitespace-nowrap">Đầu mối (DB)</div>
+                                <div className="w-[120px] shrink-0 whitespace-nowrap">GV (DB)</div>
                               </div>
                             </div>
-                            <div className="divide-y divide-orange-100 bg-white">
+                            <div className="divide-y divide-amber-100 bg-white">
                               {unallocatedStudents.map((student: any, index: number) => (
-                                <div key={index} className="p-3 flex items-start gap-3 hover:bg-orange-50/30 transition-colors">
+                                <div key={index} className="p-3 flex items-start gap-3 hover:bg-amber-50/30 transition-colors">
                                   <div className="w-10 flex-shrink-0 flex items-center justify-center pt-1.5">
-                                    <span className="w-6 h-6 rounded-full bg-orange-100 text-orange-700 font-bold text-xs flex items-center justify-center">
+                                    <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-700 font-bold text-xs flex items-center justify-center">
                                       {index + 1}
                                     </span>
                                   </div>
                                   <div className="flex-1 flex items-center gap-3 py-1 text-sm text-slate-900">
                                     <div className="w-[180px] shrink-0 font-bold">{student.hoTen}</div>
-                                    <div className="w-[120px] shrink-0">{student.ngaySinh}</div>
-                                    <div className="w-[120px] shrink-0">{student.soDienThoai}</div>
-                                    <div className="w-[140px] shrink-0">{student.cccd}</div>
-                                    <div className="w-[110px] shrink-0 font-medium text-emerald-600">{student.tienThu ? student.tienThu.toLocaleString('en-US') : '-'}</div>
-                                    <div className="w-[110px] shrink-0 text-xs text-slate-500 font-mono bg-slate-100 px-1 py-0.5 rounded">{student.dauMoi || 'null'}</div>
-                                    <div className="w-[120px] shrink-0 text-xs text-slate-500 font-mono bg-slate-100 px-1 py-0.5 rounded">{student.giaoVien || 'null'}</div>
+                                    <div className="w-[120px] shrink-0 whitespace-nowrap">{student.ngaySinh}</div>
+                                    <div className="w-[120px] shrink-0 whitespace-nowrap">{student.soDienThoai}</div>
+                                    <div className="w-[140px] shrink-0 font-mono text-xs whitespace-nowrap">{student.cccd}</div>
+                                    <div className="w-[110px] shrink-0 font-medium text-emerald-600 whitespace-nowrap">{student.tienThu ? student.tienThu.toLocaleString('en-US') : '-'}</div>
+                                    <div className="w-[110px] shrink-0 text-xs text-slate-500 font-mono bg-slate-100 px-1.5 py-0.5 rounded whitespace-nowrap">{student.dauMoi || 'null'}</div>
+                                    <div className="w-[120px] shrink-0 text-xs text-slate-500 font-mono bg-slate-100 px-1.5 py-0.5 rounded whitespace-nowrap">{student.giaoVien || 'null'}</div>
                                   </div>
                                 </div>
                               ))}
@@ -395,42 +395,44 @@ export default function OtoAdmissionsClient({ initialCourses }: { initialCourses
 
 function CarTeacherBlock({ car, teacher, rate, students, maKhoa, isExpanded, onToggle, onSuccess, nguoiNopSuggestions }: any) {
   return (
-    <Card id={`car-block-${car.bienSo}`} className="shadow-sm border-slate-200 overflow-hidden scroll-mt-24">
+    <Card id={`car-block-${car.bienSo}`} className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden scroll-mt-24">
       <div 
-        className="bg-slate-800 p-4 text-white flex justify-between items-center cursor-pointer hover:bg-slate-700 transition-colors"
+        className="bg-slate-50/80 border-b border-slate-200 p-4 text-slate-900 flex flex-wrap justify-between items-center gap-2 cursor-pointer hover:bg-indigo-50/40 transition-colors"
         onClick={onToggle}
       >
-        <div className="font-medium text-lg flex items-center gap-2">
-          <User className="w-5 h-5 text-slate-300" />
-          <span>
-            Xe: {car.bienSo} 
-            {car.chuXe && <span className="text-yellow-400 font-bold ml-1">(Chủ xe: {car.chuXe})</span>} 
-            <span className="ml-2">— GV: {teacher.name}</span>
+        <div className="font-bold text-sm sm:text-base flex items-center gap-2.5 min-w-0">
+          <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+            <User className="w-4 h-4" />
+          </div>
+          <span className="break-words">
+            <span className="whitespace-nowrap">Xe: {car.bienSo}</span>
+            {car.chuXe && <span className="text-indigo-700 font-bold ml-1.5">(Chủ xe: {car.chuXe})</span>} 
+            <span className="ml-2 text-slate-600">— GV: <strong className="text-slate-900">{teacher.name}</strong></span>
           </span>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="bg-slate-700 px-3 py-1 rounded-full text-sm font-medium">
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="bg-white border border-slate-200 text-slate-700 px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap shadow-2xs">
             Đã nhập: {students.length} / {rate}
           </div>
-          {isExpanded ? <ChevronUp className="w-5 h-5 text-slate-400" /> : <ChevronDown className="w-5 h-5 text-slate-400" />}
+          {isExpanded ? <ChevronUp className="w-5 h-5 text-slate-500 shrink-0" /> : <ChevronDown className="w-5 h-5 text-slate-500 shrink-0" />}
         </div>
       </div>
       
       {isExpanded && (
-        <div className="overflow-x-auto animate-in slide-in-from-top-2 duration-200">
+        <div className="overflow-x-auto overflow-y-hidden bg-white animate-in slide-in-from-top-2 duration-200">
         <div className="min-w-[1450px]">
           {/* Header */}
-          <div className="flex items-center gap-3 bg-slate-100 p-3 text-xs font-semibold text-slate-600 border-b border-slate-200">
-            <div className="w-10 flex-shrink-0 text-center">STT</div>
+          <div className="flex items-center gap-3 bg-slate-50 p-3 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+            <div className="w-10 flex-shrink-0 text-center whitespace-nowrap">STT</div>
             <div className="flex-1 flex items-center gap-3">
-              <div className="flex-[2] min-w-[180px]">Họ tên *</div>
-              <div className="flex-[1] min-w-[120px]">Ngày sinh *</div>
-              <div className="flex-[1] min-w-[120px]">SĐT *</div>
-              <div className="flex-[1.5] min-w-[140px]">CCCD *</div>
-              <div className="flex-[1.5] min-w-[150px]">Người nộp</div>
-              <div className="w-[90px] shrink-0 text-center">Thanh Toán</div>
-              <div className="w-[90px] shrink-0 text-center">HD</div>
-              <div className="w-[80px] shrink-0">Thao tác</div>
+              <div className="flex-[2] min-w-[180px] whitespace-nowrap">Họ tên *</div>
+              <div className="flex-[1] min-w-[120px] whitespace-nowrap">Ngày sinh *</div>
+              <div className="flex-[1] min-w-[120px] whitespace-nowrap">SĐT *</div>
+              <div className="flex-[1.5] min-w-[140px] whitespace-nowrap">CCCD *</div>
+              <div className="flex-[1.5] min-w-[150px] whitespace-nowrap">Người nộp</div>
+              <div className="w-[90px] shrink-0 text-center whitespace-nowrap">Thanh Toán</div>
+              <div className="w-[90px] shrink-0 text-center whitespace-nowrap">HD</div>
+              <div className="w-[80px] shrink-0 whitespace-nowrap">Thao tác</div>
             </div>
           </div>
           
@@ -439,36 +441,36 @@ function CarTeacherBlock({ car, teacher, rate, students, maKhoa, isExpanded, onT
             {Array.from({ length: Math.max(rate, students.length) }).map((_, index) => {
               const student = students[index];
               return (
-                <div key={index} className={`p-3 flex items-start gap-3 transition-colors ${student ? 'bg-slate-50' : 'hover:bg-slate-50/50'}`}>
+                <div key={index} className={`p-3 flex items-start gap-3 transition-colors ${student ? 'bg-slate-50/70 hover:bg-indigo-50/25' : 'hover:bg-indigo-50/25'}`}>
                   <div className="w-10 flex-shrink-0 flex items-center justify-center pt-1.5">
-                    <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 font-medium text-xs flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center">
                       {index + 1}
                     </span>
                   </div>
                   <div className="flex-1">
                     {student ? (
                       <div className="flex items-center gap-3 py-1 text-sm text-slate-900">
-                        <div className="flex-[2] min-w-[180px] font-medium truncate" title={student.hoTen}>{student.hoTen}</div>
-                        <div className="flex-[1] min-w-[120px]">{student.ngaySinh}</div>
-                        <div className="flex-[1] min-w-[120px]">{student.soDienThoai}</div>
-                        <div className="flex-[1.5] min-w-[140px]">{student.cccd}</div>
+                        <div className="flex-[2] min-w-[180px] font-bold truncate" title={student.hoTen}>{student.hoTen}</div>
+                        <div className="flex-[1] min-w-[120px] whitespace-nowrap">{student.ngaySinh}</div>
+                        <div className="flex-[1] min-w-[120px] whitespace-nowrap">{student.soDienThoai}</div>
+                        <div className="flex-[1.5] min-w-[140px] font-mono text-xs whitespace-nowrap">{student.cccd}</div>
                         <div className="flex-[1.5] min-w-[150px] text-xs truncate" title={student.nguoiNop || '-'}>{student.nguoiNop || '-'}</div>
-                        <div className="w-[90px] shrink-0 flex justify-center">
+                        <div className="w-[90px] shrink-0 flex justify-center whitespace-nowrap">
                           {student.tienThu === 'Đã thanh toán' || student.tienThu === '1' || student.daNop > 0 ? (
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">✓ Đã TT</span>
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 whitespace-nowrap">✓ Đã TT</span>
                           ) : (
-                            <span className="text-xs text-slate-400">Chưa TT</span>
+                            <span className="text-xs text-slate-400 whitespace-nowrap">Chưa TT</span>
                           )}
                         </div>
-                        <div className="w-[90px] shrink-0 flex justify-center">
+                        <div className="w-[90px] shrink-0 flex justify-center whitespace-nowrap">
                           {student.hinhThucThu === 'Đã nộp HD' || student.hinhThucThu === '1' ? (
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-indigo-100 text-indigo-700">✓ Có HĐ</span>
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 whitespace-nowrap">✓ Có HĐ</span>
                           ) : (
-                            <span className="text-xs text-slate-400">Chưa HĐ</span>
+                            <span className="text-xs text-slate-400 whitespace-nowrap">Chưa HĐ</span>
                           )}
                         </div>
-                        <div className="w-[80px] shrink-0">
-                          <span className="text-xs text-indigo-600 font-medium px-2 py-1 bg-indigo-50 rounded">Đã lưu</span>
+                        <div className="w-[80px] shrink-0 whitespace-nowrap">
+                          <span className="text-xs text-indigo-600 font-semibold px-2 py-1 bg-indigo-50 rounded whitespace-nowrap">Đã lưu</span>
                         </div>
                       </div>
                     ) : (
@@ -576,7 +578,7 @@ function EmptySlotForm({ maKhoa, giaoVien, chuXe, dauMoi, index, onSuccess, nguo
         />
         <span className="text-xs font-medium text-slate-600">Có HĐ</span>
       </label>
-      <Button type="submit" size="sm" className="w-[80px] shrink-0 h-9" disabled={loading}>
+      <Button type="submit" size="sm" className="w-[80px] shrink-0 h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg" disabled={loading}>
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Lưu"}
       </Button>
     </form>

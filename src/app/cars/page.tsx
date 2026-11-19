@@ -8,7 +8,7 @@ export default async function CarsPage({ searchParams }: { searchParams: Promise
   const initialStats = await getCarStats(center);
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto p-4 sm:p-6 lg:p-8">
+    <div className="w-full min-w-0">
       <CarsClient 
         key={center}
         initialCars={initialData.data} 

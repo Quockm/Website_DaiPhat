@@ -68,62 +68,75 @@ export default function GanttChart() {
   const currentData = activeTab === "OTO" ? mockOto : mockMoto;
 
   return (
-    <div className="w-full">
-      {/* Tabs Layout */}
-      <div className="flex items-center gap-2 px-4 pt-4 pb-2 border-b border-slate-200">
-        <button 
-          onClick={() => setActiveTab("OTO")}
-          className={`px-4 py-2 rounded-t-lg font-bold text-sm transition-colors ${activeTab === "OTO" ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-        >
-          🚗 Tiến độ Đào tạo Ô tô
-        </button>
-        <button 
-          onClick={() => setActiveTab("MOTO")}
-          className={`px-4 py-2 rounded-t-lg font-bold text-sm transition-colors ${activeTab === "MOTO" ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-        >
-          🏍️ Tiến độ Đào tạo Mô tô
-        </button>
+    <div className="w-full bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      {/* Header / Toolbar */}
+      <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap bg-slate-200/70 p-1 rounded-xl gap-1 max-w-full">
+          <button 
+            onClick={() => setActiveTab("OTO")}
+            className={`px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+              activeTab === "OTO"
+                ? "bg-indigo-600 text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            🚗 Tiến độ Đào tạo Ô tô
+          </button>
+          <button 
+            onClick={() => setActiveTab("MOTO")}
+            className={`px-4 py-2 rounded-lg font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+              activeTab === "MOTO"
+                ? "bg-indigo-600 text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            🏍️ Tiến độ Đào tạo Mô tô
+          </button>
+        </div>
+
+        {/* Chú thích màu theo Tab */}
+        {activeTab === "OTO" ? (
+          <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-semibold text-slate-700">
+            <div className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 bg-blue-500 rounded-sm shadow-2xs"></span>Lý thuyết</div>
+            <div className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 bg-green-500 rounded-sm shadow-2xs"></span>Sa hình</div>
+            <div className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 bg-orange-500 rounded-sm shadow-2xs"></span>Cabin</div>
+            <div className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 bg-purple-500 rounded-sm shadow-2xs"></span>DAT</div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-semibold text-slate-700">
+            <div className="flex items-center gap-1.5"><span className="w-3.5 h-3.5 bg-blue-500 rounded-sm shadow-2xs"></span>Đang đào tạo (LT &amp; TH)</div>
+          </div>
+        )}
       </div>
 
-      <div className="w-full overflow-x-auto p-4">
+      <div className="w-full overflow-x-auto overflow-y-hidden bg-white">
         <div className="min-w-[800px]">
-          {/* Chú thích màu theo Tab */}
-          {activeTab === "OTO" ? (
-            <div className="flex items-center gap-6 mb-4 text-sm font-bold text-slate-800">
-              <div className="flex items-center gap-2"><span className="w-4 h-4 bg-blue-500 rounded-sm shadow-sm"></span>Lý thuyết</div>
-              <div className="flex items-center gap-2"><span className="w-4 h-4 bg-green-500 rounded-sm shadow-sm"></span>Sa hình</div>
-              <div className="flex items-center gap-2"><span className="w-4 h-4 bg-orange-500 rounded-sm shadow-sm"></span>Cabin</div>
-              <div className="flex items-center gap-2"><span className="w-4 h-4 bg-purple-500 rounded-sm shadow-sm"></span>DAT</div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-6 mb-4 text-sm font-bold text-slate-800">
-              <div className="flex items-center gap-2"><span className="w-4 h-4 bg-blue-500 rounded-sm shadow-sm"></span>Đang đào tạo (LT & TH)</div>
-            </div>
-          )}
-
           <table className="w-full border-collapse text-sm">
-            <thead>
+            <thead className="bg-slate-100/90 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
               <tr>
-                <th className="border-2 border-slate-300 bg-slate-200 p-3 text-left w-56 font-extrabold text-slate-900 uppercase">Khóa học</th>
-                <th className="border-2 border-slate-300 bg-slate-200 p-3 text-center w-16 font-extrabold text-slate-900 uppercase">HV</th>
-                <th className="border-2 border-slate-300 bg-slate-200 p-3 text-center w-16 font-extrabold text-slate-900 uppercase">Xe</th>
+                <th className="border-r border-slate-200 px-4 py-3 text-left w-56 whitespace-nowrap">Khóa học</th>
+                <th className="border-r border-slate-200 px-3 py-3 text-center w-16 whitespace-nowrap">HV</th>
+                <th className="border-r border-slate-200 px-3 py-3 text-center w-16 whitespace-nowrap">Xe</th>
                 {daysInMonth.map((day) => (
-                  <th key={day} className="border-2 border-slate-300 bg-slate-200 p-1 text-center min-w-[32px] font-bold text-slate-900">
+                  <th key={day} className="border-r border-slate-200 p-1.5 text-center min-w-[32px] font-bold text-slate-700 whitespace-nowrap">
                     {day}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {currentData.map((course) => (
-                <tr key={course.id} className="hover:bg-blue-50 transition-colors">
-                  <td className="border-2 border-slate-300 p-3 font-bold text-slate-900 bg-white">
-                    <div className="truncate w-52" title={course.name}>{course.name}</div>
+                <tr key={course.id} className="hover:bg-indigo-50/25 transition-colors bg-white">
+                  <td className="border-r border-slate-200 px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
+                    <div className="truncate w-52 whitespace-nowrap" title={course.name}>
+                      <span className="text-indigo-700 mr-1.5 whitespace-nowrap">[{course.id}]</span>
+                      {course.name}
+                    </div>
                   </td>
-                  <td className="border-2 border-slate-300 p-3 text-center text-slate-800 font-bold bg-white">
+                  <td className="border-r border-slate-200 px-3 py-3 text-center text-slate-800 font-bold whitespace-nowrap">
                     {course.students}
                   </td>
-                  <td className="border-2 border-slate-300 p-3 text-center text-slate-800 font-bold bg-white">
+                  <td className="border-r border-slate-200 px-3 py-3 text-center text-slate-800 font-bold whitespace-nowrap">
                     {course.cars > 0 ? course.cars : "-"}
                   </td>
                   {daysInMonth.map((day) => {
@@ -131,7 +144,7 @@ export default function GanttChart() {
                     return (
                       <td 
                         key={day} 
-                        className={`border border-slate-300 p-0 relative group bg-white`}
+                        className="border-r border-slate-100 p-0 relative group"
                       >
                         {activePhase ? (
                           <div className={`w-full h-10 ${activePhase.color} flex items-center justify-center shadow-inner cursor-pointer`}>

@@ -87,22 +87,27 @@ export default function CarDocsModal({ isOpen, onClose, car, onUpdate }: CarDocs
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="p-4 border-b flex justify-between items-center bg-slate-50">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">Hồ sơ Phương tiện</h2>
-            <p className="text-sm text-slate-500">Biển số: {car.BienSo} - {car.HangXe || "Chưa cập nhật hãng xe"}</p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex justify-between items-center shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">Hồ sơ Phương tiện</h2>
+              <p className="text-xs sm:text-sm text-slate-500">Biển số: <span className="font-semibold text-slate-700 whitespace-nowrap">{car.BienSo}</span> - {car.HangXe || "Chưa cập nhật hãng xe"}</p>
+            </div>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-slate-200 rounded-full transition-colors">
-            <X className="w-5 h-5 text-slate-500" />
+          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors">
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto flex-1">
+        <div className="p-6 bg-white overflow-y-auto flex-1">
           {loading ? (
             <div className="flex justify-center items-center h-40">
-              <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+              <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
             </div>
           ) : (
             <div className="space-y-3">
@@ -111,21 +116,21 @@ export default function CarDocsModal({ isOpen, onClose, car, onUpdate }: CarDocs
                 const isUploading = uploadingType === type;
 
                 return (
-                  <div key={type} className="flex flex-col p-3 border rounded-lg hover:border-blue-300 transition-colors bg-white gap-3">
-                    <div className="flex items-center justify-between">
+                  <div key={type} className="flex flex-col p-3.5 border border-slate-200 rounded-xl hover:border-indigo-300 transition-colors bg-white gap-3">
+                    <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg ${categoryDocs.length > 0 ? 'bg-green-100' : 'bg-slate-100'}`}>
-                          <FileText className={`w-5 h-5 ${categoryDocs.length > 0 ? 'text-green-600' : 'text-slate-400'}`} />
+                        <div className={`p-2 rounded-lg ${categoryDocs.length > 0 ? 'bg-emerald-50 border border-emerald-100' : 'bg-slate-100'}`}>
+                          <FileText className={`w-5 h-5 ${categoryDocs.length > 0 ? 'text-emerald-600' : 'text-slate-400'}`} />
                         </div>
                         <div>
-                          <p className="font-semibold text-sm text-slate-800">{type}</p>
+                          <p className="font-bold text-sm text-slate-800">{type}</p>
                           <p className="text-xs text-slate-500">
                             {categoryDocs.length > 0 ? `Đã có ${categoryDocs.length} file` : "Chưa có file"}
                           </p>
                         </div>
                       </div>
 
-                      <div className="relative">
+                      <div className="relative shrink-0">
                         <input 
                           type="file" 
                           id={`file-${type}`}
@@ -140,8 +145,8 @@ export default function CarDocsModal({ isOpen, onClose, car, onUpdate }: CarDocs
                         />
                         <label 
                           htmlFor={`file-${type}`}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer border
-                            bg-blue-600 border-blue-600 text-white hover:bg-blue-700
+                          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer shadow-xs whitespace-nowrap
+                            bg-indigo-600 text-white hover:bg-indigo-700
                             ${isUploading ? 'opacity-50 cursor-not-allowed' : ''}
                           `}
                         >
@@ -155,25 +160,25 @@ export default function CarDocsModal({ isOpen, onClose, car, onUpdate }: CarDocs
                     </div>
 
                     {categoryDocs.length > 0 && (
-                      <div className="flex flex-col gap-2 mt-2 ml-12">
+                      <div className="flex flex-col gap-2 mt-1 ml-12">
                         {categoryDocs.map((doc, idx) => (
-                          <div key={doc.Id} className="flex items-center justify-between bg-slate-50 p-2 rounded-md border border-slate-100">
+                          <div key={doc.Id} className="flex items-center justify-between bg-slate-50 p-2.5 rounded-lg border border-slate-200/70">
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-bold text-slate-400">#{idx + 1}</span>
-                              <span className="text-xs text-slate-600">Tải lên: {new Date(doc.UploadedAt).toLocaleDateString('vi-VN')}</span>
+                              <span className="text-xs text-slate-600 whitespace-nowrap">Tải lên: {new Date(doc.UploadedAt).toLocaleDateString('vi-VN')}</span>
                             </div>
                             <div className="flex items-center gap-2">
                               <a 
                                 href={doc.FileUrl} 
                                 target="_blank" 
                                 rel="noreferrer"
-                                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-blue-700 bg-blue-100 hover:bg-blue-200 rounded transition-colors"
+                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 rounded-md transition-colors whitespace-nowrap"
                               >
                                 <ExternalLink className="w-3 h-3" /> Xem
                               </a>
                               <button 
                                 onClick={() => handleDelete(doc.Id)}
-                                className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded transition-colors"
+                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 hover:bg-rose-100 rounded-md transition-colors whitespace-nowrap"
                               >
                                 <Trash2 className="w-3 h-3" /> Xóa
                               </button>
@@ -187,6 +192,15 @@ export default function CarDocsModal({ isOpen, onClose, car, onUpdate }: CarDocs
               })}
             </div>
           )}
+        </div>
+
+        <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5 shrink-0">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200/70 rounded-lg transition-colors"
+          >
+            Đóng
+          </button>
         </div>
       </div>
     </div>

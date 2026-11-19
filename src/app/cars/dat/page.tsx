@@ -6,7 +6,7 @@ export default async function DatPage({ searchParams }: { searchParams: Promise<
   const initialDats = await getDats(1, 50, resolvedParams?.q || "");
   
   return (
-    <div className="p-6 max-w-[1400px] mx-auto">
+    <div className="w-full min-w-0">
       <DatClient 
         initialDats={initialDats.data}
         initialTotal={initialDats.totalRecords}

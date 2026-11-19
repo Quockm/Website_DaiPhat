@@ -137,22 +137,24 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="shadow-md border-slate-200 lg:col-span-1 h-fit">
-          <CardHeader className="bg-slate-50 border-b border-slate-100">
-            <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-indigo-600" />
+    <div className="space-y-5 w-full min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden lg:col-span-1 h-fit">
+          <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <FileText className="w-5 h-5" />
+            </div>
+            <h2 className="text-lg font-extrabold text-slate-900">
               Thiết lập chiến dịch
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6 space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-700">Chọn khóa học</label>
+            </h2>
+          </div>
+          <div className="p-6 bg-white space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-slate-700 block">Chọn khóa học</label>
               <select 
                 value={selectedCourse} 
                 onChange={handleCourseChange}
-                className="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-medium text-sm"
+                className="w-full h-10 px-3 border border-slate-200 rounded-lg bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold text-sm"
               >
                 <option value="">-- Chọn một khóa học --</option>
                 {courses.map(c => (
@@ -169,20 +171,20 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
               {campaignType === 'MOTO' && (
                 <>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Địa điểm học</label>
-                    <input name="dia_diem_hoc" value={params.dia_diem_hoc} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                    <label className="text-xs font-semibold text-slate-600 block">Địa điểm học</label>
+                    <input name="dia_diem_hoc" value={params.dia_diem_hoc} onChange={handleParamChange} className="w-full h-9 px-3 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Địa điểm thi</label>
-                    <input name="dia_diem_thi" value={params.dia_diem_thi} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                    <label className="text-xs font-semibold text-slate-600 block">Địa điểm thi</label>
+                    <input name="dia_diem_thi" value={params.dia_diem_thi} onChange={handleParamChange} className="w-full h-9 px-3 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Tên sân thi</label>
-                    <input name="ten_san_thi" value={params.ten_san_thi} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                    <label className="text-xs font-semibold text-slate-600 block">Tên sân thi</label>
+                    <input name="ten_san_thi" value={params.ten_san_thi} onChange={handleParamChange} className="w-full h-9 px-3 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Thời gian tập trung</label>
-                    <input name="thoi_gian_tap_trung" value={params.thoi_gian_tap_trung} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                    <label className="text-xs font-semibold text-slate-600 block">Thời gian tập trung</label>
+                    <input name="thoi_gian_tap_trung" value={params.thoi_gian_tap_trung} onChange={handleParamChange} className="w-full h-9 px-3 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                 </>
               )}
@@ -191,30 +193,30 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
                 <>
                   <h3 className="text-sm font-bold text-slate-800">Dữ liệu mẫu tin nhắn Ô Tô</h3>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Tên khóa học</label>
-                    <input name="oto_ten_khoa_hoc" value={params.oto_ten_khoa_hoc} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                    <label className="text-xs font-semibold text-slate-600 block">Tên khóa học</label>
+                    <input name="oto_ten_khoa_hoc" value={params.oto_ten_khoa_hoc} onChange={handleParamChange} className="w-full h-9 px-3 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Hạng</label>
-                    <input name="oto_hang" value={params.oto_hang} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                    <label className="text-xs font-semibold text-slate-600 block">Hạng</label>
+                    <input name="oto_hang" value={params.oto_hang} onChange={handleParamChange} className="w-full h-9 px-3 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Ngày bắt đầu</label>
-                    <input name="oto_ngay_bat_dau" value={params.oto_ngay_bat_dau} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                    <label className="text-xs font-semibold text-slate-600 block">Ngày bắt đầu</label>
+                    <input name="oto_ngay_bat_dau" value={params.oto_ngay_bat_dau} onChange={handleParamChange} className="w-full h-9 px-3 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-slate-600">Ngày kết thúc</label>
-                    <input name="oto_ngay_ket_thuc" value={params.oto_ngay_ket_thuc} onChange={handleParamChange} className="w-full p-2 border rounded-md text-sm" />
+                    <label className="text-xs font-semibold text-slate-600 block">Ngày kết thúc</label>
+                    <input name="oto_ngay_ket_thuc" value={params.oto_ngay_ket_thuc} onChange={handleParamChange} className="w-full h-9 px-3 border border-slate-200 rounded-lg bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
 
-                  <div className="space-y-1 mt-4 p-3 bg-indigo-50 border border-indigo-100 rounded-lg">
-                    <label className="text-xs font-bold text-indigo-800">Ngày kết thúc Lý thuyết (Để tự động gửi Giai đoạn 2 - Nếu còn dùng)</label>
+                  <div className="space-y-1.5 mt-4 p-3.5 bg-indigo-50/70 border border-indigo-100 rounded-xl">
+                    <label className="text-xs font-bold text-indigo-800 block">Ngày kết thúc Lý thuyết (Để tự động gửi Giai đoạn 2 - Nếu còn dùng)</label>
                     <input 
                       type="datetime-local" 
                       name="ngay_ket_thuc_lt" 
                       value={params.ngay_ket_thuc_lt} 
                       onChange={handleParamChange} 
-                      className="w-full p-2 border border-indigo-200 rounded-md text-sm focus:ring-2 focus:ring-indigo-500" 
+                      className="w-full h-9 px-3 bg-white border border-indigo-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" 
                     />
                     <p className="text-xs text-indigo-600 mt-1">
                       Sau khi GĐ1 được gửi, học viên sẽ được đưa vào hàng đợi chờ tới giờ này để tự động gửi mẫu GĐ2.
@@ -227,26 +229,30 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
             <button 
               onClick={startSending} 
               disabled={sending || students.length === 0}
-              className={`w-full py-3 mt-4 text-white font-bold rounded-xl flex justify-center items-center gap-2 shadow-lg transition-colors ${sending || students.length === 0 ? 'bg-slate-400 cursor-not-allowed' : campaignType === 'MOTO' ? 'bg-orange-600 hover:bg-orange-700 shadow-orange-200' : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'}`}
+              className="w-full h-10 mt-4 text-white text-sm font-bold rounded-lg flex justify-center items-center gap-2 shadow-xs transition-colors bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
             >
-              <Send className={`w-5 h-5 ${sending ? 'animate-pulse' : ''}`} />
+              <Send className={`w-4 h-4 ${sending ? 'animate-pulse' : ''}`} />
               {sending ? 'Đang gửi...' : 'Phát hành chiến dịch ZNS'}
             </button>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        <Card className="shadow-md border-slate-200 lg:col-span-2">
-          <CardHeader className="bg-slate-50 border-b border-slate-100 flex flex-row items-center justify-between">
-            <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <Users className="w-5 h-5 text-indigo-600" />
-              Danh sách học viên ({students.length})
-            </CardTitle>
-            <div className="text-sm font-semibold flex gap-4">
-              <span className="text-emerald-600">Hợp lệ: {students.filter(s => !s.sendStatus.startsWith('Lỗi')).length}</span>
-              <span className="text-rose-600">Lỗi SĐT: {students.filter(s => s.sendStatus.startsWith('Lỗi')).length}</span>
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden lg:col-span-2">
+          <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <Users className="w-5 h-5" />
+              </div>
+              <h2 className="text-lg font-extrabold text-slate-900">
+                Danh sách học viên ({students.length})
+              </h2>
             </div>
-          </CardHeader>
-          <CardContent className="p-0">
+            <div className="text-xs sm:text-sm font-bold flex items-center gap-3">
+              <span className="text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg whitespace-nowrap">Hợp lệ: {students.filter(s => !s.sendStatus.startsWith('Lỗi')).length}</span>
+              <span className="text-rose-700 bg-rose-50 border border-rose-200/80 px-2.5 py-1 rounded-lg whitespace-nowrap">Lỗi SĐT: {students.filter(s => s.sendStatus.startsWith('Lỗi')).length}</span>
+            </div>
+          </div>
+          <div className="p-0 bg-white">
             {loading ? (
               <div className="p-12 text-center text-slate-500 font-medium">Đang tải dữ liệu học viên...</div>
             ) : students.length === 0 ? (
@@ -255,35 +261,35 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
                 Vui lòng chọn khóa học để xem danh sách.
               </div>
             ) : (
-              <div className="overflow-x-auto h-[600px] overflow-y-auto custom-scrollbar">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 shadow-sm z-10">
+              <div className="overflow-x-auto overflow-y-hidden bg-white">
+                <table className="w-full text-sm text-left text-slate-600">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                     <tr>
-                      <th className="px-4 py-3 font-bold">Họ và Tên</th>
-                      <th className="px-4 py-3 font-bold">Giáo Viên</th>
-                      <th className="px-4 py-3 font-bold">SĐT</th>
-                      <th className="px-4 py-3 font-bold w-48">Trạng thái Gửi</th>
+                      <th className="px-4 py-3.5">Họ và Tên</th>
+                      <th className="px-4 py-3.5">Giáo Viên</th>
+                      <th className="px-4 py-3.5 whitespace-nowrap">SĐT</th>
+                      <th className="px-4 py-3.5 whitespace-nowrap">Trạng thái Gửi</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100">
                     {students.map((s, i) => (
-                      <tr key={i} className="border-b border-slate-100 hover:bg-slate-50">
-                        <td className="px-4 py-3 font-medium text-slate-900">
+                      <tr key={i} className="hover:bg-indigo-50/25 transition-colors bg-white">
+                        <td className="px-4 py-3 font-bold text-slate-900">
                           {s.name}
-                          <div className="text-xs text-slate-500 font-normal">CCCD: {s.cccd}</div>
+                          <div className="text-xs text-slate-500 font-medium mt-0.5 whitespace-nowrap">CCCD: {s.cccd}</div>
                         </td>
                         <td className="px-4 py-3 text-slate-600 font-medium">{s.gv}</td>
-                        <td className="px-4 py-3">
-                          <span className={`px-2 py-1 rounded-md text-xs font-bold ${s.sendStatus.startsWith('Lỗi') ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`inline-flex px-2.5 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${s.sendStatus.startsWith('Lỗi') ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700'}`}>
                             {s.sdt || 'Trống'}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-1.5 font-bold">
-                            {s.sendStatus === 'Thành công' && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-                            {s.sendStatus === 'Thất bại' && <XCircle className="w-4 h-4 text-rose-500" />}
-                            {s.sendStatus.startsWith('Lỗi') && <XCircle className="w-4 h-4 text-rose-500" />}
-                            {(s.sendStatus === 'Chờ gửi' || s.sendStatus === 'Đang gửi...') && <Clock className={`w-4 h-4 text-amber-500 ${s.sendStatus === 'Đang gửi...' ? 'animate-spin' : ''}`} />}
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5 font-bold whitespace-nowrap">
+                            {s.sendStatus === 'Thành công' && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
+                            {s.sendStatus === 'Thất bại' && <XCircle className="w-4 h-4 text-rose-500 shrink-0" />}
+                            {s.sendStatus.startsWith('Lỗi') && <XCircle className="w-4 h-4 text-rose-500 shrink-0" />}
+                            {(s.sendStatus === 'Chờ gửi' || s.sendStatus === 'Đang gửi...') && <Clock className={`w-4 h-4 text-amber-500 shrink-0 ${s.sendStatus === 'Đang gửi...' ? 'animate-spin' : ''}`} />}
                             
                             <span className={
                               s.sendStatus === 'Thành công' ? 'text-emerald-600' : 
@@ -292,7 +298,7 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
                               {s.sendStatus}
                             </span>
                           </div>
-                          {s.errorDetail && <div className="text-xs text-rose-500 mt-1">{s.errorDetail}</div>}
+                          {s.errorDetail && <div className="text-xs text-rose-500 mt-1 whitespace-normal max-w-[240px]">{s.errorDetail}</div>}
                         </td>
                       </tr>
                     ))}
@@ -300,8 +306,8 @@ export default function ZaloCampaignClient({ campaignType, courses, config }: Za
                 </table>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Search, CheckCircle2, X } from "lucide-react";
+import { Search, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -62,32 +62,32 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
   };
 
   return (
-    <div className="p-6">
-      <Card>
-        <CardHeader className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between pb-4 border-b border-slate-100 mb-4">
-          <div className="flex items-center gap-4">
-            <div className="text-sm font-medium text-amber-800 bg-amber-100 px-4 py-2 rounded-full border border-amber-200">
-              Chờ duyệt: {initialCourses.length} khóa
+    <div className="w-full">
+      <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <CardHeader className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-col lg:flex-row gap-3 items-start lg:items-center justify-between">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <CheckCircle2 className="h-4 w-4" />
             </div>
-            <Button variant="outline" onClick={handleViewApproved} disabled={loadingApproved} className="font-medium text-indigo-700 border-indigo-200 hover:bg-indigo-50">
-              {loadingApproved ? "Đang tải..." : "Xem danh sách đã duyệt"}
-            </Button>
+            <h2 className="text-lg font-extrabold text-slate-900">Phê Duyệt Mở Khóa</h2>
+            <span className="text-xs font-bold text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200 whitespace-nowrap">
+              Chờ duyệt: {initialCourses.length} khóa
+            </span>
           </div>
-        </CardHeader>
-        
-        <div className="px-6 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between pb-4">
-          <div className="flex gap-4">
-            <div className="relative w-72">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
-              <Input 
+
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input 
+                type="text"
                 placeholder="Tìm theo mã khóa, tên khóa..." 
-                className="pl-9"
+                className="w-full h-9 pl-9 pr-4 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
             <Select value={hangFilter} onValueChange={setHangFilter}>
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-full sm:w-36 h-9 bg-white border-slate-200">
                 <SelectValue placeholder="Hạng xe" />
               </SelectTrigger>
               <SelectContent>
@@ -102,47 +102,51 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
                 <SelectItem value="D">Hạng D</SelectItem>
               </SelectContent>
             </Select>
+            <Button variant="outline" onClick={handleViewApproved} disabled={loadingApproved} className="h-9 font-semibold text-indigo-700 bg-white border-indigo-200 hover:bg-indigo-50 whitespace-nowrap">
+              {loadingApproved ? "Đang tải..." : "Xem danh sách đã duyệt"}
+            </Button>
           </div>
-        </div>
-        <CardContent>
-          <div className="rounded-md border border-slate-200 overflow-x-auto">
+        </CardHeader>
+        
+        <CardContent className="p-0">
+          <div className="overflow-x-auto overflow-y-hidden bg-white">
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Mã Khóa</th>
-                  <th className="px-4 py-3 font-medium">Hạng Xe</th>
-                  <th className="px-4 py-3 font-medium">Trung tâm</th>
-                  <th className="px-4 py-3 font-medium">Khai Giảng</th>
-                  <th className="px-4 py-3 font-medium">Số Hồ Sơ</th>
-                  <th className="px-4 py-3 font-medium">Tiến độ duyệt</th>
-                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Mã Khóa</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Hạng Xe</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Trung tâm</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Khai Giảng</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Số Hồ Sơ</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Tiến độ duyệt</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {filtered.map(c => {
                   return (
-                    <tr key={c.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-4">
-                        <div className="font-medium text-slate-900">{c.name}</div>
-                        <div className="text-xs text-slate-500">{c.id}</div>
+                    <tr key={c.id} className="hover:bg-indigo-50/25 transition-colors">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="font-bold text-slate-900">{c.name}</div>
+                        <div className="text-xs text-slate-500 whitespace-nowrap">{c.id}</div>
                       </td>
-                      <td className="px-4 py-4 font-medium text-indigo-600">Hạng {c.hangXe}</td>
-                      <td className="px-4 py-4 text-slate-600">{c.trungTam}</td>
-                      <td className="px-4 py-4 text-slate-600">{c.khaiGiang}</td>
-                      <td className="px-4 py-4">
-                        <span className="font-medium text-slate-900">{c.soHocVienDaNhap}</span>
+                      <td className="px-4 py-3.5 font-bold text-indigo-600 whitespace-nowrap">Hạng {c.hangXe}</td>
+                      <td className="px-4 py-3.5 text-slate-700 font-medium whitespace-nowrap">{c.trungTam}</td>
+                      <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">{c.khaiGiang}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className="font-bold text-slate-900">{c.soHocVienDaNhap}</span>
                         <span className="text-slate-400"> / {c.luuLuong}</span>
                       </td>
-                      <td className="px-4 py-4">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex flex-wrap gap-1.5 items-center">
                           {['A', 'A1'].includes(c.hangXe) ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                               ✓ Mô tô (Sẵn sàng)
                             </span>
                           ) : (
                             <>
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap ${
                                   c.duyetXe
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -151,7 +155,7 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
                                 {c.duyetXe ? '✓ Xe: Đã duyệt' : '⏳ Xe: Chờ duyệt'}
                               </span>
                               <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border whitespace-nowrap ${
                                   c.duyetGV
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     : 'bg-amber-50 text-amber-700 border-amber-200'
@@ -163,12 +167,12 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-4 text-right">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-2">
                           {(['A', 'A1'].includes(c.hangXe) || (c.duyetXe && c.duyetGV)) && (
                             <Button
                               size="sm"
-                              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap"
                               onClick={() => handleApprove(c.id)}
                               disabled={submitting === c.id}
                             >
@@ -179,7 +183,7 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
                           <Button 
                             size="sm" 
                             variant={(['A', 'A1'].includes(c.hangXe) || (c.duyetXe && c.duyetGV)) ? "outline" : "default"}
-                            className={`gap-2 ${(['A', 'A1'].includes(c.hangXe) || (c.duyetXe && c.duyetGV)) ? "" : "bg-indigo-600 hover:bg-indigo-700 text-white"}`}
+                            className={`gap-1.5 whitespace-nowrap ${(['A', 'A1'].includes(c.hangXe) || (c.duyetXe && c.duyetGV)) ? "" : "bg-indigo-600 hover:bg-indigo-700 text-white font-bold"}`}
                             onClick={() => handleDetailsClick(c.id)}
                             disabled={loadingDetails}
                           >
@@ -193,7 +197,7 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500 font-medium">
                       Không có khóa học nào đang chờ duyệt.
                     </td>
                   </tr>
@@ -205,7 +209,7 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
       </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-[95vw] max-h-[95vh] overflow-y-auto p-0">
+        <DialogContent className="max-w-6xl max-h-[90vh] flex flex-col p-0 overflow-hidden rounded-xl border border-slate-200 shadow-2xl">
           {selectedCourseData && (
             <ApprovalDetailsClient 
               data={selectedCourseData} 
@@ -224,64 +228,74 @@ export default function ApprovalListClient({ initialCourses }: { initialCourses:
 
       {/* Modal Danh Sách Đã Duyệt */}
       <Dialog open={isApprovedModalOpen} onOpenChange={setIsApprovedModalOpen}>
-        <DialogContent className="max-w-5xl max-h-[85vh] flex flex-col p-6">
-          <DialogHeader className="flex flex-row items-center justify-between space-y-0">
-            <DialogTitle className="text-2xl font-bold text-black">Danh sách khóa đã duyệt (Đang đào tạo)</DialogTitle>
-            <button
-              type="button"
-              onClick={() => setIsApprovedModalOpen(false)}
-              aria-label="Đóng"
-              className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </DialogHeader>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto pr-2 mt-4">
-            {/* OTO Column */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2 border-b pb-2">
-                <div className="w-2 h-6 bg-blue-500 rounded-full" />
-                Khóa Ô tô
-              </h3>
-              <div className="space-y-3">
-                {approvedCourses.filter(c => c.type === 'OTO').map(c => (
-                  <div key={c.id} className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                    <div className="font-bold text-slate-900">{c.name}</div>
-                    <div className="text-sm text-slate-500 mt-1 flex justify-between">
-                      <span className="font-medium text-blue-600">Hạng {c.hangXe}</span>
-                      <span>{c.trungTam}</span>
-                    </div>
-                    <div className="text-xs text-slate-400 mt-1">Khai giảng: {c.khaiGiang}</div>
-                  </div>
-                ))}
-                {approvedCourses.filter(c => c.type === 'OTO').length === 0 && (
-                  <div className="text-slate-500 text-sm italic">Không có khóa ô tô nào.</div>
-                )}
+        <DialogContent className="max-w-5xl max-h-[85vh] grid grid-rows-[auto_minmax(0,1fr)_auto] p-0 overflow-hidden rounded-xl border border-slate-200 shadow-2xl">
+          <div className="bg-slate-50 border-b border-slate-200 px-6 py-4">
+            <DialogHeader>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <DialogTitle className="text-lg font-bold text-slate-800">
+                  Danh sách khóa đã duyệt (Đang đào tạo)
+                </DialogTitle>
               </div>
-            </div>
+            </DialogHeader>
+          </div>
 
-            {/* MOTO Column */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2 border-b pb-2">
-                <div className="w-2 h-6 bg-green-500 rounded-full" />
-                Khóa Mô tô
-              </h3>
-              <div className="space-y-3">
-                {approvedCourses.filter(c => c.type === 'MOTO').map(c => (
-                  <div key={c.id} className="bg-white p-3 rounded-lg border border-slate-200 shadow-sm">
-                    <div className="font-bold text-slate-900">{c.name}</div>
-                    <div className="text-sm text-slate-500 mt-1 flex justify-between">
-                      <span className="font-medium text-green-600">Hạng {c.hangXe}</span>
-                      <span>{c.trungTam}</span>
+          <div className="p-6 bg-white overflow-y-auto min-h-0">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* OTO Column */}
+              <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200">
+                <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2 border-b border-slate-200 pb-2.5">
+                  <div className="w-2 h-5 bg-indigo-600 rounded-full" />
+                  Khóa Ô tô ({approvedCourses.filter(c => c.type === 'OTO').length})
+                </h3>
+                <div className="space-y-2.5">
+                  {approvedCourses.filter(c => c.type === 'OTO').map(c => (
+                    <div key={c.id} className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs">
+                      <div className="font-bold text-slate-900">{c.name}</div>
+                      <div className="text-xs sm:text-sm text-slate-500 mt-1 flex justify-between gap-2">
+                        <span className="font-bold text-indigo-600 whitespace-nowrap">Hạng {c.hangXe}</span>
+                        <span className="whitespace-nowrap">{c.trungTam}</span>
+                      </div>
+                      <div className="text-xs text-slate-400 mt-1 whitespace-nowrap">Khai giảng: {c.khaiGiang}</div>
                     </div>
-                    <div className="text-xs text-slate-400 mt-1">Khai giảng: {c.khaiGiang}</div>
-                  </div>
-                ))}
-                {approvedCourses.filter(c => c.type === 'MOTO').length === 0 && (
-                  <div className="text-slate-500 text-sm italic">Không có khóa mô tô nào.</div>
-                )}
+                  ))}
+                  {approvedCourses.filter(c => c.type === 'OTO').length === 0 && (
+                    <div className="text-slate-500 text-sm italic">Không có khóa ô tô nào.</div>
+                  )}
+                </div>
+              </div>
+
+              {/* MOTO Column */}
+              <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200">
+                <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2 border-b border-slate-200 pb-2.5">
+                  <div className="w-2 h-5 bg-emerald-600 rounded-full" />
+                  Khóa Mô tô ({approvedCourses.filter(c => c.type === 'MOTO').length})
+                </h3>
+                <div className="space-y-2.5">
+                  {approvedCourses.filter(c => c.type === 'MOTO').map(c => (
+                    <div key={c.id} className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs">
+                      <div className="font-bold text-slate-900">{c.name}</div>
+                      <div className="text-xs sm:text-sm text-slate-500 mt-1 flex justify-between gap-2">
+                        <span className="font-bold text-emerald-600 whitespace-nowrap">Hạng {c.hangXe}</span>
+                        <span className="whitespace-nowrap">{c.trungTam}</span>
+                      </div>
+                      <div className="text-xs text-slate-400 mt-1 whitespace-nowrap">Khai giảng: {c.khaiGiang}</div>
+                    </div>
+                  ))}
+                  {approvedCourses.filter(c => c.type === 'MOTO').length === 0 && (
+                    <div className="text-slate-500 text-sm italic">Không có khóa mô tô nào.</div>
+                  )}
+                </div>
               </div>
             </div>
+          </div>
+
+          <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5">
+            <Button variant="outline" onClick={() => setIsApprovedModalOpen(false)}>
+              Đóng
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

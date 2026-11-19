@@ -58,186 +58,201 @@ export default function ApprovalDetailsClient({
 
   const getCardStyle = (isApproved: boolean) => {
     return isApproved 
-      ? "border-green-500 bg-green-50" 
+      ? "border-emerald-200 bg-emerald-50/20" 
       : "border-slate-200 bg-white";
   };
 
   const getHeaderStyle = (isApproved: boolean) => {
     return isApproved 
-      ? "bg-green-500 border-green-600 text-white" 
-      : "bg-slate-50 border-slate-200 text-slate-800";
+      ? "bg-emerald-50 border-emerald-200 text-emerald-800" 
+      : "bg-slate-50/70 border-slate-200 text-slate-800";
   };
 
   return (
-    <div className="p-6 w-full space-y-6 bg-slate-50/50 min-h-[500px]">
-      <div className="flex items-center justify-between">
-        <div className="flex items-start gap-4">
-          <button onClick={onClose} className="mt-1 flex-shrink-0 p-2 hover:bg-slate-200 rounded-full transition-colors text-slate-600">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <p className="text-lg font-bold tracking-tight text-slate-900">{course.name}</p>
-            <p className="text-slate-600 mt-1 text-sm font-medium">
-              Mã khóa: {course.id} | Hạng: {course.hangXe} | Khai giảng: {course.khaiGiang}
+    <div className="w-full flex flex-col max-h-[90vh] overflow-hidden bg-white">
+      {/* Standard Modal Header (pr-12 avoids colliding with DialogContent's built-in top-right X button) */}
+      <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 pr-12 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-slate-800 truncate">{course.name}</h2>
+            <p className="text-slate-500 mt-0.5 text-xs sm:text-sm font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="whitespace-nowrap">Mã khóa: <strong className="text-slate-700">{course.id}</strong></span>
+              <span>•</span>
+              <span className="whitespace-nowrap">Hạng: <strong className="text-indigo-600">{course.hangXe}</strong></span>
+              <span>•</span>
+              <span className="whitespace-nowrap">Khai giảng: <strong className="text-slate-700">{course.khaiGiang}</strong></span>
             </p>
           </div>
         </div>
-        
+      </div>
+
+      {/* Scrollable Modal Body */}
+      <div className="p-6 bg-white overflow-y-auto flex-1 min-h-0 space-y-5">
+        {!canApproveCourse && (
+          <div className="p-3.5 bg-amber-50 text-amber-800 rounded-xl flex items-center justify-between gap-3 border border-amber-200 text-sm">
+            <div className="flex items-center gap-2.5 font-medium">
+              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>
+                Vui lòng bấm <strong>&ldquo;Duyệt Xe&rdquo;</strong> và <strong>&ldquo;Duyệt GV&rdquo;</strong> ở 2 danh sách bên dưới trước khi bấm <strong>DUYỆT MỞ KHÓA</strong>.
+              </span>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="p-3.5 bg-rose-50 text-rose-700 rounded-xl flex items-center gap-3 border border-rose-200 text-sm font-medium">
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {!isMoto && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* CARS LIST */}
+            <Card className={`rounded-xl shadow-sm overflow-hidden transition-all border ${getCardStyle(course.duyetXe)}`}>
+              <div className={`border-b px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 ${getHeaderStyle(course.duyetXe)}`}>
+                <div className="flex items-center gap-2">
+                  <Car className="w-5 h-5 shrink-0" />
+                  <CardTitle className="text-base font-bold m-0">Danh sách Xe ({cars.length})</CardTitle>
+                </div>
+                {course.duyetXe ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Đã duyệt Xe
+                  </span>
+                ) : (
+                  <Button size="sm" variant="outline" className="bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-bold whitespace-nowrap" onClick={() => handleSubApprove('XE')} disabled={isPending}>
+                    Duyệt Xe
+                  </Button>
+                )}
+              </div>
+              <CardContent className="p-4 max-h-[380px] overflow-y-auto custom-scrollbar">
+                {cars.length === 0 ? (
+                  <p className="text-sm text-slate-500 italic">Chưa phân công xe nào.</p>
+                ) : (
+                  <ul className="space-y-2.5">
+                    {cars.map((c: any, idx: number) => (
+                      <li key={idx} className="p-3 bg-white border border-slate-200 rounded-lg shadow-2xs">
+                        <div className="font-bold text-slate-900 text-sm sm:text-base whitespace-nowrap">{c.bienSo}</div>
+                        <div className="text-xs text-slate-500 mt-1.5 grid grid-cols-2 gap-y-1.5 gap-x-2">
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Loại:</span> {c.loaiXe || c.hangXe}</div>
+                          <div className="truncate pr-2" title={c.chuXe}><span className="font-medium text-slate-600">Chủ xe:</span> {c.chuXe || '-'}</div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn ĐK:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{c.hanDangKiem ? new Date(c.hanDangKiem).toLocaleDateString('vi-VN') : '-'}</span></div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn GTL:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{c.hanGPTL ? new Date(c.hanGPTL).toLocaleDateString('vi-VN') : '-'}</span></div>
+                          <div className="col-span-2 whitespace-nowrap"><span className="font-medium text-slate-600">Hạn phí DAT:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{c.hanPhiDAT ? new Date(c.hanPhiDAT).toLocaleDateString('vi-VN') : '-'}</span></div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* TEACHERS LIST */}
+            <Card className={`rounded-xl shadow-sm overflow-hidden transition-all border ${getCardStyle(course.duyetGV)}`}>
+              <div className={`border-b px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 ${getHeaderStyle(course.duyetGV)}`}>
+                <div className="flex items-center gap-2">
+                  <UserSquare2 className="w-5 h-5 shrink-0" />
+                  <CardTitle className="text-base font-bold m-0">Danh sách Giáo viên ({teachers.length})</CardTitle>
+                </div>
+                {course.duyetGV ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Đã duyệt GV
+                  </span>
+                ) : (
+                  <Button size="sm" variant="outline" className="bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-bold whitespace-nowrap" onClick={() => handleSubApprove('GV')} disabled={isPending}>
+                    Duyệt GV
+                  </Button>
+                )}
+              </div>
+              <CardContent className="p-4 max-h-[380px] overflow-y-auto custom-scrollbar">
+                {teachers.length === 0 ? (
+                  <p className="text-sm text-slate-500 italic">Chưa phân công giáo viên nào.</p>
+                ) : (
+                  <ul className="space-y-2.5">
+                    {teachers.map((t: any, idx: number) => (
+                      <li key={idx} className="p-3 bg-white border border-slate-200 rounded-lg shadow-2xs">
+                        <div className="font-bold text-slate-900 text-sm sm:text-base">{t.hoTen}</div>
+                        <div className="text-xs text-slate-500 mt-1.5 grid grid-cols-2 gap-y-1.5 gap-x-2">
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Ngày sinh:</span> {t.ngaySinh ? new Date(t.ngaySinh).toLocaleDateString('vi-VN') : '-'}</div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">SĐT:</span> {t.sdt || '-'}</div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">CCCD:</span> {t.cccd || '-'}</div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạng GVTH:</span> {t.hangGVTH || '-'}</div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạng GPLX:</span> {t.hangGPLX || '-'}</div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn GPLX:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{t.hanGPLX ? new Date(t.hanGPLX).toLocaleDateString('vi-VN') : '-'}</span></div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* STUDENTS LIST */}
+        <Card className="rounded-xl shadow-sm border border-slate-200 bg-white overflow-hidden">
+          <CardHeader className="bg-slate-50/70 border-b border-slate-200 py-3.5 px-4">
+            <CardTitle className="text-base font-bold text-slate-800 flex items-center gap-2">
+              <Users className="w-5 h-5 text-indigo-600 shrink-0" />
+              <span>Danh sách Học viên trong khóa ({students?.length || 0} HV)</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {!students || students.length === 0 ? (
+              <p className="p-4 text-sm text-slate-500 italic">Chưa có học viên nào được nhập trong khóa này.</p>
+            ) : (
+              <div className="overflow-x-auto overflow-y-hidden bg-white">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-2.5 whitespace-nowrap">STT</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">Họ và Tên</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">Ngày sinh</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">CCCD</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">SĐT</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">Đầu mối / Xe</th>
+                      <th className="px-4 py-2.5 whitespace-nowrap">Giáo viên</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {students.map((s: any, idx: number) => (
+                      <tr key={s.id || idx} className="hover:bg-indigo-50/25 transition-colors">
+                        <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{idx + 1}</td>
+                        <td className="px-4 py-2.5 font-semibold text-slate-800 whitespace-nowrap">{s.hoTen}</td>
+                        <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{s.ngaySinh || '-'}</td>
+                        <td className="px-4 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">{s.cccd || '-'}</td>
+                        <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{s.soDienThoai || '-'}</td>
+                        <td className="px-4 py-2.5 text-xs text-slate-600 whitespace-nowrap">{s.dauMoi || s.nguoiNop || '-'}</td>
+                        <td className="px-4 py-2.5 text-xs text-indigo-700 font-medium whitespace-nowrap">{s.giaoVien || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Standard Modal Footer */}
+      <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5 shrink-0">
+        {onClose && (
+          <Button variant="outline" onClick={onClose}>
+            Đóng
+          </Button>
+        )}
         <Button 
-          size="lg"
           onClick={handleApproveCourse}
           disabled={!canApproveCourse || isPending}
-          className={`gap-2 text-white font-bold ${canApproveCourse ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-slate-400 cursor-not-allowed'}`}
+          className={`gap-2 text-white font-bold shadow-xs rounded-lg ${canApproveCourse ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-slate-400 cursor-not-allowed'}`}
         >
-          {isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
+          {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
           DUYỆT MỞ KHÓA
         </Button>
       </div>
-
-      {!canApproveCourse && (
-        <div className="p-3.5 bg-amber-50 text-amber-800 rounded-xl flex items-center justify-between gap-3 border border-amber-200 text-sm">
-          <div className="flex items-center gap-2.5 font-medium">
-            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-            <span>
-              Vui lòng bấm <strong>&ldquo;Duyệt Xe&rdquo;</strong> và <strong>&ldquo;Duyệt GV&rdquo;</strong> ở 2 danh sách bên dưới trước khi bấm <strong>DUYỆT MỞ KHÓA</strong>.
-            </span>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <div className="p-4 bg-red-50 text-red-600 rounded-lg flex items-center gap-3 border border-red-200">
-          <AlertCircle className="w-5 h-5" />
-          {error}
-        </div>
-      )}
-
-      <div className={`grid grid-cols-1 ${isMoto ? 'md:grid-cols-1 w-full' : 'md:grid-cols-2'} gap-6`}>
-        
-        {/* CARS LIST */}
-        {!isMoto && (
-          <Card className={`shadow-sm transition-all ${getCardStyle(course.duyetXe)}`}>
-            <div className={`border-b p-4 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 rounded-t-xl ${getHeaderStyle(course.duyetXe)}`}>
-              <div className="flex items-center gap-2">
-                <Car className="w-5 h-5" />
-                <CardTitle className="text-lg m-0">Danh sách Xe ({cars.length})</CardTitle>
-              </div>
-            {course.duyetXe ? (
-              <CheckCircle2 className="w-6 h-6 text-white" />
-            ) : (
-              <Button size="sm" variant="outline" className="w-full xl:w-auto" onClick={() => handleSubApprove('XE')} disabled={isPending}>
-                Duyệt Xe
-              </Button>
-            )}
-          </div>
-          <CardContent className="pt-4 h-[500px] overflow-y-auto">
-            {cars.length === 0 ? (
-              <p className="text-sm text-slate-500 italic">Chưa phân công xe nào.</p>
-            ) : (
-              <ul className="space-y-2">
-                {cars.map((c: any, idx: number) => (
-                  <li key={idx} className="p-3 bg-white border border-slate-100 rounded-md shadow-sm">
-                    <div className="font-bold text-slate-900 text-base">{c.bienSo}</div>
-                    <div className="text-xs text-slate-500 mt-2 grid grid-cols-2 gap-y-1.5">
-                      <div><span className="font-medium text-slate-600">Loại:</span> {c.loaiXe || c.hangXe}</div>
-                      <div className="truncate pr-2" title={c.chuXe}><span className="font-medium text-slate-600">Chủ xe:</span> {c.chuXe || '-'}</div>
-                      <div><span className="font-medium text-slate-600">Hạn ĐK:</span> <span className="font-medium text-amber-700 bg-amber-50 px-1 rounded">{c.hanDangKiem ? new Date(c.hanDangKiem).toLocaleDateString('vi-VN') : '-'}</span></div>
-                      <div><span className="font-medium text-slate-600">Hạn GTL:</span> <span className="font-medium text-amber-700 bg-amber-50 px-1 rounded">{c.hanGPTL ? new Date(c.hanGPTL).toLocaleDateString('vi-VN') : '-'}</span></div>
-                      <div className="col-span-2"><span className="font-medium text-slate-600">Hạn phí DAT:</span> <span className="font-medium text-amber-700 bg-amber-50 px-1 rounded">{c.hanPhiDAT ? new Date(c.hanPhiDAT).toLocaleDateString('vi-VN') : '-'}</span></div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-        )}
-
-        {/* TEACHERS LIST */}
-        {!isMoto && (
-          <Card className={`shadow-sm transition-all ${getCardStyle(course.duyetGV)}`}>
-            <div className={`border-b p-4 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 rounded-t-xl ${getHeaderStyle(course.duyetGV)}`}>
-              <div className="flex items-center gap-2">
-                <UserSquare2 className="w-5 h-5" />
-                <CardTitle className="text-lg m-0">Danh sách Giáo viên ({teachers.length})</CardTitle>
-              </div>
-            {course.duyetGV ? (
-              <CheckCircle2 className="w-6 h-6 text-white" />
-            ) : (
-              <Button size="sm" variant="outline" className="w-full xl:w-auto" onClick={() => handleSubApprove('GV')} disabled={isPending}>
-                Duyệt GV
-              </Button>
-            )}
-          </div>
-          <CardContent className="pt-4 h-[500px] overflow-y-auto">
-            {teachers.length === 0 ? (
-              <p className="text-sm text-slate-500 italic">Chưa phân công giáo viên nào.</p>
-            ) : (
-              <ul className="space-y-2">
-                {teachers.map((t: any, idx: number) => (
-                  <li key={idx} className="p-3 bg-white border border-slate-100 rounded-md shadow-sm">
-                    <div className="font-bold text-slate-900 text-base">{t.hoTen}</div>
-                    <div className="text-xs text-slate-500 mt-2 grid grid-cols-2 gap-y-1.5">
-                      <div><span className="font-medium text-slate-600">Ngày sinh:</span> {t.ngaySinh ? new Date(t.ngaySinh).toLocaleDateString('vi-VN') : '-'}</div>
-                      <div><span className="font-medium text-slate-600">SĐT:</span> {t.sdt || '-'}</div>
-                      <div><span className="font-medium text-slate-600">CCCD:</span> {t.cccd || '-'}</div>
-                      <div><span className="font-medium text-slate-600">Hạng GVTH:</span> {t.hangGVTH || '-'}</div>
-                      <div><span className="font-medium text-slate-600">Hạng GPLX:</span> {t.hangGPLX || '-'}</div>
-                      <div><span className="font-medium text-slate-600">Hạn GPLX:</span> <span className="font-medium text-amber-700 bg-amber-50 px-1 rounded">{t.hanGPLX ? new Date(t.hanGPLX).toLocaleDateString('vi-VN') : '-'}</span></div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-        )}
-
-
-
-      </div>
-
-      {/* STUDENTS LIST */}
-      <Card className="shadow-sm border-slate-200 bg-white">
-        <CardHeader className="bg-slate-50 border-b border-slate-200 py-3.5 px-4">
-          <CardTitle className="text-base font-bold text-slate-800 flex items-center gap-2">
-            <Users className="w-5 h-5 text-indigo-600" />
-            Danh sách Học viên trong khóa ({students?.length || 0} HV)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0 max-h-[320px] overflow-y-auto">
-          {!students || students.length === 0 ? (
-            <p className="p-4 text-sm text-slate-500 italic">Chưa có học viên nào được nhập trong khóa này.</p>
-          ) : (
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
-                <tr>
-                  <th className="px-4 py-2.5 font-semibold">STT</th>
-                  <th className="px-4 py-2.5 font-semibold">Họ và Tên</th>
-                  <th className="px-4 py-2.5 font-semibold">Ngày sinh</th>
-                  <th className="px-4 py-2.5 font-semibold">CCCD</th>
-                  <th className="px-4 py-2.5 font-semibold">SĐT</th>
-                  <th className="px-4 py-2.5 font-semibold">Đầu mối / Xe</th>
-                  <th className="px-4 py-2.5 font-semibold">Giáo viên</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {students.map((s: any, idx: number) => (
-                  <tr key={s.id || idx} className="hover:bg-slate-50">
-                    <td className="px-4 py-2 text-slate-500">{idx + 1}</td>
-                    <td className="px-4 py-2 font-semibold text-slate-800">{s.hoTen}</td>
-                    <td className="px-4 py-2 text-slate-600">{s.ngaySinh || '-'}</td>
-                    <td className="px-4 py-2 font-mono text-xs text-slate-600">{s.cccd || '-'}</td>
-                    <td className="px-4 py-2 text-slate-600">{s.soDienThoai || '-'}</td>
-                    <td className="px-4 py-2 text-xs text-slate-600">{s.dauMoi || s.nguoiNop || '-'}</td>
-                    <td className="px-4 py-2 text-xs text-indigo-700 font-medium">{s.giaoVien || '-'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

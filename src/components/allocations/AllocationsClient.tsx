@@ -111,186 +111,194 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
   );
 
   return (
-    <div className="space-y-6">
-      {selectedCourse && (
-        <div className="flex justify-end">
-          <button 
-            onClick={handleSave}
-            disabled={saving}
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-lg font-bold transition-colors shadow-sm"
-          >
-            {saving ? <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <Save className="w-5 h-5" />}
-            Lưu Phân Công
-          </button>
-        </div>
-      )}
-
-      {message.text && (
-        <div className={`p-4 rounded-lg flex items-center gap-3 font-semibold ${message.type === 'error' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>
-          {message.type === 'error' ? <AlertCircle className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
-          {message.text}
-        </div>
-      )}
-
-      <Card className="shadow-sm border-slate-200">
-        <CardContent className="p-6">
-          <label className="block text-sm font-bold text-slate-700 mb-2">Chọn Khóa Học</label>
-          <select
-            value={selectedCourseId}
-            onChange={(e) => {
-              setSelectedCourseId(e.target.value);
-              // Use history API to update URL without triggering Next.js Suspense fallback jitter
-              const newUrl = `/allocations${e.target.value ? `?courseId=${e.target.value}` : ''}`;
-              window.history.replaceState(null, '', newUrl);
-            }}
-            className="w-full max-w-xl px-4 py-3 bg-white border border-slate-300 rounded-lg text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          >
-            <option value="">-- Chọn một khóa học --</option>
-            {courses.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name} - Hạng {c.hangXe} ({c.status})
-              </option>
-            ))}
-          </select>
-        </CardContent>
-      </Card>
-
-      {selectedCourse && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {loading ? (
-            <div className="md:col-span-2 py-12 flex justify-center">
-              <div className="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+    <div className="space-y-5 w-full min-w-0">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <Car className="h-5 w-5" />
             </div>
-          ) : (
-            <>
-              {/* Phân công Xe */}
-              <Card className="bg-white shadow-md border-slate-200 h-fit">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
-                  <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                    <div className="p-2 bg-orange-100 rounded-lg">
-                      <Car className="h-5 w-5 text-orange-700" />
-                    </div>
-                    Xe Được Phân Công ({assignedCars.length})
-                  </CardTitle>
-                  <button 
-                    onClick={() => setShowCarModal(true)}
-                    className="flex items-center gap-1.5 bg-orange-100 hover:bg-orange-200 text-orange-700 px-3 py-1.5 rounded-md text-xs font-bold transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Thêm Xe
-                  </button>
-                </CardHeader>
-                <CardContent className="pt-4 p-0">
-                  <div className="divide-y divide-slate-100 max-h-[400px] overflow-y-auto custom-scrollbar">
-                    {assignedCars.map(car => (
-                      <div key={car.id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors group">
-                        <div>
-                          <span className="font-extrabold text-red-700 text-lg">{car.id}</span>
-                          <div className="text-sm font-semibold text-slate-500">Hạng: {car.type}</div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <div className="text-right text-xs text-slate-500 flex flex-col items-end">
-                            <span>Hạn phí DAT: <strong className="text-slate-700">{car.hanPhiDAT || '-'}</strong></span>
-                            <span>Hạn GPXTL: <strong className="text-slate-700">{car.hanGpxtl || '-'}</strong></span>
-                          </div>
-                          <button 
-                            onClick={() => handleRemoveCar(car.id)}
-                            className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                            title="Xóa khỏi khóa"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {assignedCars.length === 0 && (
-                      <p className="text-slate-500 text-center py-8 font-medium">Chưa có xe nào được phân công.</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
+            <h2 className="text-lg font-extrabold text-slate-900">
+              Phân công Giáo viên & Xe theo Khóa học
+            </h2>
+          </div>
 
-              {/* Phân công Giáo viên */}
-              <Card className="bg-white shadow-md border-slate-200 h-fit">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-row items-center justify-between">
-                  <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                    <div className="p-2 bg-green-100 rounded-lg">
-                      <Users className="h-5 w-5 text-green-700" />
-                    </div>
-                    Giáo viên Phân Công ({assignedTeachers.length})
-                  </CardTitle>
-                  <button 
-                    onClick={() => setShowTeacherModal(true)}
-                    className="flex items-center gap-1.5 bg-green-100 hover:bg-green-200 text-green-700 px-3 py-1.5 rounded-md text-xs font-bold transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Thêm GV
-                  </button>
-                </CardHeader>
-                <CardContent className="pt-4 p-0">
-                  <div className="divide-y divide-slate-100 max-h-[400px] overflow-y-auto custom-scrollbar">
-                    {assignedTeachers.map(teacher => (
-                      <div key={teacher.id} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors group">
-                        <div>
-                          <span className="font-bold text-slate-800 text-base">{teacher.name}</span>
-                          <div className="text-sm font-semibold text-slate-500">Hạng: {teacher.type}</div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                          <div className="text-right text-xs text-slate-500">
-                            Hạn GPLX: <strong className="text-slate-700">{teacher.hanGplx || '-'}</strong>
-                          </div>
-                          <button 
-                            onClick={() => handleRemoveTeacher(teacher.id)}
-                            className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                            title="Xóa khỏi khóa"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {assignedTeachers.length === 0 && (
-                      <p className="text-slate-500 text-center py-8 font-medium">Chưa có giáo viên nào được phân công.</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </>
-          )}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+            <select
+              value={selectedCourseId}
+              onChange={(e) => {
+                setSelectedCourseId(e.target.value);
+                // Use history API to update URL without triggering Next.js Suspense fallback jitter
+                const newUrl = `/allocations${e.target.value ? `?courseId=${e.target.value}` : ''}`;
+                window.history.replaceState(null, '', newUrl);
+              }}
+              className="h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-80"
+            >
+              <option value="">-- Chọn một khóa học --</option>
+              {courses.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name} - Hạng {c.hangXe} ({c.status})
+                </option>
+              ))}
+            </select>
+
+            {selectedCourse && (
+              <button 
+                onClick={handleSave}
+                disabled={saving}
+                className="h-9 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-4 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 whitespace-nowrap"
+              >
+                {saving ? <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <Save className="w-4 h-4" />}
+                Lưu Phân Công
+              </button>
+            )}
+          </div>
         </div>
-      )}
+
+        {message.text && (
+          <div className={`px-5 py-3 border-b flex items-center gap-2.5 text-sm font-semibold ${message.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
+            {message.type === 'error' ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
+            {message.text}
+          </div>
+        )}
+
+        {!selectedCourse ? (
+          <div className="p-8 text-center text-sm font-medium text-slate-500 bg-white">
+            Vui lòng chọn khóa học trên thanh công cụ để xem và chỉnh sửa phân công.
+          </div>
+        ) : loading ? (
+          <div className="py-12 flex justify-center bg-white">
+            <div className="w-8 h-8 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin" />
+          </div>
+        ) : (
+          <div className="p-4 sm:p-5 bg-white grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Phân công Xe */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden h-fit">
+              <div className="px-4 py-3.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                    <Car className="h-4 w-4" />
+                  </div>
+                  Xe Được Phân Công ({assignedCars.length})
+                </h3>
+                <button 
+                  onClick={() => setShowCarModal(true)}
+                  className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-xs whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Thêm Xe
+                </button>
+              </div>
+              <div className="divide-y divide-slate-100 max-h-[450px] overflow-y-auto bg-white">
+                {assignedCars.map(car => (
+                  <div key={car.id} className="flex items-center justify-between p-4 hover:bg-indigo-50/25 transition-colors group">
+                    <div>
+                      <span className="font-extrabold text-slate-900 text-base whitespace-nowrap">{car.id}</span>
+                      <div className="text-xs font-semibold text-indigo-600 mt-0.5 whitespace-nowrap">Hạng: {car.type}</div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right text-xs text-slate-500 flex flex-col items-end">
+                        <span className="whitespace-nowrap">Hạn phí DAT: <strong className="text-slate-700">{car.hanPhiDAT || '-'}</strong></span>
+                        <span className="whitespace-nowrap">Hạn GPXTL: <strong className="text-slate-700">{car.hanGpxtl || '-'}</strong></span>
+                      </div>
+                      <button 
+                        onClick={() => handleRemoveCar(car.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                        title="Xóa khỏi khóa"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {assignedCars.length === 0 && (
+                  <p className="text-slate-500 text-center py-8 text-sm font-medium">Chưa có xe nào được phân công.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Phân công Giáo viên */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden h-fit">
+              <div className="px-4 py-3.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                    <Users className="h-4 w-4" />
+                  </div>
+                  Giáo viên Phân Công ({assignedTeachers.length})
+                </h3>
+                <button 
+                  onClick={() => setShowTeacherModal(true)}
+                  className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-colors shadow-xs whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Thêm GV
+                </button>
+              </div>
+              <div className="divide-y divide-slate-100 max-h-[450px] overflow-y-auto bg-white">
+                {assignedTeachers.map(teacher => (
+                  <div key={teacher.id} className="flex items-center justify-between p-4 hover:bg-indigo-50/25 transition-colors group">
+                    <div>
+                      <span className="font-bold text-slate-900 text-sm sm:text-base">{teacher.name}</span>
+                      <div className="text-xs font-semibold text-indigo-600 mt-0.5 whitespace-nowrap">Hạng: {teacher.type}</div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right text-xs text-slate-500 whitespace-nowrap">
+                        Hạn GPLX: <strong className="text-slate-700">{teacher.hanGplx || '-'}</strong>
+                      </div>
+                      <button 
+                        onClick={() => handleRemoveTeacher(teacher.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                        title="Xóa khỏi khóa"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {assignedTeachers.length === 0 && (
+                  <p className="text-slate-500 text-center py-8 text-sm font-medium">Chưa có giáo viên nào được phân công.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Modal Thêm Xe */}
       {showCarModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-slate-50/50">
-              <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                <div className="p-1.5 bg-orange-100 rounded-md"><Car className="w-4 h-4 text-orange-600" /></div>
-                Chọn Xe Trống Cần Thêm
-              </h3>
-              <button onClick={() => setShowCarModal(false)} className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <Car className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800">
+                  Chọn Xe Trống Cần Thêm
+                </h3>
+              </div>
+              <button onClick={() => setShowCarModal(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-4 border-b border-slate-100">
+            <div className="px-6 pt-4 pb-3 bg-white border-b border-slate-100 shrink-0">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input 
                   type="text" 
                   placeholder="Tìm theo biển số..." 
                   value={searchCar}
                   onChange={e => setSearchCar(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 rounded-md border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                  className="w-full h-9 pl-9 pr-4 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
-            <div className="overflow-y-auto flex-1 p-2 custom-scrollbar space-y-1">
+            <div className="overflow-y-auto flex-1 p-4 bg-white space-y-1.5">
               {filteredCars.map(car => (
-                <div key={car.BienSo} className="flex justify-between items-center p-3 hover:bg-slate-50 rounded-lg border border-transparent hover:border-slate-100">
-                  <div>
-                    <span className="font-bold text-slate-800">{car.BienSo}</span>
-                    <span className="text-xs text-orange-600 font-semibold ml-2">Hạng {car.HangXe}</span>
+                <div key={car.BienSo} className="flex justify-between items-center p-3 hover:bg-indigo-50/25 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-900 whitespace-nowrap">{car.BienSo}</span>
+                    <span className="text-xs text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded font-bold whitespace-nowrap">Hạng {car.HangXe}</span>
                   </div>
-                  <button onClick={() => handleAddCar(car)} className="px-3 py-1.5 bg-orange-50 hover:bg-orange-600 text-orange-600 hover:text-white rounded text-xs font-bold transition-colors">
+                  <button onClick={() => handleAddCar(car)} className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white rounded-lg text-xs font-bold transition-colors">
                     Thêm
                   </button>
                 </div>
@@ -299,43 +307,55 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
                 <div className="py-8 text-center text-sm text-slate-500">Không có xe trống nào phù hợp</div>
               )}
             </div>
+            <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5 shrink-0">
+              <button
+                onClick={() => setShowCarModal(false)}
+                className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200/70 rounded-lg transition-colors"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {/* Modal Thêm GV */}
       {showTeacherModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="flex items-center justify-between p-4 border-b border-slate-100 bg-slate-50/50">
-              <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                <div className="p-1.5 bg-green-100 rounded-md"><Users className="w-4 h-4 text-green-600" /></div>
-                Chọn Giáo Viên Trống
-              </h3>
-              <button onClick={() => setShowTeacherModal(false)} className="text-slate-400 hover:text-slate-600 p-1 rounded-md hover:bg-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800">
+                  Chọn Giáo Viên Trống
+                </h3>
+              </div>
+              <button onClick={() => setShowTeacherModal(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-4 border-b border-slate-100">
+            <div className="px-6 pt-4 pb-3 bg-white border-b border-slate-100 shrink-0">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input 
                   type="text" 
                   placeholder="Tìm theo tên..." 
                   value={searchTeacher}
                   onChange={e => setSearchTeacher(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 rounded-md border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/50"
+                  className="w-full h-9 pl-9 pr-4 rounded-lg border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
-            <div className="overflow-y-auto flex-1 p-2 custom-scrollbar space-y-1">
+            <div className="overflow-y-auto flex-1 p-4 bg-white space-y-1.5">
               {filteredTeachers.map(teacher => (
-                <div key={teacher.Id} className="flex justify-between items-center p-3 hover:bg-slate-50 rounded-lg border border-transparent hover:border-slate-100">
-                  <div>
-                    <span className="font-bold text-slate-800">{teacher.HoTen}</span>
-                    <span className="text-xs text-green-600 font-semibold ml-2">Hạng {teacher.HangGPLX}</span>
+                <div key={teacher.Id} className="flex justify-between items-center p-3 hover:bg-indigo-50/25 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-bold text-slate-900 truncate">{teacher.HoTen}</span>
+                    <span className="text-xs text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded font-bold whitespace-nowrap shrink-0">Hạng {teacher.HangGPLX}</span>
                   </div>
-                  <button onClick={() => handleAddTeacher(teacher)} className="px-3 py-1.5 bg-green-50 hover:bg-green-600 text-green-600 hover:text-white rounded text-xs font-bold transition-colors">
+                  <button onClick={() => handleAddTeacher(teacher)} className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white rounded-lg text-xs font-bold transition-colors shrink-0">
                     Thêm
                   </button>
                 </div>
@@ -343,6 +363,14 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
               {filteredTeachers.length === 0 && (
                 <div className="py-8 text-center text-sm text-slate-500">Không có giáo viên trống nào phù hợp</div>
               )}
+            </div>
+            <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5 shrink-0">
+              <button
+                onClick={() => setShowTeacherModal(false)}
+                className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200/70 rounded-lg transition-colors"
+              >
+                Đóng
+              </button>
             </div>
           </div>
         </div>

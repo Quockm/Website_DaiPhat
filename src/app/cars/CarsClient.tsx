@@ -164,14 +164,14 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header Row moved from page.tsx */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex gap-2">
-          <Link href="/cars?center=Đại Phát" className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-orange-600 text-white border-orange-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}>
+          <Link href="/cars?center=Đại Phát" className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
             Đại Phát
           </Link>
-          <Link href="/cars?center=Tiến Thành" className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-orange-600 text-white border-orange-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}>
+          <Link href="/cars?center=Tiến Thành" className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
             Tiến Thành
           </Link>
         </div>
@@ -179,28 +179,28 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
         <div className="flex flex-wrap items-center gap-2">
           <button 
             onClick={() => { setStatusFilter("all"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-sm border transition-colors ${statusFilter === 'all' ? 'bg-orange-600 text-white border-orange-600' : 'bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100'}`}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${statusFilter === 'all' ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
           >
-            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'all' ? 'text-orange-100' : 'text-orange-700'}`}>Tổng:</span>
+            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'all' ? 'text-slate-200' : 'text-slate-600'}`}>Tổng:</span>
             <span className="text-sm font-black">{stats.total}</span>
           </button>
           <button 
             onClick={() => { setStatusFilter("valid"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-sm border transition-colors ${statusFilter === 'valid' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'}`}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${statusFilter === 'valid' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'}`}
           >
             <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'valid' ? 'text-emerald-100' : 'text-emerald-700'}`}>Còn hạn:</span>
             <span className="text-sm font-black">{stats.validCount || 0}</span>
           </button>
           <button 
             onClick={() => { setStatusFilter("warning"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-sm border transition-colors ${statusFilter === 'warning' ? 'bg-amber-600 text-white border-amber-600' : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'}`}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${statusFilter === 'warning' ? 'bg-amber-600 text-white border-amber-600 shadow-xs' : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'}`}
           >
             <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'warning' ? 'text-amber-100' : 'text-amber-700'}`}>Sắp hết hạn:</span>
             <span className="text-sm font-black">{stats.warning || 0}</span>
           </button>
           <button 
             onClick={() => { setStatusFilter("expired"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg shadow-sm border transition-colors ${statusFilter === 'expired' ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'}`}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${statusFilter === 'expired' ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'}`}
           >
             <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'expired' ? 'text-rose-100' : 'text-rose-700'}`}>Hết hạn:</span>
             <span className="text-sm font-black">{stats.expired || 0}</span>
@@ -209,10 +209,10 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
       </div>
       
       <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex flex-wrap gap-2 sm:gap-3">
+        <div className="flex flex-wrap gap-2 sm:gap-2.5">
           <button 
             onClick={() => { setCategory("all"); setPage(1); }}
-            className={`flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg border transition-colors shadow-sm ${category === 'all' ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-orange-300 hover:bg-orange-50/30'}`}
+            className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${category === 'all' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
           >
             <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">Tất cả hạng</span>
           </button>
@@ -220,68 +220,68 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
             <button 
               key={cat} 
               onClick={() => { setCategory(cat); setPage(1); }}
-              className={`flex items-center gap-1 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg border transition-colors shadow-sm ${category === cat ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-orange-300 hover:bg-orange-50/30'}`}
+              className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${category === cat ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
             >
               <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">
                 {cat === 'Khác' ? cat : `Hạng ${cat}`}
               </span>
-              <span className={`text-sm sm:text-base font-black ${category === cat ? 'text-white' : 'text-orange-600'}`}>{count}</span>
+              <span className={`text-sm font-black ${category === cat ? 'text-white' : 'text-indigo-600'}`}>{count}</span>
             </button>
           ))}
         </div>
       </div>
 
-      <Card className="bg-white shadow-md border-slate-200 overflow-hidden relative">
-        <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col gap-4">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-4">
-              <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                <div className="p-1.5 bg-orange-100 rounded-md">
-                  <Car className="h-5 w-5 text-orange-700" />
-                </div>
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <Car className="h-5 w-5" />
+              </div>
+              <h2 className="text-lg font-extrabold text-slate-900">
                 Danh sách Xe ({total})
-              </CardTitle>
+              </h2>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto mt-4 lg:mt-0">
-              <button 
-                onClick={handleAddClick}
-                className="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                Thêm mới
-              </button>
-
-              <div className="relative w-full sm:w-auto">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input 
                   type="text" 
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                   placeholder="Biển số, Chủ xe, IMEI..." 
-                  className="pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 w-full sm:w-60 font-medium"
+                  className="h-9 pl-9 pr-4 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
                 />
               </div>
+
+              <button 
+                onClick={handleAddClick}
+                className="w-full sm:w-auto h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-xs shrink-0"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                Thêm mới
+              </button>
             </div>
           </div>
-        </CardHeader>
+        </div>
         
-        <CardContent className="p-0 relative">
+        <div className="p-0 relative">
           {loading && (
             <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-600"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
             </div>
           )}
           
-          <div className="md:hidden divide-y divide-slate-200 min-h-[240px]">
+          <div className="md:hidden divide-y divide-slate-100 min-h-[240px]">
             {cars.length === 0 ? (
               <div className="px-4 py-8 text-center text-slate-500">Không tìm thấy dữ liệu phù hợp.</div>
             ) : cars.map((car, idx) => (
               <div key={car.Id || idx} className="p-3 flex items-start gap-3 bg-white">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="font-bold text-slate-900">{car.BienSo}</div>
-                    <span className="text-xs font-bold text-indigo-700 shrink-0">{car.HangXe || "-"}</span>
+                    <div className="font-bold text-slate-900 whitespace-nowrap">{car.BienSo}</div>
+                    <span className="text-xs font-bold text-indigo-700 shrink-0 whitespace-nowrap">{car.HangXe || "-"}</span>
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5 truncate">{car.ChuXe || "Chưa có chủ xe"}</div>
                   <div className="mt-2">
@@ -291,7 +291,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                 </div>
                 <button
                   onClick={() => handleEditClick(car)}
-                  className="p-2 text-slate-500 hover:text-orange-600 hover:bg-orange-50 rounded-md shrink-0"
+                  className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-md shrink-0"
                   aria-label="Sửa phương tiện"
                 >
                   <Edit className="w-4 h-4" />
@@ -300,23 +300,23 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
             ))}
           </div>
 
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto overflow-y-hidden bg-white">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-4 w-12 text-center">STT</th>
-                  <th className="px-4 py-4 min-w-[150px]">Biển số</th>
-                  <th className="px-4 py-4 min-w-[160px]">Khóa đang đào tạo</th>
-                  <th className="px-4 py-4">Trung tâm</th>
-                  <th className="px-4 py-4">Chủ xe</th>
-                  <th className="px-4 py-4">Hãng xe</th>
-                  <th className="px-4 py-4 text-center">Giấy PTL</th>
-                  <th className="px-4 py-4 text-center">Phí ĐAT</th>
-                  <th className="px-4 py-4">Thiết bị</th>
-                  <th className="px-4 py-4 text-right">Thao tác</th>
+                  <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">STT</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Biển số</th>
+                  <th className="px-4 py-3.5 min-w-[160px]">Khóa đang đào tạo</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Trung tâm</th>
+                  <th className="px-4 py-3.5">Chủ xe</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">Hãng xe</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">Giấy PTL</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">Phí ĐAT</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Thiết bị</th>
+                  <th className="px-4 py-3.5 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-100">
                 {cars.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
@@ -329,17 +329,17 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                     const statusDAT = getStatus(car.HanPhiDAT);
 
                     return (
-                      <tr key={car.Id || idx} className="hover:bg-orange-50/50 transition-colors bg-white group">
-                        <td className="px-4 py-3 text-center font-semibold text-slate-500">
+                      <tr key={car.Id || idx} className="hover:bg-indigo-50/25 transition-colors bg-white group">
+                        <td className="px-4 py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
                           {idx + 1 + (page - 1) * 50}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 whitespace-nowrap">
                           <div className="font-bold text-slate-900">{car.BienSo}</div>
                         </td>
                         <td className="px-4 py-3">
                           <ActiveCourseBadges value={car.KhoaDangDaoTao} />
                         </td>
-                        <td className="px-4 py-3 font-medium text-slate-700">
+                        <td className="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">
                           <span className="font-bold text-slate-700">
                             {car.TrungTam || 'Đại Phát'}
                           </span>
@@ -357,38 +357,38 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                             <span className="font-medium text-slate-400">-</span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-center font-bold text-indigo-700">
+                        <td className="px-4 py-3 text-center font-bold text-indigo-700 whitespace-nowrap">
                           {car.HangXe || '-'}
                         </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${
                             statusGPTL === 'expired' ? 'bg-red-100 text-red-700' :
                             statusGPTL === 'warning' ? 'bg-amber-100 text-amber-700' :
                             car.HanGPTL ? 'bg-emerald-100 text-emerald-700' : 'text-slate-400'
                           }`}>
-                            {(statusGPTL === 'expired' || statusGPTL === 'warning') && <AlertTriangle className="w-3.5 h-3.5" />}
+                            {(statusGPTL === 'expired' || statusGPTL === 'warning') && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
                             {car.HanGPTL || '-'}
                           </span>
                         </td>
 
-                        <td className="px-4 py-3 text-center">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${
                             statusDAT === 'expired' ? 'bg-red-100 text-red-700' :
                             statusDAT === 'warning' ? 'bg-amber-100 text-amber-700' :
                             car.HanPhiDAT ? 'bg-emerald-100 text-emerald-700' : 'text-slate-400'
                           }`}>
-                            {(statusDAT === 'expired' || statusDAT === 'warning') && <AlertTriangle className="w-3.5 h-3.5" />}
+                            {(statusDAT === 'expired' || statusDAT === 'warning') && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
                             {car.HanPhiDAT || '-'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-medium text-slate-600">
+                        <td className="px-4 py-3 font-medium text-slate-600 whitespace-nowrap">
                           {car.IMEI || '-'}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
                           <button 
                             onClick={() => handleEditClick(car)}
                             aria-label="Sửa phương tiện"
-                            className="p-1.5 text-slate-400 hover:text-orange-600 hover:bg-orange-50 rounded-md transition-colors opacity-70 group-hover:opacity-100 focus:opacity-100"
+                            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors opacity-70 group-hover:opacity-100 focus:opacity-100"
                           >
                             <Edit className="w-4 h-4" />
                           </button>
@@ -403,7 +403,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
           
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50/70">
               <span className="text-sm text-slate-500 font-medium">
                 Trang {page} / {totalPages}
               </span>
@@ -411,41 +411,46 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                 <button 
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="p-1 border border-slate-300 rounded hover:bg-white disabled:opacity-50 transition-colors"
+                  className="p-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-50 transition-colors"
                 >
-                  <ChevronLeft className="w-5 h-5 text-slate-600" />
+                  <ChevronLeft className="w-4 h-4 text-slate-600" />
                 </button>
                 <button 
                   onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
-                  className="p-1 border border-slate-300 rounded hover:bg-white disabled:opacity-50 transition-colors"
+                  className="p-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-50 transition-colors"
                 >
-                  <ChevronRight className="w-5 h-5 text-slate-600" />
+                  <ChevronRight className="w-4 h-4 text-slate-600" />
                 </button>
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Edit Modal */}
       {editingCar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <Card className="w-full max-w-4xl bg-white shadow-2xl border-0 overflow-hidden flex flex-col max-h-[90vh]">
-            <CardHeader className="bg-slate-50 border-b border-slate-100 px-6 py-4 flex flex-row items-center justify-between shrink-0">
-              <CardTitle className="text-lg font-bold text-slate-800">
-                {isAddMode ? 'Thêm mới Phương tiện' : 'Chỉnh sửa Phương tiện'}
-              </CardTitle>
-              <button onClick={() => setEditingCar(null)} className="text-slate-400 hover:text-slate-600 transition-colors">
+          <div className="w-full max-w-4xl bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <Car className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800">
+                  {isAddMode ? 'Thêm mới Phương tiện' : 'Chỉnh sửa Phương tiện'}
+                </h3>
+              </div>
+              <button onClick={() => setEditingCar(null)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors">
                 <X className="w-5 h-5" />
               </button>
-            </CardHeader>
-            <CardContent className="p-0 overflow-hidden flex flex-col">
+            </div>
+            <div className="p-0 overflow-hidden flex flex-col flex-1 min-h-0">
               <Tabs.Root defaultValue="basic" className="flex flex-col h-full flex-1 min-h-0">
-                <Tabs.List className="flex border-b border-slate-200 px-6 shrink-0 bg-white shadow-sm z-10 overflow-x-auto">
+                <Tabs.List className="flex border-b border-slate-200 px-6 shrink-0 bg-white z-10 overflow-x-auto">
                   <Tabs.Trigger 
                     value="basic" 
-                    className="px-4 py-3 text-sm font-bold text-slate-500 border-b-2 border-transparent data-[state=active]:border-orange-600 data-[state=active]:text-orange-700 hover:text-slate-700 transition-colors focus:outline-none uppercase whitespace-nowrap"
+                    className="px-4 py-3 text-sm font-bold text-slate-500 border-b-2 border-transparent data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-700 hover:text-slate-700 transition-colors focus:outline-none uppercase whitespace-nowrap"
                   >
                     1. THÔNG TIN CƠ BẢN
                   </Tabs.Trigger>
@@ -457,23 +462,23 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                   </Tabs.Trigger>
                 </Tabs.List>
 
-                <div className="overflow-y-auto p-6 flex-1 bg-slate-50/30">
+                <div className="overflow-y-auto p-6 flex-1 bg-white">
                   {/* TAB 1: THÔNG TIN CƠ BẢN */}
                   <Tabs.Content value="basic" className="space-y-6 focus:outline-none">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                       <div className="space-y-4">
-                        <h3 className="text-sm font-bold text-orange-800 uppercase border-b border-orange-100 pb-2">Định danh Xe</h3>
+                        <h3 className="text-sm font-bold text-indigo-800 uppercase border-b border-indigo-100 pb-2">Định danh Xe</h3>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Biển số xe</label>
-                          <input type="text" value={editForm.BienSo || ''} onChange={(e) => setEditForm({...editForm, BienSo: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white" />
+                          <input type="text" value={editForm.BienSo || ''} onChange={(e) => setEditForm({...editForm, BienSo: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Hãng xe</label>
-                          <input type="text" value={editForm.HangXe || ''} onChange={(e) => setEditForm({...editForm, HangXe: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white" />
+                          <input type="text" value={editForm.HangXe || ''} onChange={(e) => setEditForm({...editForm, HangXe: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Trung tâm</label>
-                          <select value={editForm.TrungTam || 'Đại Phát'} onChange={(e) => setEditForm({...editForm, TrungTam: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white">
+                          <select value={editForm.TrungTam || 'Đại Phát'} onChange={(e) => setEditForm({...editForm, TrungTam: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
                             <option value="Đại Phát">Đại Phát</option>
                             <option value="Tiến Thành">Tiến Thành</option>
                           </select>
@@ -481,14 +486,14 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                       </div>
                       
                       <div className="space-y-4">
-                        <h3 className="text-sm font-bold text-orange-800 uppercase border-b border-orange-100 pb-2">Chủ xe & Thiết bị</h3>
+                        <h3 className="text-sm font-bold text-indigo-800 uppercase border-b border-indigo-100 pb-2">Chủ xe & Thiết bị</h3>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Chủ xe</label>
-                          <input type="text" value={editForm.ChuXe || ''} onChange={(e) => setEditForm({...editForm, ChuXe: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white" />
+                          <input type="text" value={editForm.ChuXe || ''} onChange={(e) => setEditForm({...editForm, ChuXe: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">IMEI Thiết bị</label>
-                          <input type="text" value={editForm.IMEI || ''} onChange={(e) => setEditForm({...editForm, IMEI: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white" placeholder="VD: 1234567890" />
+                          <input type="text" value={editForm.IMEI || ''} onChange={(e) => setEditForm({...editForm, IMEI: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="VD: 1234567890" />
                         </div>
                       </div>
                     </div>
@@ -504,31 +509,31 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Nhãn hiệu</label>
-                              <input type="text" value={editForm.NhanHieu || ''} onChange={(e) => setEditForm({...editForm, NhanHieu: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+                              <input type="text" value={editForm.NhanHieu || ''} onChange={(e) => setEditForm({...editForm, NhanHieu: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                             </div>
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Loại xe</label>
-                              <input type="text" value={editForm.LoaiXe || ''} onChange={(e) => setEditForm({...editForm, LoaiXe: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" placeholder="VD: Ô tô con" />
+                              <input type="text" value={editForm.LoaiXe || ''} onChange={(e) => setEditForm({...editForm, LoaiXe: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="VD: Ô tô con" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Số khung</label>
-                              <input type="text" value={editForm.SoKhung || ''} onChange={(e) => setEditForm({...editForm, SoKhung: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+                              <input type="text" value={editForm.SoKhung || ''} onChange={(e) => setEditForm({...editForm, SoKhung: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                             </div>
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Số máy</label>
-                              <input type="text" value={editForm.SoMay || ''} onChange={(e) => setEditForm({...editForm, SoMay: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+                              <input type="text" value={editForm.SoMay || ''} onChange={(e) => setEditForm({...editForm, SoMay: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Năm sản xuất</label>
-                              <input type="text" value={editForm.NamSanXuat || ''} onChange={(e) => setEditForm({...editForm, NamSanXuat: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" placeholder="VD: 2020" />
+                              <input type="text" value={editForm.NamSanXuat || ''} onChange={(e) => setEditForm({...editForm, NamSanXuat: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="VD: 2020" />
                             </div>
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Hạng đào tạo</label>
-                              <select value={editForm.HangDaoTao || ''} onChange={(e) => setEditForm({...editForm, HangDaoTao: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                              <select value={editForm.HangDaoTao || ''} onChange={(e) => setEditForm({...editForm, HangDaoTao: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
                                 <option value="">- Chọn -</option>
                                 <option value="A1">A1</option>
                                 <option value="A">A</option>
@@ -558,7 +563,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                                   const parsed = parseInt(val.split(' - ')[0]);
                                   setEditForm({...editForm, GiaoVienId: isNaN(parsed) ? undefined : parsed});
                                 }} 
-                                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" 
+                                className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" 
                                 placeholder="Nhập tên/ID GV" 
                               />
                               <datalist id="teachers-list">
@@ -569,7 +574,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                             </div>
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Chủ/Nhóm xe</label>
-                              <input type="text" value={editForm.ChuNhom || ''} onChange={(e) => setEditForm({...editForm, ChuNhom: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+                              <input type="text" value={editForm.ChuNhom || ''} onChange={(e) => setEditForm({...editForm, ChuNhom: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                             </div>
                           </div>
                         </div>
@@ -578,39 +583,39 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                       {/* Cột phải */}
                       <div className="space-y-6">
                         <div className="space-y-4">
-                          <h3 className="text-sm font-bold text-blue-800 uppercase border-b border-blue-100 pb-2">Thời hạn & Giấy phép</h3>
+                          <h3 className="text-sm font-bold text-indigo-800 uppercase border-b border-indigo-100 pb-2">Thời hạn & Giấy phép</h3>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Hạn GPTL</label>
-                              <input type="text" value={editForm.HanGPTL || ''} onChange={(e) => setEditForm({...editForm, HanGPTL: e.target.value})} placeholder="dd/mm/yyyy" className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" />
+                              <input type="text" value={editForm.HanGPTL || ''} onChange={(e) => setEditForm({...editForm, HanGPTL: e.target.value})} placeholder="dd/mm/yyyy" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                             </div>
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Hạn phí DAT</label>
-                              <input type="text" value={editForm.HanPhiDAT || ''} onChange={(e) => setEditForm({...editForm, HanPhiDAT: e.target.value})} placeholder="dd/mm/yyyy" className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" />
+                              <input type="text" value={editForm.HanPhiDAT || ''} onChange={(e) => setEditForm({...editForm, HanPhiDAT: e.target.value})} placeholder="dd/mm/yyyy" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                             </div>
                           </div>
                           <div>
                             <label className="block text-sm font-semibold text-slate-700 mb-1">Số GPTL</label>
-                            <input type="text" value={editForm.SoGPTL || ''} onChange={(e) => setEditForm({...editForm, SoGPTL: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" />
+                            <input type="text" value={editForm.SoGPTL || ''} onChange={(e) => setEditForm({...editForm, SoGPTL: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">Ngày BĐ GPTL</label>
-                              <input type="text" value={editForm.NgayBatDauGPTL || ''} onChange={(e) => setEditForm({...editForm, NgayBatDauGPTL: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                              <input type="text" value={editForm.NgayBatDauGPTL || ''} onChange={(e) => setEditForm({...editForm, NgayBatDauGPTL: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">Ngày KT GPTL</label>
-                              <input type="text" value={editForm.NgayKetThucGPTL || ''} onChange={(e) => setEditForm({...editForm, NgayKetThucGPTL: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                              <input type="text" value={editForm.NgayKetThucGPTL || ''} onChange={(e) => setEditForm({...editForm, NgayKetThucGPTL: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">Ngày BĐ DAT</label>
-                              <input type="text" value={editForm.NgayBatDauDAT || ''} onChange={(e) => setEditForm({...editForm, NgayBatDauDAT: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                              <input type="text" value={editForm.NgayBatDauDAT || ''} onChange={(e) => setEditForm({...editForm, NgayBatDauDAT: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">Ngày KT DAT</label>
-                              <input type="text" value={editForm.NgayKetThucDAT || ''} onChange={(e) => setEditForm({...editForm, NgayKetThucDAT: e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                              <input type="text" value={editForm.NgayKetThucDAT || ''} onChange={(e) => setEditForm({...editForm, NgayKetThucDAT: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
                             </div>
                           </div>
                         </div>
@@ -619,33 +624,33 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                   </Tabs.Content>
                 </div>
               </Tabs.Root>
-            </CardContent>
+            </div>
             
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
+            <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-between shrink-0">
               <div>
                 {!isAddMode && (
                   <button 
                     onClick={handleDelete}
                     disabled={deleting}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-50"
                   >
-                    {deleting ? <div className="w-4 h-4 border-2 border-red-200 border-t-red-600 rounded-full animate-spin"/> : <Trash2 className="w-4 h-4" />}
+                    {deleting ? <div className="w-4 h-4 border-2 border-rose-200 border-t-rose-600 rounded-full animate-spin"/> : <Trash2 className="w-4 h-4" />}
                     Xóa
                   </button>
                 )}
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <button 
                   onClick={() => setEditingCar(null)}
-                  className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 rounded-lg transition-colors"
+                  className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200/70 rounded-lg transition-colors"
                 >
                   Hủy
                 </button>
                 <button 
                   onClick={handleSave}
                   disabled={saving}
-                  className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors shadow-sm disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors shadow-xs disabled:opacity-50"
                 >
                   {saving ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -656,7 +661,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                 </button>
               </div>
             </div>
-          </Card>
+          </div>
         </div>
       )}
     </div>

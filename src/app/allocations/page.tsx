@@ -11,7 +11,7 @@ export default async function AllocationsPage() {
   const courses = allCourses.filter(c => c.status !== 'Đã bế giảng' && c.status !== 'Chưa khai giảng');
   
   return (
-    <div className="w-full py-6 space-y-6">
+    <div className="w-full min-w-0">
       <Suspense fallback={<div>Loading...</div>}>
         <AllocationsClient courses={courses} />
       </Suspense>

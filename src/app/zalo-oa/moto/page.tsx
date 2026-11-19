@@ -12,14 +12,12 @@ export default async function ZaloMotoPage() {
   const motoCourses = allCourses.filter(c => c.type === 'MOTO' && c.status !== 'Đã bế giảng');
 
   return (
-    <div className="p-6 h-full overflow-y-auto bg-slate-50">
-      <div className="w-full space-y-6">
-        <ZaloCampaignClient 
-          campaignType="MOTO" 
-          courses={motoCourses} 
-          config={config} 
-        />
-      </div>
+    <div className="w-full min-w-0">
+      <ZaloCampaignClient 
+        campaignType="MOTO" 
+        courses={motoCourses} 
+        config={config} 
+      />
     </div>
   );
 }

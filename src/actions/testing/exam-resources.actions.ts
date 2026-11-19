@@ -76,7 +76,7 @@ export async function addExamSite(data: { ten_san: string; dia_diem?: string; st
   if (!data.ten_san) {
     return { success: false, error: "Vui lòng nhập tên sân thi!" };
   }
-  if (!data.start_hour || !data.end_hour || data.end_hour <= data.start_hour) {
+  if (data.start_hour == null || data.end_hour == null || data.start_hour < 0 || data.end_hour <= data.start_hour) {
     return { success: false, error: "Khung giờ hoạt động của sân thi không hợp lệ!" };
   }
   try {
@@ -101,7 +101,7 @@ export async function updateExamSite(
   id: number,
   data: { ten_san: string; dia_diem?: string; start_hour: number; end_hour: number }
 ) {
-  if (!data.start_hour || !data.end_hour || data.end_hour <= data.start_hour) {
+  if (data.start_hour == null || data.end_hour == null || data.start_hour < 0 || data.end_hour <= data.start_hour) {
     return { success: false, error: "Khung giờ hoạt động của sân thi không hợp lệ!" };
   }
   try {

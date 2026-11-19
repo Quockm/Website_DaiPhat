@@ -103,59 +103,61 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
   };
 
   return (
-    <div className="space-y-6">
-      <Card className="bg-white shadow-md border-slate-200 overflow-hidden relative">
-        <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col gap-4">
+    <div className="space-y-5">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-              <div className="p-1.5 bg-indigo-100 rounded-md">
-                <MonitorSmartphone className="h-5 w-5 text-indigo-700" />
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <MonitorSmartphone className="h-5 w-5" />
               </div>
-              Danh sách ({total})
-            </CardTitle>
+              <h2 className="text-lg font-extrabold text-slate-900">
+                Danh sách ({total})
+              </h2>
+            </div>
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-              <button
-                onClick={handleAddNew}
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-sm"
-              >
-                <Plus className="w-4 h-4" />
-                Thêm lịch nhận
-              </button>
-
-              <div className="relative w-full sm:w-auto">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input 
                   type="text" 
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                   placeholder="Tìm người nhận..." 
-                  className="pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64 font-medium"
+                  className="h-9 pl-9 pr-4 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
                 />
               </div>
+
+              <button
+                onClick={handleAddNew}
+                className="w-full sm:w-auto h-9 flex items-center justify-center gap-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold rounded-lg transition-colors shadow-xs shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                Thêm lịch nhận
+              </button>
             </div>
           </div>
-        </CardHeader>
+        </div>
         
-        <CardContent className="p-0 relative">
+        <div className="p-0 relative">
           {loading && (
             <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
             </div>
           )}
           
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-hidden bg-white">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-4 w-12 text-center">STT</th>
-                  <th className="px-4 py-4">Ngày nhận</th>
-                  <th className="px-4 py-4 text-center">Số lượng</th>
-                  <th className="px-4 py-4">Người nhận (Giáo viên / Chủ xe)</th>
-                  <th className="px-4 py-4">Ghi chú</th>
-                  <th className="px-4 py-4 text-right">Thao tác</th>
+                  <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">STT</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Ngày nhận</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">Số lượng</th>
+                  <th className="px-4 py-3.5">Người nhận (Giáo viên / Chủ xe)</th>
+                  <th className="px-4 py-3.5">Ghi chú</th>
+                  <th className="px-4 py-3.5 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-100">
                 {dats.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
@@ -164,23 +166,23 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
                   </tr>
                 ) : (
                   dats.map((dat, idx) => (
-                    <tr key={dat.Id} className="hover:bg-slate-50 transition-colors bg-white group">
-                      <td className="px-4 py-3 text-center font-semibold text-slate-500">
+                    <tr key={dat.Id} className="hover:bg-indigo-50/25 transition-colors bg-white group">
+                      <td className="px-4 py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
                         {(page - 1) * 50 + idx + 1}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-slate-800">
+                      <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">
                         {dat.NgayNhan || '-'}
                       </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className="px-2 py-1 bg-indigo-50 text-indigo-700 font-black rounded border border-indigo-100">{dat.SoLuong}</span>
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        <span className="inline-flex px-2.5 py-0.5 bg-indigo-50 text-indigo-700 text-xs font-black rounded-md border border-indigo-100 whitespace-nowrap">{dat.SoLuong}</span>
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-700">
                         {dat.NguoiNhan || '-'}
                       </td>
-                      <td className="px-4 py-3 text-slate-500 text-xs max-w-[200px] truncate">
+                      <td className="px-4 py-3 text-slate-500 text-xs max-w-[240px] truncate">
                         {dat.GhiChu || '-'}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         <button 
                           onClick={() => handleEditClick(dat)}
                           aria-label="Sửa lịch nhận DAT"
@@ -197,7 +199,7 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
           </div>
           
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50/70">
               <span className="text-sm text-slate-500 font-medium">
                 Trang {page} / {totalPages}
               </span>
@@ -205,35 +207,40 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
                 <button 
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="p-1 border border-slate-300 rounded hover:bg-white disabled:opacity-50 transition-colors"
+                  className="p-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-50 transition-colors"
                 >
-                  <ChevronLeft className="w-5 h-5 text-slate-600" />
+                  <ChevronLeft className="w-4 h-4 text-slate-600" />
                 </button>
                 <button 
                   onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
-                  className="p-1 border border-slate-300 rounded hover:bg-white disabled:opacity-50 transition-colors"
+                  className="p-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-50 transition-colors"
                 >
-                  <ChevronRight className="w-5 h-5 text-slate-600" />
+                  <ChevronRight className="w-4 h-4 text-slate-600" />
                 </button>
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <Card className="w-full max-w-lg bg-white shadow-2xl border-0 overflow-hidden">
-            <CardHeader className="bg-slate-50 border-b border-slate-100 px-6 py-4 flex flex-row items-center justify-between">
-              <CardTitle className="text-lg font-bold text-slate-800">
-                {editingId ? "Chỉnh sửa Lịch nhận DAT" : "Thêm Lịch nhận DAT mới"}
-              </CardTitle>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors">
+          <div className="w-full max-w-lg bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <MonitorSmartphone className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800">
+                  {editingId ? "Chỉnh sửa Lịch nhận DAT" : "Thêm Lịch nhận DAT mới"}
+                </h3>
+              </div>
+              <button onClick={() => setIsModalOpen(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors">
                 <X className="w-5 h-5" />
               </button>
-            </CardHeader>
-            <CardContent className="p-6 space-y-4">
+            </div>
+            <div className="p-6 bg-white space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày nhận</label>
@@ -242,7 +249,7 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
                     value={form.NgayNhan || ""} 
                     onChange={(e) => setForm({...form, NgayNhan: e.target.value})}
                     placeholder="VD: 01-10-2026"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                   />
                 </div>
                 <div>
@@ -251,7 +258,7 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
                     type="number" 
                     value={form.SoLuong || 0} 
                     onChange={(e) => setForm({...form, SoLuong: parseInt(e.target.value) || 0})}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                   />
                 </div>
               </div>
@@ -262,7 +269,7 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
                   value={form.NguoiNhan || ""} 
                   onChange={(e) => setForm({...form, NguoiNhan: e.target.value})}
                   placeholder="Tên giáo viên hoặc Chủ xe"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                 />
               </div>
               <div>
@@ -270,40 +277,40 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
                 <textarea 
                   value={form.GhiChu || ""} 
                   onChange={(e) => setForm({...form, GhiChu: e.target.value})}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 min-h-[80px]"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 min-h-[80px] bg-white"
                 />
               </div>
-            </CardContent>
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
+            </div>
+            <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-between">
               {editingId ? (
                 <button 
                   onClick={handleDelete}
                   disabled={deleting}
-                  className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors disabled:opacity-50"
                 >
-                  {deleting ? <div className="w-4 h-4 border-2 border-red-200 border-t-red-600 rounded-full animate-spin"/> : <Trash2 className="w-4 h-4" />}
+                  {deleting ? <div className="w-4 h-4 border-2 border-rose-200 border-t-rose-600 rounded-full animate-spin"/> : <Trash2 className="w-4 h-4" />}
                   Xóa
                 </button>
               ) : <div></div>}
               
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <button 
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 rounded-lg transition-colors"
+                  className="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200/70 rounded-lg transition-colors"
                 >
                   Hủy
                 </button>
                 <button 
                   onClick={handleSave}
                   disabled={saving}
-                  className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors disabled:opacity-50 shadow-sm"
+                  className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors disabled:opacity-50 shadow-xs"
                 >
                   {saving ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"/> : <Save className="w-4 h-4" />}
                   Lưu thông tin
                 </button>
               </div>
             </div>
-          </Card>
+          </div>
         </div>
       )}
     </div>

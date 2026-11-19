@@ -34,6 +34,7 @@ export default function ExamSitesManagerDialog({ onUpdate }: { onUpdate?: () => 
       fetchSites();
       resetForm();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const resetForm = () => {
@@ -74,7 +75,7 @@ export default function ExamSitesManagerDialog({ onUpdate }: { onUpdate?: () => 
       return;
     }
     setSaving(true);
-    const data = { ten_san: tenSan, dia_diem: diaDiem, start_hour: Number(startHour), end_hour: Number(endHour) };
+    const data = { ten_san: tenSan.trim(), dia_diem: diaDiem.trim(), start_hour: Number(startHour), end_hour: Number(endHour) };
     const res = editingId ? await updateExamSite(editingId, data) : await addExamSite(data);
     setSaving(false);
     if (res.success) {
@@ -88,46 +89,67 @@ export default function ExamSitesManagerDialog({ onUpdate }: { onUpdate?: () => 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="text-slate-700 bg-white hover:bg-slate-50 hover:text-emerald-600 border-slate-200 shadow-sm whitespace-nowrap shrink-0 rounded-lg">
-          <MapPin className="w-4 h-4 mr-2 shrink-0 text-emerald-500" />
-          Quản lý Sân thi
+        <Button
+          variant="outline"
+          className="text-slate-700 bg-white hover:bg-slate-50 hover:text-indigo-700 border-slate-200 shadow-xs whitespace-nowrap shrink-0 rounded-lg"
+        >
+          <MapPin className="w-4 h-4 shrink-0 text-emerald-600" />
+          <span>Quản lý Sân thi</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-3xl max-h-[90vh] grid grid-rows-[auto_minmax(0,1fr)] p-0 overflow-hidden border-0 shadow-2xl rounded-2xl">
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 p-6 text-white">
+      <DialogContent className="max-w-3xl max-h-[90vh] grid grid-rows-[auto_minmax(0,1fr)_auto] p-0 overflow-hidden rounded-xl border border-slate-200 shadow-2xl">
+        <div className="bg-slate-50 border-b border-slate-200 px-6 py-4">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              <MapPin className="w-6 h-6 text-emerald-100" />
-              Danh sách Sân thi
-            </DialogTitle>
-            <DialogDescription className="text-emerald-100/80 text-sm mt-1">
-              Các sân/điểm thi Sát hạch, mỗi sân có khung giờ hoạt động và số xe riêng.
-            </DialogDescription>
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">
+                <MapPin className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-lg font-bold text-slate-800">Danh sách Sân thi ({sites.length})</DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 mt-0.5">
+                  Quản lý các sân/điểm thi Sát hạch, khung giờ hoạt động và số lượng xe gắn với từng sân.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
         </div>
 
-        <div className="flex flex-col overflow-y-auto min-h-0 p-6 bg-slate-50/50">
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm shrink-0 mb-6">
-            <h3 className="text-sm font-semibold text-slate-800 mb-4 flex items-center gap-2">
-              {editingId ? <Pencil className="w-4 h-4 text-emerald-500" /> : <Plus className="w-4 h-4 text-emerald-500" />}
-              {editingId ? "Cập nhật sân thi" : "Thêm mới sân thi"}
+        <div className="flex flex-col overflow-y-auto min-h-0 p-5 sm:p-6 bg-slate-50/40 gap-5">
+          <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs shrink-0">
+            <h3 className="text-sm font-bold text-slate-800 mb-3.5 flex items-center gap-2">
+              {editingId ? <Pencil className="w-4 h-4 text-indigo-600" /> : <Plus className="w-4 h-4 text-indigo-600" />}
+              <span>{editingId ? "Cập nhật sân thi" : "Thêm mới sân thi"}</span>
             </h3>
             <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
                   Tên sân <span className="text-rose-500">*</span>
                 </label>
-                <Input value={tenSan} onChange={(e) => setTenSan(e.target.value)} placeholder="VD: Sân thi Đồng Nai 1" className="bg-slate-50 focus:bg-white h-10" />
+                <Input
+                  value={tenSan}
+                  onChange={(e) => setTenSan(e.target.value)}
+                  placeholder="VD: Sân thi Củ Chi"
+                  className="bg-white h-10"
+                />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Địa điểm</label>
-                <Input value={diaDiem} onChange={(e) => setDiaDiem(e.target.value)} placeholder="Địa chỉ sân thi..." className="bg-slate-50 focus:bg-white h-10" />
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">Địa điểm</label>
+                <Input
+                  value={diaDiem}
+                  onChange={(e) => setDiaDiem(e.target.value)}
+                  placeholder="Địa chỉ sân thi..."
+                  className="bg-white h-10"
+                />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
                   Giờ bắt đầu <span className="text-rose-500">*</span>
                 </label>
-                <select value={startHour} onChange={(e) => setStartHour(e.target.value)} className="w-full h-10 border border-slate-200 rounded-md px-3 bg-slate-50 focus:bg-white text-slate-900">
+                <select
+                  value={startHour}
+                  onChange={(e) => setStartHour(e.target.value)}
+                  className="w-full h-10 border border-slate-300 rounded-lg px-3 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
                   {HOUR_OPTIONS.map((h) => (
                     <option key={h} value={h}>
                       {h}:00
@@ -136,41 +158,47 @@ export default function ExamSitesManagerDialog({ onUpdate }: { onUpdate?: () => 
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
                   Giờ kết thúc <span className="text-rose-500">*</span>
                 </label>
-                <select value={endHour} onChange={(e) => setEndHour(e.target.value)} className="w-full h-10 border border-slate-200 rounded-md px-3 bg-slate-50 focus:bg-white text-slate-900">
-                  {HOUR_OPTIONS.map((h) => (
-                    <option key={h} value={h}>
-                      {h}:00
-                    </option>
-                  ))}
+                <select
+                  value={endHour}
+                  onChange={(e) => setEndHour(e.target.value)}
+                  className="w-full h-10 border border-slate-300 rounded-lg px-3 bg-white text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  {HOUR_OPTIONS.filter((h) => h > 0)
+                    .concat([24])
+                    .map((h) => (
+                      <option key={h} value={h}>
+                        {h}:00
+                      </option>
+                    ))}
                 </select>
               </div>
-              <div className="sm:col-span-2 flex justify-end gap-2">
+              <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
                 {editingId && (
-                  <Button type="button" variant="outline" onClick={resetForm} className="h-10 px-4 rounded-lg">
-                    Hủy
+                  <Button type="button" variant="outline" onClick={resetForm}>
+                    Hủy sửa
                   </Button>
                 )}
-                <Button type="submit" disabled={saving} className="h-10 px-6 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white min-w-[110px]">
-                  {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : editingId ? <Pencil className="w-4 h-4 mr-2" /> : <Plus className="w-4 h-4 mr-2" />}
-                  {editingId ? "Cập nhật" : "Thêm mới"}
+                <Button type="submit" disabled={saving} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : editingId ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  <span>{editingId ? "Cập nhật" : "Thêm mới"}</span>
                 </Button>
               </div>
             </form>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto shrink-0">
+          <div className="bg-white border border-slate-200 rounded-xl shadow-xs overflow-x-auto overflow-y-hidden shrink-0">
             <table className="w-full text-sm text-left">
-              <thead className="text-xs font-semibold text-slate-500 bg-slate-50 uppercase tracking-wider">
+              <thead className="text-xs font-bold text-slate-600 bg-slate-50 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-5 py-3 w-[60px] text-center">#</th>
-                  <th className="px-5 py-3">Tên sân</th>
-                  <th className="px-5 py-3">Địa điểm</th>
-                  <th className="px-5 py-3 text-center">Khung giờ</th>
-                  <th className="px-5 py-3 text-center">Số xe</th>
-                  <th className="px-5 py-3 text-right w-[100px]">Thao tác</th>
+                  <th className="px-4 py-3 w-12 text-center">#</th>
+                  <th className="px-4 py-3">Tên sân</th>
+                  <th className="px-4 py-3">Địa điểm</th>
+                  <th className="px-4 py-3 text-center">Khung giờ</th>
+                  <th className="px-4 py-3 text-center">Số xe</th>
+                  <th className="px-4 py-3 text-right w-28">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -188,25 +216,37 @@ export default function ExamSitesManagerDialog({ onUpdate }: { onUpdate?: () => 
                   </tr>
                 ) : (
                   sites.map((s, i) => (
-                    <tr key={s.id} className="hover:bg-emerald-50/40 transition-colors group">
-                      <td className="px-5 py-3 text-center text-slate-400">{i + 1}</td>
-                      <td className="px-5 py-3 font-semibold text-slate-700">{s.ten_san}</td>
-                      <td className="px-5 py-3 text-slate-600">{s.dia_diem || "—"}</td>
-                      <td className="px-5 py-3 text-center text-slate-600 whitespace-nowrap">
+                    <tr key={s.id} className="hover:bg-indigo-50/25 transition-colors">
+                      <td className="px-4 py-3 text-center text-slate-400">{i + 1}</td>
+                      <td className="px-4 py-3 font-bold text-slate-800">{s.ten_san}</td>
+                      <td className="px-4 py-3 text-slate-600">{s.dia_diem || "—"}</td>
+                      <td className="px-4 py-3 text-center font-medium text-slate-700 whitespace-nowrap">
                         {s.start_hour}:00 - {s.end_hour}:00
                       </td>
-                      <td className="px-5 py-3 text-center">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-xs font-bold">
+                      <td className="px-4 py-3 text-center">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-700 rounded-md text-xs font-bold">
                           <Car className="w-3 h-3" />
                           {s.so_xe_count ?? 0}
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-right">
-                        <div className="flex justify-end gap-1 opacity-40 group-hover:opacity-100 transition-opacity">
-                          <Button variant="ghost" size="icon" onClick={() => handleEdit(s)} className="h-8 w-8 text-emerald-600 hover:bg-emerald-100 rounded-full">
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEdit(s)}
+                            className="h-8 w-8 text-indigo-600 hover:bg-indigo-50 rounded-lg"
+                            title="Sửa sân thi"
+                          >
                             <Pencil className="w-4 h-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => handleDelete(s.id)} className="h-8 w-8 text-rose-600 hover:bg-rose-100 rounded-full">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(s.id)}
+                            className="h-8 w-8 text-rose-600 hover:bg-rose-50 rounded-lg"
+                            title="Xóa sân thi"
+                          >
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
@@ -217,6 +257,12 @@ export default function ExamSitesManagerDialog({ onUpdate }: { onUpdate?: () => 
               </tbody>
             </table>
           </div>
+        </div>
+
+        <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex justify-end">
+          <Button variant="outline" onClick={() => setOpen(false)}>
+            Đóng
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

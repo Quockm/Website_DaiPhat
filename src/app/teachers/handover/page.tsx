@@ -7,7 +7,7 @@ export default async function TeacherHandoverPage({ searchParams }: { searchPara
   const initialTeachers = await getTeachers(1, 50, resolvedParams?.q || "", "all", "all", center, "Giáo viên");
   
   return (
-    <div className="p-6 max-w-[1400px] mx-auto">
+    <div className="w-full min-w-0">
       <TeacherHandoverClient 
         initialTeachers={initialTeachers.data}
         initialTotal={initialTeachers.totalRecords}

@@ -334,67 +334,73 @@ export default function MotoLessonPlansClient({ courses }: { courses: { MaKhoa: 
   };
 
   return (
-    <div className="flex-1 bg-slate-50/50 flex flex-col h-screen overflow-hidden">
-      <div className="bg-white border-b border-slate-200 px-8 py-5 shrink-0 flex items-center justify-end sticky top-0 z-10">
-        <div className="flex gap-3">
-          <button 
-            disabled={!selectedCourse || exportingWord}
-            onClick={handleExportWord}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-medium transition-colors shadow-sm"
-          >
-            <FileText className="w-4 h-4" />
-            {exportingWord ? 'Đang xử lý...' : 'Xuất Giáo Án Word'}
-          </button>
-          
-          <button 
-            disabled={!selectedCourse || exportingBia}
-            onClick={handleExportBia}
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-medium transition-colors shadow-sm"
-          >
-            <FileText className="w-4 h-4" />
-            {exportingBia ? 'Đang xử lý...' : 'Xuất Bìa Word'}
-          </button>
+    <div className="w-full min-w-0 space-y-5">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <FileText className="w-5 h-5" />
+            </div>
+            <h2 className="text-lg font-extrabold text-slate-900">Giáo án & Sổ Lên Lớp Mô Tô</h2>
+          </div>
 
-          <button 
-            disabled={!selectedCourse || exportingExcel}
-            onClick={handleExportExcel}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-medium transition-colors shadow-sm"
-          >
-            <Download className="w-4 h-4" />
-            {exportingExcel ? 'Đang xử lý...' : 'Xuất Sổ Lên Lớp'}
-          </button>
+          <div className="flex flex-wrap gap-2.5">
+            <button 
+              disabled={!selectedCourse || exportingWord}
+              onClick={handleExportWord}
+              className="h-9 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-3.5 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs whitespace-nowrap"
+            >
+              <FileText className="w-4 h-4" />
+              {exportingWord ? 'Đang xử lý...' : 'Xuất Giáo Án Word'}
+            </button>
+            
+            <button 
+              disabled={!selectedCourse || exportingBia}
+              onClick={handleExportBia}
+              className="h-9 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-3.5 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs whitespace-nowrap"
+            >
+              <FileText className="w-4 h-4" />
+              {exportingBia ? 'Đang xử lý...' : 'Xuất Bìa Word'}
+            </button>
 
-          <button 
-            disabled={!selectedCourse || exportingZip}
-            onClick={handleExportZip}
-            className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg font-medium transition-colors shadow-sm"
-          >
-            <Archive className="w-4 h-4" />
-            {exportingZip ? 'Đang xử lý...' : 'In Toàn Bộ'}
-          </button>
+            <button 
+              disabled={!selectedCourse || exportingExcel}
+              onClick={handleExportExcel}
+              className="h-9 flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-3.5 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs whitespace-nowrap"
+            >
+              <Download className="w-4 h-4" />
+              {exportingExcel ? 'Đang xử lý...' : 'Xuất Sổ Lên Lớp'}
+            </button>
+
+            <button 
+              disabled={!selectedCourse || exportingZip}
+              onClick={handleExportZip}
+              className="h-9 flex items-center gap-2 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 disabled:cursor-not-allowed text-white px-3.5 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs whitespace-nowrap"
+            >
+              <Archive className="w-4 h-4" />
+              {exportingZip ? 'Đang xử lý...' : 'In Toàn Bộ'}
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div className="flex-1 overflow-y-auto p-8">
-        <div className="grid grid-cols-12 gap-8 w-full h-full">
-          
-          {/* Cột trái: Cấu hình Khóa học & Form MOTO */}
-          <div className="col-span-12 xl:col-span-4 flex flex-col gap-6">
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/50">
-                <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-                  <Settings className="w-4 h-4 text-indigo-500" />
+        <div className="p-4 sm:p-6 bg-white">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* Cột trái: Cấu hình Khóa học & Form MOTO */}
+            <div className="xl:col-span-4 bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70">
+                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                  <Settings className="w-4 h-4 text-indigo-600" />
                   Cấu hình Khóa học Mô tô
                 </h3>
               </div>
-              <div className="p-5 space-y-5">
-                <div className="grid grid-cols-2 gap-4">
+              <div className="p-5 space-y-4">
+                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-500 uppercase">Hạng đào tạo</label>
+                    <label className="text-xs font-bold text-slate-600 uppercase">Hạng đào tạo</label>
                     <select 
                       value={category} 
                       onChange={e => { setCategory(e.target.value); setSelectedCourse(""); }}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+                      className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
                     >
                       <option value="A1">Hạng A1</option>
                       <option value="A">Hạng A</option>
@@ -402,34 +408,34 @@ export default function MotoLessonPlansClient({ courses }: { courses: { MaKhoa: 
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-500 uppercase">Tìm kiếm</label>
+                    <label className="text-xs font-bold text-slate-600 uppercase">Tìm kiếm</label>
                     <div className="relative">
-                      <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       <input 
                         type="text" 
                         placeholder="Mã khóa..." 
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+                        className="w-full h-9 pl-9 pr-3 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
                       />
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-500 uppercase flex justify-between">
+                  <label className="text-xs font-bold text-slate-600 uppercase flex justify-between">
                     <span>Chọn khóa học</span>
                     <span className="text-indigo-600">{filteredCourses.length} khóa</span>
                   </label>
-                  <div className="h-[180px] overflow-y-auto border border-slate-200 rounded-lg bg-slate-50/50 p-1 custom-scrollbar">
+                  <div className="h-[180px] overflow-y-auto border border-slate-200 rounded-lg bg-slate-50/50 p-1">
                     {filteredCourses.length > 0 ? filteredCourses.map(c => (
                       <button
                         key={c.MaKhoa}
                         onClick={() => setSelectedCourse(c.MaKhoa)}
-                        className={`w-full text-left px-3 py-2 rounded-md text-sm font-medium transition-all mb-1 ${
+                        className={`w-full text-left px-3 py-2 rounded-lg text-sm font-semibold transition-all mb-1 ${
                           selectedCourse === c.MaKhoa 
-                            ? 'bg-indigo-600 text-white shadow-sm' 
-                            : 'text-slate-600 hover:bg-slate-200/50'
+                            ? 'bg-indigo-600 text-white shadow-xs' 
+                            : 'text-slate-600 hover:bg-slate-200/60'
                         }`}
                       >
                         {c.MaKhoa}
@@ -444,10 +450,10 @@ export default function MotoLessonPlansClient({ courses }: { courses: { MaKhoa: 
                 </div>
 
                 {selectedCourse && (
-                  <div className="space-y-4 pt-4 border-t border-slate-100">
+                  <div className="space-y-3.5 pt-4 border-t border-slate-200">
                     <div className="space-y-1.5">
                       <div className="flex justify-between items-center">
-                        <label className="text-xs font-semibold text-slate-500 uppercase">Giáo viên Lý Thuyết</label>
+                        <label className="text-xs font-bold text-slate-600 uppercase">Giáo viên Lý Thuyết</label>
                         <label className="flex items-center gap-1.5 cursor-pointer">
                           <input type="checkbox" checked={showOnlyMotoTeachers} onChange={e => setShowOnlyMotoTeachers(e.target.checked)} className="rounded text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5" />
                           <span className="text-xs text-slate-500 font-medium">Chỉ hiện GV Mô Tô</span>
@@ -456,150 +462,146 @@ export default function MotoLessonPlansClient({ courses }: { courses: { MaKhoa: 
                       <select 
                         value={gvLT} 
                         onChange={e => setGvLT(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 bg-white"
+                        className="w-full h-9 px-3 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                       >
                         <option value="">-- Chọn Giáo viên --</option>
                         {uniqueTeacherNames.map(t => <option key={t} value={t as string}>{t as string}</option>)}
                       </select>
                     </div>
                     <div className="space-y-1.5">
-                      <div className="flex justify-between items-center">
-                        <label className="text-xs font-semibold text-slate-500 uppercase">Giáo viên Thực Hành</label>
-                      </div>
+                      <label className="text-xs font-bold text-slate-600 uppercase block">Giáo viên Thực Hành</label>
                       <select 
                         value={gvTH} 
                         onChange={e => setGvTH(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 bg-white"
+                        className="w-full h-9 px-3 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                       >
                         <option value="">-- Chọn Giáo viên --</option>
                         {uniqueTeacherNames.map(t => <option key={t} value={t as string}>{t as string}</option>)}
                       </select>
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-500 uppercase">Tên Lớp (Mẫu: K1-A1)</label>
-                      <input type="text" value={className} onChange={e => setClassName(e.target.value)} placeholder="Tên lớp..." className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+                      <label className="text-xs font-bold text-slate-600 uppercase block">Tên Lớp (Mẫu: K1-A1)</label>
+                      <input type="text" value={className} onChange={e => setClassName(e.target.value)} placeholder="Tên lớp..." className="w-full h-9 px-3 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-500 uppercase">Ngày Thi (dd/MM/yyyy)</label>
-                      <input type="text" value={ngayThi} onChange={e => setNgayThi(e.target.value)} placeholder="Có thể sửa tay..." className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+                      <label className="text-xs font-bold text-slate-600 uppercase block">Ngày Thi (dd/MM/yyyy)</label>
+                      <input type="text" value={ngayThi} onChange={e => setNgayThi(e.target.value)} placeholder="Có thể sửa tay..." className="w-full h-9 px-3 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-500 uppercase">Khai Giảng (dd/MM/yyyy)</label>
-                      <input type="text" value={khaiGiang} onChange={e => setKhaiGiang(e.target.value)} placeholder="Có thể sửa tay..." className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+                      <label className="text-xs font-bold text-slate-600 uppercase block">Khai Giảng (dd/MM/yyyy)</label>
+                      <input type="text" value={khaiGiang} onChange={e => setKhaiGiang(e.target.value)} placeholder="Có thể sửa tay..." className="w-full h-9 px-3 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-slate-500 uppercase">Bế Giảng (dd/MM/yyyy)</label>
-                      <input type="text" value={beGiang} onChange={e => setBeGiang(e.target.value)} placeholder="Có thể sửa tay..." className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+                      <label className="text-xs font-bold text-slate-600 uppercase block">Bế Giảng (dd/MM/yyyy)</label>
+                      <input type="text" value={beGiang} onChange={e => setBeGiang(e.target.value)} placeholder="Có thể sửa tay..." className="w-full h-9 px-3 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
                     </div>
                   </div>
                 )}
               </div>
             </div>
-          </div>
 
-          {/* Cột phải: Thông tin tổng quan và Danh sách */}
-          <div className="col-span-12 xl:col-span-8 flex flex-col gap-6 h-full">
-            
-            {/* Thống kê Tổng quan */}
-            <div className="grid grid-cols-4 gap-4">
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4 overflow-hidden">
-                <div className="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
-                  <Map className="w-6 h-6 text-blue-600" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-500 uppercase truncate">Lộ trình</p>
-                  <p className="text-base font-bold text-slate-800 truncate" title={category === 'A1' ? '2 Ngày' : '10 Ngày'}>{category === 'A1' ? '2 Ngày' : '10 Ngày'}</p>
-                </div>
-              </div>
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4 overflow-hidden">
-                <div className="w-12 h-12 rounded-full bg-emerald-50 flex items-center justify-center shrink-0">
-                  <Users className="w-6 h-6 text-emerald-600" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-500 uppercase truncate">Sĩ số lớp</p>
-                  <p className="text-base font-bold text-slate-800 truncate" title={`${students.length} HV`}>{students.length} <span className="text-sm font-medium text-slate-500">HV</span></p>
-                </div>
-              </div>
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4 overflow-hidden">
-                <div className="w-12 h-12 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
-                  <Calendar className="w-6 h-6 text-amber-600" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-500 uppercase truncate">Khai Giảng</p>
-                  <p className="text-base font-bold text-slate-800 truncate" title={khaiGiang || '---'}>{khaiGiang || '---'}</p>
-                </div>
-              </div>
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center gap-4 overflow-hidden">
-                <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center shrink-0">
-                  <Calendar className="w-6 h-6 text-red-600" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-slate-500 uppercase truncate">Bế Giảng</p>
-                  <p className="text-base font-bold text-slate-800 truncate" title={beGiang || '---'}>{beGiang || '---'}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Thời khóa biểu & Danh sách */}
-            <div className="flex-1 bg-white rounded-2xl shadow-sm border border-slate-200 flex overflow-hidden min-h-[400px] max-h-[600px]">
-              <div className="w-1/3 border-r border-slate-200 flex flex-col bg-slate-50/30">
-                <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-emerald-600" />
-                  <h3 className="font-semibold text-slate-800">Thời khóa biểu</h3>
-                </div>
-                <div className="p-4 flex-1 overflow-y-auto custom-scrollbar">
-                  {selectedCourse ? renderTKB() : (
-                    <div className="h-full flex flex-col items-center justify-center text-slate-400">
-                      <Calendar className="w-8 h-8 mb-2 opacity-20" />
-                      <p className="text-sm">Chưa chọn khóa học</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="w-2/3 flex flex-col">
-                <div className="px-5 py-4 border-b border-slate-100 flex justify-between items-center bg-white">
-                  <h3 className="font-semibold text-slate-800 flex items-center gap-2">
-                    <Users className="w-4 h-4 text-indigo-500" />
-                    Danh sách Học viên
-                  </h3>
-                  <div className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">
-                    Tổng: {students.length}
+            {/* Cột phải: Thông tin tổng quan và Danh sách */}
+            <div className="xl:col-span-8 flex flex-col gap-5 min-w-0">
+              {/* Thống kê Tổng quan */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3 overflow-hidden">
+                  <div className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
+                    <Map className="w-5 h-5 text-indigo-600" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-500 uppercase truncate">Lộ trình</p>
+                    <p className="text-base font-extrabold text-slate-900 whitespace-nowrap">{category === 'A1' ? '2 Ngày' : '10 Ngày'}</p>
                   </div>
                 </div>
-                <div className="flex-1 overflow-auto custom-scrollbar bg-white">
-                  {students.length > 0 ? (
-                    <table className="w-full text-sm text-left">
-                      <thead className="text-xs text-slate-500 uppercase bg-slate-50 sticky top-0 border-b border-slate-200 shadow-sm z-10">
-                        <tr>
-                          <th className="px-4 py-3 font-semibold w-16 text-center">STT</th>
-                          <th className="px-4 py-3 font-semibold">Họ tên</th>
-                          <th className="px-4 py-3 font-semibold">Ngày sinh</th>
-                          <th className="px-4 py-3 font-semibold">CCCD</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {students.map((hv, idx) => (
-                          <tr key={idx} className="hover:bg-indigo-50/30 transition-colors">
-                            <td className="px-4 py-3 text-center text-slate-500 font-medium">{idx + 1}</td>
-                            <td className="px-4 py-3 font-semibold text-slate-800">{hv.HoTen}</td>
-                            <td className="px-4 py-3 text-slate-600">{hv.NgaySinh}</td>
-                            <td className="px-4 py-3 text-slate-600 font-mono text-xs">{hv.CCCD}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div className="h-full flex flex-col items-center justify-center text-slate-400 bg-slate-50/50">
-                      <Users className="w-12 h-12 mb-3 opacity-20 text-slate-500" />
-                      <p className="font-medium text-slate-500">Chưa có dữ liệu</p>
-                      <p className="text-sm mt-1 text-slate-400">Chọn khóa học để hiển thị danh sách</p>
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3 overflow-hidden">
+                  <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5 text-emerald-600" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-500 uppercase truncate">Sĩ số lớp</p>
+                    <p className="text-base font-extrabold text-slate-900 whitespace-nowrap">{students.length} <span className="text-xs font-semibold text-slate-500">HV</span></p>
+                  </div>
+                </div>
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3 overflow-hidden">
+                  <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center shrink-0">
+                    <Calendar className="w-5 h-5 text-amber-600" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-500 uppercase truncate">Khai Giảng</p>
+                    <p className="text-base font-extrabold text-slate-900 whitespace-nowrap">{khaiGiang || '---'}</p>
+                  </div>
+                </div>
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3 overflow-hidden">
+                  <div className="w-10 h-10 rounded-lg bg-rose-50 border border-rose-100 flex items-center justify-center shrink-0">
+                    <Calendar className="w-5 h-5 text-rose-600" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-slate-500 uppercase truncate">Bế Giảng</p>
+                    <p className="text-base font-extrabold text-slate-900 whitespace-nowrap">{beGiang || '---'}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Thời khóa biểu & Danh sách */}
+              <div className="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+                <div className="lg:col-span-1 flex flex-col bg-slate-50/30">
+                  <div className="px-4 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-emerald-600" />
+                    <h3 className="font-extrabold text-sm text-slate-900">Thời khóa biểu</h3>
+                  </div>
+                  <div className="p-4">
+                    {selectedCourse ? renderTKB() : (
+                      <div className="py-12 flex flex-col items-center justify-center text-slate-400">
+                        <Calendar className="w-8 h-8 mb-2 opacity-30" />
+                        <p className="text-sm font-medium">Chưa chọn khóa học</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-2 flex flex-col min-w-0 bg-white">
+                  <div className="px-4 py-3.5 border-b border-slate-200 bg-slate-50/70 flex justify-between items-center">
+                    <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                      <Users className="w-4 h-4 text-indigo-600" />
+                      Danh sách Học viên
+                    </h3>
+                    <div className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                      Tổng: {students.length}
                     </div>
-                  )}
+                  </div>
+                  <div className="overflow-x-auto overflow-y-hidden bg-white">
+                    {students.length > 0 ? (
+                      <table className="w-full text-sm text-left text-slate-600">
+                        <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-3 w-14 text-center whitespace-nowrap">STT</th>
+                            <th className="px-4 py-3">Họ tên</th>
+                            <th className="px-4 py-3 whitespace-nowrap">Ngày sinh</th>
+                            <th className="px-4 py-3 whitespace-nowrap">CCCD</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {students.map((hv, idx) => (
+                            <tr key={idx} className="hover:bg-indigo-50/25 transition-colors bg-white">
+                              <td className="px-4 py-3 text-center text-slate-500 font-semibold whitespace-nowrap">{idx + 1}</td>
+                              <td className="px-4 py-3 font-bold text-slate-900">{hv.HoTen}</td>
+                              <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{hv.NgaySinh}</td>
+                              <td className="px-4 py-3 text-slate-600 font-mono text-xs whitespace-nowrap">{hv.CCCD}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <div className="py-16 flex flex-col items-center justify-center text-slate-400 bg-white">
+                        <Users className="w-10 h-10 mb-2.5 opacity-25 text-slate-500" />
+                        <p className="font-bold text-sm text-slate-600">Chưa có dữ liệu</p>
+                        <p className="text-xs mt-1 text-slate-400">Chọn khóa học để hiển thị danh sách</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-
           </div>
         </div>
       </div>

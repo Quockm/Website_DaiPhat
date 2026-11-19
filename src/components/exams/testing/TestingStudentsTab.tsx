@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Users, FileSpreadsheet, Trash2, CheckCircle2 } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Users, FileSpreadsheet, Trash2, CheckCircle2, Upload, CloudUpload, X, Search } from "lucide-react";
+import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
-import { getTestingStudents, unassignTestingExamDate } from "@/actions/testing/students.actions";
+import {
+  getTestingStudents,
+  unassignTestingExamDate,
+  importTestingExcelRows,
+} from "@/actions/testing/students.actions";
 import { getExamSchedules } from "@/actions/exam-schedules.actions";
 
 export function TestingStudentsTab() {
@@ -11,21 +16,27 @@ export function TestingStudentsTab() {
   const [schedules, setSchedules] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterDate, setFilterDate] = useState<string>("");
-  const [examMode, setExamMode] = useState<'OTO' | 'MOTO'>('OTO');
+  const [examMode, setExamMode] = useState<"OTO" | "MOTO">("OTO");
 
   const [searchTerm, setSearchTerm] = useState("");
   const [filterHang, setFilterHang] = useState("");
+  const [syncing, setSyncing] = useState(false);
+
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importTargetDate, setImportTargetDate] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadData = async () => {
     setLoading(true);
     const [resStudents, resSchedules] = await Promise.all([
       getTestingStudents(),
-      getExamSchedules('SH')
+      getExamSchedules("SH"),
     ]);
     if (resStudents.success) {
       setStudents(resStudents.data || []);
     } else {
-      alert("Lỗi tải sinh viên: " + resStudents.error);
+      alert("Lỗi tải học viên: " + resStudents.error);
     }
     if (resSchedules.success) {
       setSchedules(resSchedules.data || []);
@@ -34,8 +45,13 @@ export function TestingStudentsTab() {
   };
 
   const handleUnassign = async (cccd: string) => {
-    if (!confirm("Bạn có chắc muốn hủy lịch thi của học viên này? Học viên sẽ được đưa về Phòng chờ Xét duyệt.")) return;
-    
+    if (
+      !confirm(
+        "Bạn có chắc muốn hủy lịch thi của học viên này? Học viên sẽ được đưa về Phòng chờ Xét duyệt."
+      )
+    )
+      return;
+
     const res = await unassignTestingExamDate(cccd);
     if (res.success) {
       alert("Đã hủy lịch thi thành công!");
@@ -49,90 +65,231 @@ export function TestingStudentsTab() {
     loadData();
   }, []);
 
-  // Only consider students that have an exam_date
-  const assignedStudents = students.filter(st => st.exam_date);
-  
-  // Extract unique exam dates for filter
-  const examDates = Array.from(new Set(assignedStudents.map(s => s.exam_date)));
-  
-  // Default to first exam date if not set and dates exist
+  const assignedStudents = students.filter((st) => st.exam_date);
+  const examDates = Array.from(new Set(assignedStudents.map((s) => s.exam_date)));
+
   useEffect(() => {
     if (!filterDate && examDates.length > 0) {
       setFilterDate(examDates[0]);
+      setImportTargetDate(examDates[0]);
     }
   }, [examDates, filterDate]);
 
-  const filteredStudents = assignedStudents.filter(s => {
-    // Lọc theo chế độ
-    const h = (s.hang || '').trim().toUpperCase();
-    const isMoto = h.startsWith('A');
-    if (examMode === 'MOTO' && !isMoto) return false;
-    if (examMode === 'OTO' && isMoto) return false;
+  const filteredStudents = assignedStudents.filter((s) => {
+    const h = (s.hang || "").trim().toUpperCase();
+    const isMoto = h.startsWith("A");
+    if (examMode === "MOTO" && !isMoto) return false;
+    if (examMode === "OTO" && isMoto) return false;
     if (filterDate && s.exam_date !== filterDate) return false;
     if (filterHang && s.hang !== filterHang) return false;
     if (searchTerm) {
       const lower = searchTerm.toLowerCase();
-      if (!s.name?.toLowerCase().includes(lower) && !s.cccd?.toLowerCase().includes(lower)) return false;
+      const hit =
+        s.name?.toLowerCase().includes(lower) ||
+        s.cccd?.toLowerCase().includes(lower) ||
+        s.sbd?.toString().toLowerCase().includes(lower) ||
+        s.gv?.toLowerCase().includes(lower) ||
+        s.school?.toLowerCase().includes(lower);
+      if (!hit) return false;
     }
     return true;
   });
 
+  const handleExportExcel = () => {
+    if (filteredStudents.length === 0) {
+      alert("Không có học viên nào để xuất Excel!");
+      return;
+    }
+    const rows = filteredStudents.map((st, idx) => ({
+      STT: st.stt || idx + 1,
+      SBD: st.sbd || "",
+      CCCD: st.cccd || "",
+      "Họ và Tên": st.name || "",
+      "Ngày Sinh": st.dob || "",
+      Hạng: st.hang || "",
+      "Nội dung SH": st.ndsh || "",
+      "Giáo Viên": st.gv || "",
+      "Trường": st.school || "",
+      "Ghép / PET": st.ghep || st.pet || "",
+      "Ghi Chú": st.note || "",
+      "Ngày Thi": st.exam_date || "",
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "DS_Du_Thi_SH");
+    XLSX.writeFile(wb, `Danh_Sach_Du_Thi_SH_${examMode}_${filterDate || "TatCa"}.xlsx`);
+  };
+
+  const handleImportExcelFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImporting(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rawRows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" });
+
+      let headerIdx = 0;
+      for (let i = 0; i < Math.min(15, rawRows.length); i++) {
+        const joined = (rawRows[i] || []).map((c) => String(c || "").toUpperCase()).join(" ");
+        if (joined.includes("CCCD") || joined.includes("CMND") || joined.includes("CHỨNG MINH") || joined.includes("SBD")) {
+          headerIdx = i;
+          break;
+        }
+      }
+
+      const headers = (rawRows[headerIdx] || []).map((h) => String(h || "").toUpperCase().trim());
+      const findCol = (preds: string[]) =>
+        headers.findIndex((h) => preds.some((p) => h.includes(p)));
+
+      const iStt = findCol(["STT"]);
+      const iSbd = findCol(["SBD", "SỐ BÁO DANH", "SO BAO DANH", "BÁO DANH"]);
+      const iName = headers.findIndex((h) => (h.includes("HỌ TÊN") || h.includes("HỌ VÀ TÊN") || h.includes("TÊN")) && !h.includes("TRƯỜNG"));
+      const iDob = findCol(["NGÀY SINH", "SINH", "NS"]);
+      const iCccd = findCol(["CCCD", "CMND", "CHỨNG MINH", "CĂN CƯỚC"]);
+      const iHang = findCol(["HẠNG", "HANG"]);
+      const iNdsh = findCol(["NĐSH", "NDSH", "NỘI DUNG", "NOI DUNG"]);
+      const iSchool = findCol(["TRƯỜNG", "TRUONG"]);
+      const iGv = findCol(["GV", "GIÁO VIÊN", "GIAO VIEN"]);
+      const iGhep = findCol(["GHÉP", "GHEP"]);
+      const iPet = findCol(["PET", "GPLX"]);
+      const iNote = findCol(["GHI CHÚ", "GHI CHU", "NOTE"]);
+      const iExamDate = findCol(["NGÀY THI", "NGAY THI", "NGÀY SH"]);
+      const iMaDk = findCol(["MÃ ĐK", "MA DK", "MÃ HỌC VIÊN"]);
+
+      const parsed: any[] = [];
+      for (let i = headerIdx + 1; i < rawRows.length; i++) {
+        const r = rawRows[i];
+        if (!r || r.length === 0) continue;
+        const cccd = iCccd !== -1 ? String(r[iCccd] || "").trim() : "";
+        if (!cccd) continue;
+
+        parsed.push({
+          stt: iStt !== -1 ? r[iStt] : "",
+          sbd: iSbd !== -1 ? r[iSbd] : "",
+          name: iName !== -1 ? r[iName] : "",
+          dob: iDob !== -1 ? r[iDob] : "",
+          cccd,
+          hang: iHang !== -1 ? r[iHang] : "",
+          ndsh: iNdsh !== -1 ? r[iNdsh] : "",
+          school: iSchool !== -1 ? r[iSchool] : "",
+          gv: iGv !== -1 ? r[iGv] : "",
+          ghep: iGhep !== -1 ? r[iGhep] : "",
+          pet: iPet !== -1 ? r[iPet] : "",
+          note: iNote !== -1 ? r[iNote] : "",
+          ma_dk: iMaDk !== -1 ? r[iMaDk] : "",
+          exam_date: iExamDate !== -1 && r[iExamDate] ? r[iExamDate] : importTargetDate || filterDate,
+        });
+      }
+
+      if (parsed.length === 0) {
+        alert("Không đọc được học viên nào có cột CCCD/CMND hợp lệ trong file Excel!");
+        return;
+      }
+
+      const res = await importTestingExcelRows(parsed, importTargetDate || filterDate);
+      if (res.success) {
+        alert(res.message);
+        setShowImportModal(false);
+        await loadData();
+      } else {
+        alert("Lỗi import: " + res.error);
+      }
+    } catch (err: any) {
+      alert("Lỗi đọc file Excel: " + err?.message);
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleSyncToSheet = async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/testing/gs-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ examDate: filterDate || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || "Đồng bộ thất bại");
+      alert(data.message || "Đã đồng bộ lên Google Sheet!");
+    } catch (err: any) {
+      alert("Lỗi đồng bộ Google Sheet: " + err?.message);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-4">
-        
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
+    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden min-w-0">
+      <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col gap-4">
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
               <Users className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-bold text-slate-800">Danh sách Học viên Dự thi Sát hạch</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg font-extrabold text-slate-900 leading-snug">Danh sách Học viên Dự thi Sát hạch</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Tổng hiển thị: <strong className="text-slate-700">{filteredStudents.length}</strong> học viên
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex flex-wrap bg-slate-200/60 p-1 rounded-xl border border-slate-200 gap-1">
               <button
-                onClick={() => setExamMode('OTO')}
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                  examMode === 'OTO' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                type="button"
+                onClick={() => setExamMode("OTO")}
+                className={`px-3.5 py-1.5 text-xs sm:text-sm font-bold rounded-lg transition-all cursor-pointer ${
+                  examMode === "OTO" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 Ô tô
               </button>
               <button
-                onClick={() => setExamMode('MOTO')}
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                  examMode === 'MOTO' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                type="button"
+                onClick={() => setExamMode("MOTO")}
+                className={`px-3.5 py-1.5 text-xs sm:text-sm font-bold rounded-lg transition-all cursor-pointer ${
+                  examMode === "MOTO" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 Mô tô (A1, A)
               </button>
             </div>
-            <Button onClick={loadData} variant="outline" size="sm">Tải lại</Button>
+            <Button onClick={loadData} variant="outline" size="sm" className="bg-white rounded-lg">
+              Tải lại
+            </Button>
           </div>
         </div>
-        
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <input 
-              type="text" 
-              placeholder="Tìm tên, CCCD..." 
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              className="h-10 px-3 py-2 rounded-md border border-slate-300 bg-white w-full sm:w-64"
-            />
-            <select 
-              className="h-10 px-3 py-2 rounded-md border border-slate-300 bg-white min-w-[120px]"
+
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-3 border-t border-slate-200/80">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Tìm tên, SBD, CCCD, GV..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-white w-full text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <select
+              className="h-9 px-3 rounded-lg border border-slate-200 bg-white w-full sm:w-auto text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               value={filterHang}
-              onChange={e => setFilterHang(e.target.value)}
+              onChange={(e) => setFilterHang(e.target.value)}
             >
               <option value="">Tất cả hạng</option>
-              {examMode === 'MOTO' ? (
+              {examMode === "MOTO" ? (
                 <>
                   <option value="A1">Hạng A1</option>
                   <option value="A">Hạng A</option>
                 </>
               ) : (
                 <>
+                  <option value="B">Hạng B</option>
                   <option value="B-TD">Hạng B-TD</option>
                   <option value="B-SS">Hạng B-SS</option>
                   <option value="C1">Hạng C1</option>
@@ -142,96 +299,222 @@ export function TestingStudentsTab() {
                 </>
               )}
             </select>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <select 
-              className="h-10 px-3 py-2 rounded-md border border-slate-300 bg-white min-w-[200px]"
+            <select
+              className="h-9 px-3 rounded-lg border border-slate-200 bg-white w-full sm:w-auto text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               value={filterDate}
-              onChange={e => setFilterDate(e.target.value)}
+              onChange={(e) => setFilterDate(e.target.value)}
             >
               <option value="">Tất cả ngày thi</option>
-              {examDates.map(date => {
-                const scheduleInfo = schedules.find(s => s.exam_date === date);
+              {examDates.map((date) => {
+                const scheduleInfo = schedules.find((s) => s.exam_date === date);
                 return (
                   <option key={date as string} value={date as string}>
-                    {date as string} {scheduleInfo?.title ? `- ${scheduleInfo.title}` : ''}
+                    {date as string} {scheduleInfo?.title ? `- ${scheduleInfo.title}` : ""}
                   </option>
                 );
               })}
             </select>
-            <Button className="bg-emerald-600 hover:bg-emerald-700 flex items-center gap-2 h-10">
-              <FileSpreadsheet className="w-4 h-4" /> Xuất Excel
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setImportTargetDate(filterDate || (schedules[0]?.exam_date ?? ""));
+                setShowImportModal(true);
+              }}
+              className="gap-1.5 bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-bold rounded-lg"
+            >
+              <Upload className="w-4 h-4 shrink-0" /> Nhập SBD / DS Excel
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleSyncToSheet}
+              disabled={syncing}
+              className="gap-1.5 bg-white border-sky-200 text-sky-700 hover:bg-sky-50 font-bold rounded-lg"
+            >
+              <CloudUpload className="w-4 h-4 shrink-0" /> {syncing ? "Đang đồng bộ..." : "Đồng bộ Sheet Giám sát"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleExportExcel}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs rounded-lg gap-1.5"
+            >
+              <FileSpreadsheet className="w-4 h-4 shrink-0" /> Xuất Excel
             </Button>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="overflow-x-auto max-h-[600px]">
-          <table className="w-full text-sm text-left">
-            <thead className="text-xs text-slate-600 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm">
+      <div className="overflow-x-auto overflow-y-hidden bg-white">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th className="px-3.5 py-3.5 w-14 text-center whitespace-nowrap">STT</th>
+              <th className="px-3.5 py-3.5 w-20 text-center whitespace-nowrap">SBD</th>
+              <th className="px-3.5 py-3.5 whitespace-nowrap">CCCD</th>
+              <th className="px-3.5 py-3.5">Họ và tên</th>
+              <th className="px-3.5 py-3.5 whitespace-nowrap">Ngày sinh</th>
+              <th className="px-3.5 py-3.5 text-center whitespace-nowrap">Hạng</th>
+              <th className="px-3.5 py-3.5 whitespace-nowrap">Nội dung SH</th>
+              <th className="px-3.5 py-3.5">Giáo viên</th>
+              <th className="px-3.5 py-3.5">Trường</th>
+              <th className="px-3.5 py-3.5 text-center whitespace-nowrap">Loại</th>
+              <th className="px-3.5 py-3.5 text-center whitespace-nowrap">Đ.Kiện</th>
+              <th className="px-3.5 py-3.5 text-center whitespace-nowrap">Hành động</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
               <tr>
-                <th className="px-4 py-3 w-16 text-center">STT</th>
-                <th className="px-4 py-3">CCCD</th>
-                <th className="px-4 py-3">Khóa</th>
-                <th className="px-4 py-3">Họ và tên</th>
-                <th className="px-4 py-3">Ngày sinh</th>
-                <th className="px-4 py-3">Hạng</th>
-                <th className="px-4 py-3 text-center">Loại</th>
-                <th className="px-4 py-3 text-center">Điều kiện</th>
-                <th className="px-4 py-3 text-center">Hành động</th>
+                <td colSpan={12} className="text-center py-8 text-slate-500">
+                  Đang tải dữ liệu...
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr><td colSpan={9} className="text-center py-8 text-slate-500">Đang tải dữ liệu...</td></tr>
-              ) : filteredStudents.length === 0 ? (
-                <tr><td colSpan={9} className="text-center py-8 text-slate-500">Chưa có dữ liệu học viên</td></tr>
-              ) : (
-                filteredStudents.map((st, i) => {
-                  const isEligible = true;
-                  return (
-                    <tr key={st.cccd} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-4 py-3 font-medium text-slate-600 text-center">{st.stt || (i + 1)}</td>
-                      <td className="px-4 py-3 font-mono text-xs">{st.cccd}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-700">{st.khoa || '-'}</td>
-                      <td className="px-4 py-3 font-bold text-slate-800">{st.name}</td>
-                      <td className="px-4 py-3">{st.dob}</td>
-                      <td className="px-4 py-3 font-bold text-indigo-600">{st.hang}</td>
-                      <td className="px-4 py-3 text-center">
-                        {st.is_retake ? (
-                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-orange-100 text-orange-700">Thi lại</span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">Mới</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        {isEligible ? (
-                          <CheckCircle2 className="w-5 h-5 text-emerald-500 mx-auto" />
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-800">Chưa đủ</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => handleUnassign(st.cccd)}
-                          className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-8 px-2"
-                          title="Hủy lịch thi"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+            ) : filteredStudents.length === 0 ? (
+              <tr>
+                <td colSpan={12} className="text-center py-8 text-slate-500">
+                  Chưa có dữ liệu học viên
+                </td>
+              </tr>
+            ) : (
+              filteredStudents.map((st, i) => {
+                const isRetake =
+                  Boolean(st.is_retake) ||
+                  (st.ndsh || "").toLowerCase().includes("lại") ||
+                  (st.ndsh || "").toLowerCase().includes("vắng") ||
+                  (st.ndsh || "").toLowerCase().includes("rớt");
+                return (
+                  <tr key={st.cccd} className="hover:bg-indigo-50/25 transition-colors">
+                    <td className="px-3.5 py-3 font-medium text-slate-600 text-center whitespace-nowrap">{st.stt || i + 1}</td>
+                    <td className="px-3.5 py-3 font-bold text-indigo-700 text-center whitespace-nowrap">{st.sbd || "-"}</td>
+                    <td className="px-3.5 py-3 font-mono text-xs whitespace-nowrap">{st.cccd}</td>
+                    <td className="px-3.5 py-3 font-bold text-slate-800">{st.name}</td>
+                    <td className="px-3.5 py-3 whitespace-nowrap">{st.dob}</td>
+                    <td className="px-3.5 py-3 font-bold text-indigo-600 text-center whitespace-nowrap">{st.hang}</td>
+                    <td className="px-3.5 py-3 text-slate-700 whitespace-nowrap">{st.ndsh || "-"}</td>
+                    <td className="px-3.5 py-3 text-slate-600">{st.gv || "-"}</td>
+                    <td className="px-3.5 py-3 text-slate-600 text-xs">{st.school || "-"}</td>
+                    <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                      {isRetake ? (
+                        <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-700 whitespace-nowrap">
+                          Thi lại
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 whitespace-nowrap">
+                          Mới
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 mx-auto" />
+                    </td>
+                    <td className="px-3.5 py-3 text-center whitespace-nowrap">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleUnassign(st.cccd)}
+                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-8 px-2"
+                        title="Hủy lịch thi"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
       </div>
+
+      {/* Modal: Nhập / Cập nhật SBD & DS từ Excel */}
+      {showImportModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4"
+          onClick={() => setShowImportModal(false)}
+        >
+          <div
+            className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <Upload className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800 leading-snug">
+                  Nhập / Cập nhật SBD &amp; DS dự thi
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors shrink-0 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 bg-white space-y-4 text-sm">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1.5">
+                  Ngày thi mặc định (nếu file Excel không có cột Ngày thi)
+                </label>
+                <select
+                  value={importTargetDate}
+                  onChange={(e) => setImportTargetDate(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="">-- Giữ nguyên ngày thi trong DB/Excel --</option>
+                  {schedules.map((s) => (
+                    <option key={s.id} value={s.exam_date}>
+                      {s.exam_date} - {s.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-600 space-y-1">
+                <p className="font-bold text-slate-700">Các cột được tự động nhận diện theo tiêu đề:</p>
+                <p>STT, SBD (Số báo danh), CCCD/CMND, Họ Tên, Ngày Sinh, Hạng, NĐSH (Nội dung SH), Trường, GV, Ghép, PET, Ghi Chú, Ngày Thi.</p>
+              </div>
+
+              <label
+                className={`flex flex-col items-center justify-center gap-2 border-2 border-dashed rounded-xl p-6 cursor-pointer transition-colors ${
+                  importing
+                    ? "border-slate-300 bg-slate-100 text-slate-400 cursor-wait"
+                    : "border-indigo-300 bg-indigo-50/40 hover:bg-indigo-50 text-indigo-700"
+                }`}
+              >
+                <FileSpreadsheet className="w-8 h-8" />
+                <span className="font-bold">
+                  {importing ? "Đang đọc và cập nhật vào SQL Server..." : "Chọn file Excel (.xlsx, .xls)"}
+                </span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={handleImportExcelFile}
+                  disabled={importing}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5">
+              <Button type="button" variant="outline" onClick={() => setShowImportModal(false)} className="bg-white rounded-lg">
+                Đóng
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

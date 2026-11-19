@@ -125,10 +125,10 @@ export default function AssignmentsClient({
   });
 
   return (
-    <div className="space-y-6 h-[calc(100vh-120px)] flex flex-col">
+    <div className="space-y-5 w-full min-w-0">
       <div className="flex items-center justify-between gap-4">
-        <Link href="/courses" className="flex-shrink-0 p-2 hover:bg-slate-200 rounded-full transition-colors text-slate-600">
-          <ArrowLeft className="w-5 h-5" />
+        <Link href="/courses" className="shrink-0 p-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors text-slate-600 shadow-xs">
+          <ArrowLeft className="w-4 h-4" />
         </Link>
         
         <select
@@ -139,32 +139,32 @@ export default function AssignmentsClient({
             if (firstFilteredCourse) handleSelectCourse(firstFilteredCourse);
             else setSelectedCourse(null);
           }}
-          className="px-4 py-2 border border-slate-300 rounded-xl text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm"
+          className="h-9 px-3 border border-slate-200 rounded-lg text-sm font-bold bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-xs"
         >
           <option value="Đại Phát">Trung tâm Đại Phát</option>
           <option value="Tiến Thành">Trung tâm Tiến Thành</option>
         </select>
       </div>
 
-      <div className="flex gap-6 flex-1 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         {/* Left Column: Courses */}
-        <Card className="w-1/3 bg-white shadow-sm border-slate-200 flex flex-col">
-          <CardHeader className="bg-slate-50/80 border-b border-slate-100 py-4 shrink-0">
-            <CardTitle className="text-sm font-bold text-slate-700 uppercase">1. Chọn Khóa Học</CardTitle>
-            <div className="relative mt-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 space-y-3">
+            <h2 className="text-base font-extrabold text-slate-900">1. Chọn Khóa Học</h2>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input 
                 type="text" 
                 placeholder="Tìm mã/tên khóa..." 
-                className="pl-9 pr-4 py-2 w-full border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" 
+                className="h-9 pl-9 pr-4 w-full border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" 
                 value={courseSearch}
                 onChange={e => setCourseSearch(e.target.value)}
               />
             </div>
-          </CardHeader>
-          <CardContent className="p-4 overflow-y-auto custom-scrollbar flex-1 space-y-2">
+          </div>
+          <div className="p-4 max-h-[620px] overflow-y-auto space-y-2 bg-white">
             {filteredCourses.length === 0 ? (
-               <div className="text-center text-slate-500 py-4 text-sm font-medium">Không tìm thấy khóa học</div>
+               <div className="text-center text-slate-500 py-6 text-sm font-medium">Không tìm thấy khóa học</div>
             ) : filteredCourses.map(course => {
               const countT = teachers.filter(t => t.khoas.includes(course.id)).length;
               const countC = cars.filter(c => c.khoas.includes(course.id)).length;
@@ -172,70 +172,79 @@ export default function AssignmentsClient({
                 <div 
                   key={course.id} 
                   onClick={() => handleSelectCourse(course)}
-                  className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${selectedCourse?.id === course.id ? 'border-indigo-600 bg-indigo-50 shadow-sm' : 'border-slate-100 hover:border-indigo-300'}`}
+                  className={`p-3 rounded-lg border cursor-pointer transition-all ${selectedCourse?.id === course.id ? 'border-indigo-600 bg-indigo-50/70 shadow-xs' : 'border-slate-200 hover:border-indigo-300 hover:bg-slate-50/60'}`}
                 >
-                  <div className="font-extrabold text-slate-800 text-sm">[{course.id}]</div>
-                  <div className="font-semibold text-slate-600 text-sm mt-1">{course.name}</div>
-                  <div className="flex justify-between items-center mt-2 text-xs font-bold border-t border-slate-200 pt-2">
-                    <span className="text-slate-500">Hạng: {course.type}</span>
-                    <span className="text-red-600">HV: {course.hv}</span>
-                    <span className="text-indigo-600">GV: {countT}</span>
-                    <span className="text-orange-600">Xe: {countC}</span>
+                  <div className="font-extrabold text-slate-900 text-sm whitespace-nowrap">[{course.id}]</div>
+                  <div className="font-semibold text-slate-600 text-sm mt-0.5">{course.name}</div>
+                  <div className="flex flex-wrap justify-between items-center gap-2 mt-2 text-xs font-bold border-t border-slate-200/80 pt-2">
+                    <span className="text-slate-500 whitespace-nowrap">Hạng: {course.type}</span>
+                    <span className="text-rose-600 whitespace-nowrap">HV: {course.hv}</span>
+                    <span className="text-indigo-600 whitespace-nowrap">GV: {countT}</span>
+                    <span className="text-slate-700 whitespace-nowrap">Xe: {countC}</span>
                   </div>
                 </div>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
         {/* Right Column: Assignment Details */}
-        <Card className="flex-1 bg-white shadow-sm border-slate-200 flex flex-col">
-          <CardHeader className="bg-slate-50/80 border-b border-slate-100 py-4 shrink-0 flex flex-row justify-between items-center">
-            <CardTitle className="text-sm font-bold text-slate-700 uppercase">
-              2. Chi Tiết Phân Công: {selectedCourse ? selectedCourse.name : 'Chưa chọn'}
-            </CardTitle>
+        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <Users className="h-5 w-5" />
+              </div>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                2. Chi Tiết Phân Công: {selectedCourse ? selectedCourse.name : 'Chưa chọn'}
+              </h2>
+            </div>
             <button 
               onClick={handleSave}
               disabled={isPending || !selectedCourse}
-              className={`px-6 py-2 rounded-lg font-bold transition-colors shadow-sm flex items-center gap-2 ${saveSuccess ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed'}`}
+              className={`h-9 px-4 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs flex items-center justify-center gap-2 shrink-0 whitespace-nowrap ${saveSuccess ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed'}`}
             >
               {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
               {saveSuccess ? 'Đã Lưu Thành Công!' : 'Lưu Phân Công'}
             </button>
-          </CardHeader>
-          <CardContent className="p-0 flex-1 flex min-h-0">
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
             {/* Teachers List */}
-            <div className="w-1/2 border-r border-slate-200 flex flex-col">
-              <div className="bg-blue-50 text-blue-800 font-bold p-3 border-b border-slate-200 flex justify-between items-center">
-                <span className="flex items-center gap-2"><Users className="w-4 h-4" /> GIÁO VIÊN</span>
-                <span className="bg-white px-2 py-0.5 rounded-full text-xs shadow-sm">{selectedTeacherIds.length} Đã chọn</span>
+            <div className="flex flex-col bg-white min-w-0">
+              <div className="bg-slate-50 text-slate-800 text-xs font-bold uppercase tracking-wider px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+                <span className="flex items-center gap-2 whitespace-nowrap"><Users className="w-4 h-4 text-indigo-600" /> Giáo viên</span>
+                <span className="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap">{selectedTeacherIds.length} Đã chọn</span>
               </div>
-              <div className="p-3 border-b border-slate-200 shrink-0">
-                <input 
-                  type="text" 
-                  placeholder="Tìm GV..." 
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-indigo-500" 
-                  value={teacherSearch}
-                  onChange={e => setTeacherSearch(e.target.value)}
-                />
+              <div className="p-3 border-b border-slate-200 bg-white">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input 
+                    type="text" 
+                    placeholder="Tìm GV..." 
+                    className="h-9 pl-9 pr-4 w-full border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" 
+                    value={teacherSearch}
+                    onChange={e => setTeacherSearch(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="overflow-y-auto custom-scrollbar flex-1 p-2 space-y-1">
+              <div className="max-h-[500px] overflow-y-auto p-3 space-y-1.5">
                 {filteredTeachers.map(gv => {
                   const isChecked = selectedTeacherIds.includes(gv.id);
                   const isAssignedElsewhere = gv.khoas.some(k => k !== selectedCourse?.id);
                   return (
-                    <label key={gv.id} className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${isChecked ? 'bg-indigo-50 border-indigo-200 shadow-sm' : 'hover:bg-slate-50 border-transparent hover:border-slate-200'}`}>
+                    <label key={gv.id} className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${isChecked ? 'bg-indigo-50/70 border-indigo-200 shadow-xs' : 'bg-white hover:bg-indigo-50/25 border-slate-200/70 hover:border-slate-300'}`}>
                       <input 
                         type="checkbox" 
                         checked={isChecked}
                         onChange={() => toggleTeacher(gv.id)}
                         disabled={!selectedCourse}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600" 
+                        className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600 shrink-0" 
                       />
-                      <div className="flex-1">
-                        <div className="font-bold text-slate-800 flex justify-between">
-                          <span>{gv.name}</span>
-                          <span className="text-xs font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">{gv.type}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-bold text-slate-800 text-sm flex items-center justify-between gap-2">
+                          <span className="truncate">{gv.name}</span>
+                          <span className="text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">{gv.type}</span>
                         </div>
                         {isAssignedElsewhere && !isChecked && (
                            <div className="text-xs font-semibold text-amber-600 mt-1">Đang dạy: {gv.khoas.join(', ')}</div>
@@ -251,43 +260,46 @@ export default function AssignmentsClient({
             </div>
 
             {/* Cars List */}
-            <div className="w-1/2 flex flex-col bg-slate-50">
-              <div className="bg-orange-50 text-orange-800 font-bold p-3 border-b border-slate-200 flex justify-between items-center">
-                <span className="flex items-center gap-2"><Car className="w-4 h-4" /> XE TẬP LÁI</span>
-                <span className="bg-white px-2 py-0.5 rounded-full text-xs shadow-sm">{selectedCarIds.length} Đã chọn</span>
+            <div className="flex flex-col bg-white min-w-0">
+              <div className="bg-slate-50 text-slate-800 text-xs font-bold uppercase tracking-wider px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+                <span className="flex items-center gap-2 whitespace-nowrap"><Car className="w-4 h-4 text-indigo-600" /> Xe tập lái</span>
+                <span className="bg-indigo-50 text-indigo-700 border border-indigo-100 px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap">{selectedCarIds.length} Đã chọn</span>
               </div>
-              <div className="p-3 border-b border-slate-200 shrink-0 bg-white">
-                <input 
-                  type="text" 
-                  placeholder="Tìm Xe..." 
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-indigo-500" 
-                  value={carSearch}
-                  onChange={e => setCarSearch(e.target.value)}
-                />
+              <div className="p-3 border-b border-slate-200 bg-white">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input 
+                    type="text" 
+                    placeholder="Tìm Xe..." 
+                    className="h-9 pl-9 pr-4 w-full border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" 
+                    value={carSearch}
+                    onChange={e => setCarSearch(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="overflow-y-auto custom-scrollbar flex-1 p-2 space-y-1">
+              <div className="max-h-[500px] overflow-y-auto p-3 space-y-1.5">
                 {filteredCars.map(xe => {
                   const isChecked = selectedCarIds.includes(xe.id);
                   const isAssignedElsewhere = xe.khoas.some(k => k !== selectedCourse?.id);
                   return (
-                    <label key={xe.id} className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all shadow-sm ${isChecked ? 'bg-orange-50 border-orange-200' : 'bg-white border-slate-200 hover:border-orange-300'}`}>
+                    <label key={xe.id} className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all ${isChecked ? 'bg-indigo-50/70 border-indigo-200 shadow-xs' : 'bg-white hover:bg-indigo-50/25 border-slate-200/70 hover:border-slate-300'}`}>
                       <input 
                         type="checkbox" 
                         checked={isChecked}
                         onChange={() => toggleCar(xe.id)}
                         disabled={!selectedCourse}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-600" 
+                        className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600 shrink-0" 
                       />
-                      <div className="flex-1">
-                        <div className="font-extrabold text-red-700 text-sm flex justify-between">
-                          <span>{xe.id}</span>
-                          <span className="text-xs font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">{xe.type}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-extrabold text-slate-900 text-sm flex items-center justify-between gap-2">
+                          <span className="whitespace-nowrap">{xe.id}</span>
+                          <span className="text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">{xe.type}</span>
                         </div>
                         {isAssignedElsewhere && !isChecked && (
                            <div className="text-xs font-semibold text-amber-600 mt-1">Đang gắn: {xe.khoas.join(', ')}</div>
                         )}
                         {isChecked && (
-                           <div className="text-xs font-bold text-orange-600 mt-1">Sẽ gắn: {[...new Set([...xe.khoas, selectedCourse?.id])].filter(Boolean).join(', ')}</div>
+                           <div className="text-xs font-bold text-indigo-600 mt-1">Sẽ gắn: {[...new Set([...xe.khoas, selectedCourse?.id])].filter(Boolean).join(', ')}</div>
                         )}
                       </div>
                     </label>
@@ -295,13 +307,13 @@ export default function AssignmentsClient({
                 })}
               </div>
             </div>
-          </CardContent>
+          </div>
           {selectedCourse && (
-            <div className="p-3 bg-amber-50 border-t border-amber-200 flex items-center gap-2 text-sm font-bold text-amber-800">
-              <AlertCircle className="w-4 h-4" /> Khóa {selectedCourse.id} có {selectedCourse.hv} học viên. Đã chọn {selectedTeacherIds.length} GV và {selectedCarIds.length} Xe.
+            <div className="px-4 py-3 bg-amber-50/80 border-t border-amber-200 flex items-center gap-2 text-xs sm:text-sm font-bold text-amber-800">
+              <AlertCircle className="w-4 h-4 shrink-0" /> Khóa <span className="whitespace-nowrap">{selectedCourse.id}</span> có {selectedCourse.hv} học viên. Đã chọn {selectedTeacherIds.length} GV và {selectedCarIds.length} Xe.
             </div>
           )}
-        </Card>
+        </div>
       </div>
     </div>
   );

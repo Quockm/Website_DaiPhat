@@ -124,128 +124,145 @@ export default function ConfigClient({ initialConfig }: { initialConfig: any }) 
   };
 
   return (
-    <div className="space-y-6">
-      <Card className="shadow-md border-slate-200">
-        <CardHeader className="bg-slate-50 border-b border-slate-100">
-          <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <Key className="w-5 h-5 text-indigo-600" />
-            Thông số Xác thực & Token
-          </CardTitle>
-          <CardDescription>Bạn có thể lấy các thông số này tại Zalo Developer (ứng dụng Zalo Mini App / Zalo OA).</CardDescription>
-        </CardHeader>
-        <CardContent className="p-6 space-y-4">
+    <div className="space-y-5 w-full min-w-0">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <Key className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">Thông số Xác thực & Token</h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Bạn có thể lấy các thông số này tại Zalo Developer (ứng dụng Zalo Mini App / Zalo OA).</p>
+            </div>
+          </div>
+
+          <button 
+            onClick={handleSave} 
+            disabled={loading}
+            className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs sm:text-sm font-bold rounded-lg flex items-center gap-2 shadow-xs transition-colors whitespace-nowrap"
+          >
+            <Save className="w-4 h-4" />
+            {loading ? "Đang lưu..." : "Lưu Cấu Hình"}
+          </button>
+        </div>
+        <div className="p-6 bg-white space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-700">App ID</label>
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-slate-700 block">App ID</label>
               <input 
                 name="AppID" value={config.AppID} onChange={handleChange} 
-                className="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
+                className="w-full h-10 px-3.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
                 placeholder="VD: 19827391823719"
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-700">Secret Key</label>
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-slate-700 block">Secret Key</label>
               <input 
                 type="password" name="SecretKey" value={config.SecretKey} onChange={handleChange} 
-                className="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
+                className="w-full h-10 px-3.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
               />
             </div>
-            <div className="space-y-2 md:col-span-2">
-              <label className="text-sm font-semibold text-slate-700 flex justify-between">
+            <div className="space-y-1.5 md:col-span-2">
+              <label className="text-sm font-bold text-slate-700 flex justify-between">
                 <span>Refresh Token (Cần để lấy Access Token tự động)</span>
               </label>
               <input 
                 name="RefreshToken" value={config.RefreshToken} onChange={handleChange} 
-                className="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
+                className="w-full h-10 px-3.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
               />
             </div>
-            <div className="space-y-2 md:col-span-2">
-              <label className="text-sm font-semibold text-slate-700 flex justify-between">
+            <div className="space-y-1.5 md:col-span-2">
+              <label className="text-sm font-bold text-slate-700 flex flex-wrap justify-between gap-2">
                 <span>Access Token (Dùng để gọi API, sống trong 24h)</span>
-                {initialConfig?.LastRefresh && <span className="text-indigo-600 font-medium">Làm mới lần cuối: {new Date(initialConfig.LastRefresh).toLocaleString('vi-VN')}</span>}
+                {initialConfig?.LastRefresh && <span className="text-xs sm:text-sm text-indigo-600 font-semibold whitespace-nowrap">Làm mới lần cuối: {new Date(initialConfig.LastRefresh).toLocaleString('vi-VN')}</span>}
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2.5">
                 <input 
                   name="AccessToken" value={config.AccessToken} onChange={handleChange} 
-                  className="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
+                  className="w-full h-10 px-3.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
                 />
-                <button 
-                  onClick={handleRefresh}
-                  disabled={refreshing}
-                  className="shrink-0 px-4 py-2 bg-indigo-100 text-indigo-700 font-bold rounded-lg flex items-center gap-2 hover:bg-indigo-200 transition-colors"
-                >
-                  <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-                  Lấy Token Mới
-                </button>
-                <button 
-                  onClick={handleCheckConnection}
-                  disabled={checking}
-                  className="shrink-0 px-4 py-2 bg-emerald-100 text-emerald-700 font-bold rounded-lg flex items-center gap-2 hover:bg-emerald-200 transition-colors"
-                >
-                  <Activity className={`w-4 h-4 ${checking ? "animate-pulse" : ""}`} />
-                  Kiểm tra kết nối
-                </button>
+                <div className="flex gap-2 shrink-0">
+                  <button 
+                    onClick={handleRefresh}
+                    disabled={refreshing}
+                    className="h-10 px-4 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs sm:text-sm font-bold rounded-lg flex items-center gap-2 hover:bg-indigo-100 transition-colors whitespace-nowrap"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+                    Lấy Token Mới
+                  </button>
+                  <button 
+                    onClick={handleCheckConnection}
+                    disabled={checking}
+                    className="h-10 px-4 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs sm:text-sm font-bold rounded-lg flex items-center gap-2 hover:bg-emerald-100 transition-colors whitespace-nowrap"
+                  >
+                    <Activity className={`w-4 h-4 ${checking ? "animate-pulse" : ""}`} />
+                    Kiểm tra kết nối
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <Card className="shadow-md border-slate-200">
-        <CardHeader className="bg-slate-50 border-b border-slate-100">
-          <CardTitle className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <LinkIcon className="w-5 h-5 text-indigo-600" />
-            Cấu hình Mẫu ZNS (Template ID)
-          </CardTitle>
-          <CardDescription>Điền ID của các Mẫu ZNS đã được Zalo duyệt tương ứng cho từng loại khóa học.</CardDescription>
-        </CardHeader>
-        <CardContent className="p-6 space-y-4">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex items-center gap-2.5">
+          <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+            <LinkIcon className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900">Cấu hình Mẫu ZNS (Template ID)</h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Điền ID của các Mẫu ZNS đã được Zalo duyệt tương ứng cho từng loại khóa học.</p>
+          </div>
+        </div>
+        <div className="p-6 bg-white space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-700">Mẫu dành cho MOTO (VD: 587059)</label>
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-slate-700 block">Mẫu dành cho MOTO (VD: 587059)</label>
               <div className="flex gap-2">
                 <input 
                   name="TemplateID_Moto" value={config.TemplateID_Moto} onChange={handleChange} 
-                  className="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
+                  className="w-full h-10 px-3.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
                 />
                 <button 
                   onClick={() => handleCheckTemplate(config.TemplateID_Moto)}
                   disabled={checking}
-                  className="shrink-0 px-3 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg flex items-center gap-1 hover:bg-slate-200 transition-colors"
+                  className="shrink-0 h-10 px-3 bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded-lg flex items-center gap-1 hover:bg-slate-200 transition-colors"
                   title="Kiểm tra ID Mẫu"
                 >
                   <FileCheck className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-700">Mẫu dành cho OTO - GĐ1 (Lý thuyết)</label>
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-slate-700 block">Mẫu dành cho OTO - GĐ1 (Lý thuyết)</label>
               <div className="flex gap-2">
                 <input 
                   name="TemplateID_Oto" value={config.TemplateID_Oto} onChange={handleChange} 
-                  className="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
+                  className="w-full h-10 px-3.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
                 />
                 <button 
                   onClick={() => handleCheckTemplate(config.TemplateID_Oto)}
                   disabled={checking}
-                  className="shrink-0 px-3 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg flex items-center gap-1 hover:bg-slate-200 transition-colors"
+                  className="shrink-0 h-10 px-3 bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded-lg flex items-center gap-1 hover:bg-slate-200 transition-colors"
                   title="Kiểm tra ID Mẫu"
                 >
                   <FileCheck className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-700">Mẫu dành cho OTO - GĐ2 (Thực hành)</label>
+            <div className="space-y-1.5">
+              <label className="text-sm font-bold text-slate-700 block">Mẫu dành cho OTO - GĐ2 (Thực hành)</label>
               <div className="flex gap-2">
                 <input 
                   name="TemplateID_Oto_Stage2" value={config.TemplateID_Oto_Stage2} onChange={handleChange} 
-                  className="w-full p-2.5 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
+                  className="w-full h-10 px-3.5 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-sm" 
                 />
                 <button 
                   onClick={() => handleCheckTemplate(config.TemplateID_Oto_Stage2)}
                   disabled={checking}
-                  className="shrink-0 px-3 py-2 bg-slate-100 text-slate-700 font-bold rounded-lg flex items-center gap-1 hover:bg-slate-200 transition-colors"
+                  className="shrink-0 h-10 px-3 bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded-lg flex items-center gap-1 hover:bg-slate-200 transition-colors"
                   title="Kiểm tra ID Mẫu"
                 >
                   <FileCheck className="w-4 h-4" />
@@ -253,16 +270,16 @@ export default function ConfigClient({ initialConfig }: { initialConfig: any }) 
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <div className="flex justify-end gap-3">
+      <div className="flex justify-end">
         <button 
           onClick={handleSave} 
           disabled={loading}
-          className="px-6 py-3 bg-indigo-600 text-white font-bold rounded-xl flex items-center gap-2 shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-colors"
+          className="h-10 px-5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-sm font-bold rounded-lg flex items-center gap-2 shadow-xs transition-colors"
         >
-          <Save className="w-5 h-5" />
+          <Save className="w-4 h-4" />
           {loading ? "Đang lưu..." : "Lưu Cấu Hình"}
         </button>
       </div>

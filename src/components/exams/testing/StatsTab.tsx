@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { BarChart3, PieChart, TrendingUp, Users, Upload, Search, Download, FileSpreadsheet, ListOrdered, Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { BarChart3, Users, Search, Download, FileSpreadsheet, ListOrdered, Trash2, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 import * as XLSX from "xlsx";
 import { getExamSchedules, saveKqshResults, getKqshResults, deleteKqshResults } from "@/actions/exam-schedules.actions";
@@ -384,94 +383,100 @@ export function StatsTab() {
   };
 
   return (
-    <div className="space-y-6 pb-20">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-          <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
-            <BarChart3 className="w-5 h-5" />
-          </div>
-          Kết Quả Sát Hạch & Thống Kê
-        </h2>
-        
-        <div className="flex flex-wrap items-center gap-2">
-           <select 
-             className="h-10 px-3 py-2 rounded-md border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
-             value={selectedScheduleId}
-             onChange={(e) => setSelectedScheduleId(e.target.value)}
-           >
-             {schedules.map(s => (
-               <option key={s.id} value={s.id}>{s.title} ({s.exam_date})</option>
-             ))}
-           </select>
-           <Button
-             variant="destructive"
-             size="sm"
-             onClick={handleDeleteResults}
-             disabled={loading || uploading || students.length === 0}
-             className="h-10 px-4 flex items-center gap-2"
-           >
-             <Trash2 className="w-4 h-4" />
-             Xóa Dữ Liệu
-           </Button>
-           <label className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors h-10 ${
-             uploading ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
-           }`}>
+    <div className="space-y-5 min-w-0">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2.5 leading-snug min-w-0">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <BarChart3 className="w-5 h-5" />
+            </div>
+            <span>Kết Quả Sát Hạch &amp; Thống Kê</span>
+          </h2>
+          
+          <div className="flex flex-wrap items-center gap-2">
+            <select 
+              className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold text-slate-700 max-w-full"
+              value={selectedScheduleId}
+              onChange={(e) => setSelectedScheduleId(e.target.value)}
+            >
+              {schedules.map(s => (
+                <option key={s.id} value={s.id}>{s.title} ({s.exam_date})</option>
+              ))}
+            </select>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={handleDeleteResults}
+              disabled={loading || uploading || students.length === 0}
+              className="gap-1.5 h-9 rounded-lg font-bold"
+            >
+              <Trash2 className="w-4 h-4 shrink-0" />
+              Xóa Dữ Liệu
+            </Button>
+            <label className={`px-3.5 h-9 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors leading-snug ${
+              uploading ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-xs'
+            }`}>
               {uploading ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-slate-500 border-t-transparent rounded-full animate-spin" />
-                  Đang xử lý {uploadProgress}%...
+                  <div className="w-4 h-4 border-2 border-slate-500 border-t-transparent rounded-full animate-spin shrink-0" />
+                  <span>Đang xử lý {uploadProgress}%...</span>
                 </>
               ) : (
                 <>
-                  <FileSpreadsheet className="w-4 h-4" />
-                  Upload KQSH
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  <span>Upload KQSH</span>
                 </>
               )}
               <input type="file" className="hidden" accept=".xls,.xlsx" onChange={handleFileUpload} disabled={uploading} />
-           </label>
+            </label>
+          </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white p-5 rounded-xl border-l-4 border-l-indigo-600 border-y border-r border-slate-200 shadow-sm">
-          <h3 className="font-semibold text-slate-700 text-sm">Tổng Học Viên</h3>
-          <p className="text-3xl font-bold text-slate-800 mt-2">{total}</p>
-        </div>
-        <div className="bg-white p-5 rounded-xl border-l-4 border-l-emerald-500 border-y border-r border-slate-200 shadow-sm">
-          <h3 className="font-semibold text-slate-700 text-sm">Đậu Sát Hạch</h3>
-          <p className="text-3xl font-bold text-emerald-600 mt-2">{pass}</p>
-        </div>
-        <div className="bg-white p-5 rounded-xl border-l-4 border-l-rose-500 border-y border-r border-slate-200 shadow-sm">
-          <h3 className="font-semibold text-slate-700 text-sm">Trượt Sát Hạch</h3>
-          <p className="text-3xl font-bold text-rose-600 mt-2">{fail}</p>
-        </div>
-        <div className="bg-white p-5 rounded-xl border-l-4 border-l-amber-500 border-y border-r border-slate-200 shadow-sm">
-          <h3 className="font-semibold text-slate-700 text-sm">Vắng Sát Hạch</h3>
-          <p className="text-3xl font-bold text-amber-600 mt-2">{absent}</p>
-        </div>
-        <div className="bg-white p-5 rounded-xl border-l-4 border-l-purple-500 border-y border-r border-slate-200 shadow-sm">
-          <h3 className="font-semibold text-slate-700 text-sm">Tỷ lệ Đậu</h3>
-          <p className="text-3xl font-bold text-purple-600 mt-2">{passRate}%</p>
+        <div className="p-4 sm:p-5 bg-white grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3.5">
+          <div className="bg-white p-4 rounded-xl border-l-4 border-l-indigo-600 border-y border-r border-slate-200 shadow-2xs min-w-0">
+            <h3 className="font-semibold text-slate-600 text-xs sm:text-sm leading-snug">Tổng Học Viên</h3>
+            <p className="text-2xl sm:text-3xl font-extrabold text-slate-800 mt-1.5">{total}</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border-l-4 border-l-emerald-500 border-y border-r border-slate-200 shadow-2xs min-w-0">
+            <h3 className="font-semibold text-slate-600 text-xs sm:text-sm leading-snug">Đậu Sát Hạch</h3>
+            <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1.5">{pass}</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border-l-4 border-l-rose-500 border-y border-r border-slate-200 shadow-2xs min-w-0">
+            <h3 className="font-semibold text-slate-600 text-xs sm:text-sm leading-snug">Trượt Sát Hạch</h3>
+            <p className="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-1.5">{fail}</p>
+          </div>
+          <div className="bg-white p-4 rounded-xl border-l-4 border-l-amber-500 border-y border-r border-slate-200 shadow-2xs min-w-0">
+            <h3 className="font-semibold text-slate-600 text-xs sm:text-sm leading-snug">Vắng Sát Hạch</h3>
+            <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 mt-1.5">{absent}</p>
+          </div>
+          <div className="col-span-2 sm:col-span-1 bg-white p-4 rounded-xl border-l-4 border-l-indigo-500 border-y border-r border-slate-200 shadow-2xs min-w-0">
+            <h3 className="font-semibold text-slate-600 text-xs sm:text-sm leading-snug">Tỷ lệ Đậu</h3>
+            <p className="text-2xl sm:text-3xl font-extrabold text-indigo-600 mt-1.5">{passRate}%</p>
+          </div>
         </div>
       </div>
       
-      <div className="mt-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className={`p-4 sm:p-5 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${showTeacherStats ? 'border-b border-slate-200' : ''}`}>
           <button 
-            className="text-lg font-bold text-slate-800 flex items-center gap-2 hover:text-indigo-600 transition-colors"
+            type="button"
+            className="text-lg font-extrabold text-slate-900 flex items-center gap-2.5 hover:text-indigo-600 transition-colors cursor-pointer text-left"
             onClick={() => setShowTeacherStats(!showTeacherStats)}
           >
-            <Users className="w-5 h-5 text-indigo-600" /> Thống kê theo Giáo viên
-            {showTeacherStats ? <ChevronUp className="w-5 h-5 text-slate-400" /> : <ChevronDown className="w-5 h-5 text-slate-400" />}
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <Users className="w-5 h-5" />
+            </div>
+            <span>Thống kê theo Giáo viên</span>
+            {showTeacherStats ? <ChevronUp className="w-5 h-5 text-slate-400 shrink-0" /> : <ChevronDown className="w-5 h-5 text-slate-400 shrink-0" />}
           </button>
           
           {showTeacherStats && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button 
                 variant="outline" 
                 size="sm" 
                 onClick={() => setShowFailDetails(!showFailDetails)}
-                className="text-slate-600 hover:text-indigo-600 h-10"
+                className="bg-white text-slate-700 hover:text-indigo-600 h-9 rounded-lg font-semibold"
               >
                 {showFailDetails ? "Ẩn chi tiết rớt" : "Hiện chi tiết rớt"}
               </Button>
@@ -480,9 +485,9 @@ export function StatsTab() {
                 size="sm" 
                 onClick={exportTeacherStatsToExcel}
                 disabled={loading || teacherStats.length === 0}
-                className="h-10 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 border-emerald-200"
+                className="h-9 bg-white text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 border-emerald-200 rounded-lg font-bold gap-1.5"
               >
-                <Download className="w-4 h-4 mr-2" />
+                <Download className="w-4 h-4 shrink-0" />
                 Xuất Excel
               </Button>
             </div>
@@ -490,84 +495,86 @@ export function StatsTab() {
         </div>
         
         {showTeacherStats && (
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm animate-in fade-in slide-in-from-top-4 duration-300">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm whitespace-nowrap">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                  <tr>
-                    <th className="p-4 cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => handleSort('gv')}>Giáo Viên {sortConfig?.key === 'gv' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                    <th className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => handleSort('total')}>Tổng HV {sortConfig?.key === 'total' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                    <th className="p-4 text-center text-emerald-600 cursor-pointer hover:bg-emerald-50 transition-colors" onClick={() => handleSort('pass')}>Đậu {sortConfig?.key === 'pass' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                    <th className="p-4 text-center text-rose-600 cursor-pointer hover:bg-rose-50 transition-colors" onClick={() => handleSort('fail')}>Trượt (Tổng) {sortConfig?.key === 'fail' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                    {showFailDetails && (
-                      <>
-                        <th className="p-4 text-center text-rose-500 cursor-pointer hover:bg-rose-50 transition-colors" onClick={() => handleSort('failLt')}>Rớt LT {sortConfig?.key === 'failLt' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                        <th className="p-4 text-center text-rose-500 cursor-pointer hover:bg-rose-50 transition-colors" onClick={() => handleSort('failHinh')}>Rớt TH {sortConfig?.key === 'failHinh' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                        <th className="p-4 text-center text-rose-500 cursor-pointer hover:bg-rose-50 transition-colors" onClick={() => handleSort('failDuong')}>Rớt Đường {sortConfig?.key === 'failDuong' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                      </>
-                    )}
-                    <th className="p-4 text-center text-amber-600 cursor-pointer hover:bg-amber-50 transition-colors" onClick={() => handleSort('absent')}>Vắng {sortConfig?.key === 'absent' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                    <th className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => handleSort('tRate')}>Tỷ lệ Đậu {sortConfig?.key === 'tRate' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                    <th className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => handleSort('fRate')}>Tỷ lệ Rớt {sortConfig?.key === 'fRate' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                    <th className="p-4 text-center cursor-pointer hover:bg-slate-100 transition-colors" onClick={() => handleSort('aRate')}>Tỷ lệ Vắng {sortConfig?.key === 'aRate' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={showFailDetails ? 11 : 8} className="p-10 text-center text-slate-400">Đang tải dữ liệu...</td>
-                    </tr>
-                  ) : teacherStats.length === 0 ? (
-                    <tr>
-                      <td colSpan={showFailDetails ? 11 : 8} className="p-10 text-center text-slate-400">Không có dữ liệu.</td>
-                    </tr>
-                  ) : (
-                    teacherStats.map((stat: any, idx: number) => {
-                      return (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="p-4 font-bold text-slate-800">{stat.gv}</td>
-                          <td className="p-4 text-center font-semibold">{stat.total}</td>
-                          <td className="p-4 text-center text-emerald-600 font-bold">{stat.pass}</td>
-                          <td className="p-4 text-center text-rose-600 font-bold">{stat.fail}</td>
-                          {showFailDetails && (
-                            <>
-                              <td className="p-4 text-center text-rose-500">{stat.failLt}</td>
-                              <td className="p-4 text-center text-rose-500">{stat.failHinh}</td>
-                              <td className="p-4 text-center text-rose-500">{stat.failDuong}</td>
-                            </>
-                          )}
-                          <td className="p-4 text-center text-amber-600 font-bold">{stat.absent}</td>
-                          <td className="p-4 text-center font-semibold text-slate-700">{Math.round(stat.tRate)}%</td>
-                          <td className="p-4 text-center font-semibold text-slate-700">{Math.round(stat.fRate)}%</td>
-                          <td className="p-4 text-center font-semibold text-slate-700">{Math.round(stat.aRate)}%</td>
-                        </tr>
-                      );
-                    })
+          <div className="overflow-x-auto overflow-y-hidden bg-white">
+            <table className="w-full text-left text-sm whitespace-nowrap">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+                <tr>
+                  <th className="p-3.5 cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap" onClick={() => handleSort('gv')}>Giáo Viên {sortConfig?.key === 'gv' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th className="p-3.5 text-center cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap" onClick={() => handleSort('total')}>Tổng HV {sortConfig?.key === 'total' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th className="p-3.5 text-center text-emerald-600 cursor-pointer hover:bg-emerald-50 transition-colors whitespace-nowrap" onClick={() => handleSort('pass')}>Đậu {sortConfig?.key === 'pass' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th className="p-3.5 text-center text-rose-600 cursor-pointer hover:bg-rose-50 transition-colors whitespace-nowrap" onClick={() => handleSort('fail')}>Trượt (Tổng) {sortConfig?.key === 'fail' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                  {showFailDetails && (
+                    <>
+                      <th className="p-3.5 text-center text-rose-500 cursor-pointer hover:bg-rose-50 transition-colors whitespace-nowrap" onClick={() => handleSort('failLt')}>Rớt LT {sortConfig?.key === 'failLt' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                      <th className="p-3.5 text-center text-rose-500 cursor-pointer hover:bg-rose-50 transition-colors whitespace-nowrap" onClick={() => handleSort('failHinh')}>Rớt TH {sortConfig?.key === 'failHinh' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                      <th className="p-3.5 text-center text-rose-500 cursor-pointer hover:bg-rose-50 transition-colors whitespace-nowrap" onClick={() => handleSort('failDuong')}>Rớt Đường {sortConfig?.key === 'failDuong' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                    </>
                   )}
-                </tbody>
-              </table>
-            </div>
+                  <th className="p-3.5 text-center text-amber-600 cursor-pointer hover:bg-amber-50 transition-colors whitespace-nowrap" onClick={() => handleSort('absent')}>Vắng {sortConfig?.key === 'absent' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th className="p-3.5 text-center cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap" onClick={() => handleSort('tRate')}>Tỷ lệ Đậu {sortConfig?.key === 'tRate' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th className="p-3.5 text-center cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap" onClick={() => handleSort('fRate')}>Tỷ lệ Rớt {sortConfig?.key === 'fRate' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                  <th className="p-3.5 text-center cursor-pointer hover:bg-slate-100 transition-colors whitespace-nowrap" onClick={() => handleSort('aRate')}>Tỷ lệ Vắng {sortConfig?.key === 'aRate' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : ''}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr>
+                    <td colSpan={showFailDetails ? 11 : 8} className="p-10 text-center text-slate-400">Đang tải dữ liệu...</td>
+                  </tr>
+                ) : teacherStats.length === 0 ? (
+                  <tr>
+                    <td colSpan={showFailDetails ? 11 : 8} className="p-10 text-center text-slate-400">Không có dữ liệu.</td>
+                  </tr>
+                ) : (
+                  teacherStats.map((stat: any, idx: number) => {
+                    return (
+                      <tr key={idx} className="hover:bg-indigo-50/25 transition-colors">
+                        <td className="p-3.5 font-bold text-slate-800 whitespace-nowrap">{stat.gv}</td>
+                        <td className="p-3.5 text-center font-semibold whitespace-nowrap">{stat.total}</td>
+                        <td className="p-3.5 text-center text-emerald-600 font-bold whitespace-nowrap">{stat.pass}</td>
+                        <td className="p-3.5 text-center text-rose-600 font-bold whitespace-nowrap">{stat.fail}</td>
+                        {showFailDetails && (
+                          <>
+                            <td className="p-3.5 text-center text-rose-500 whitespace-nowrap">{stat.failLt}</td>
+                            <td className="p-3.5 text-center text-rose-500 whitespace-nowrap">{stat.failHinh}</td>
+                            <td className="p-3.5 text-center text-rose-500 whitespace-nowrap">{stat.failDuong}</td>
+                          </>
+                        )}
+                        <td className="p-3.5 text-center text-amber-600 font-bold whitespace-nowrap">{stat.absent}</td>
+                        <td className="p-3.5 text-center font-semibold text-slate-700 whitespace-nowrap">{Math.round(stat.tRate)}%</td>
+                        <td className="p-3.5 text-center font-semibold text-slate-700 whitespace-nowrap">{Math.round(stat.fRate)}%</td>
+                        <td className="p-3.5 text-center font-semibold text-slate-700 whitespace-nowrap">{Math.round(stat.aRate)}%</td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
 
-      <div className="mt-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-          <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <ListOrdered className="w-5 h-5 text-indigo-600" /> Chi tiết Học Viên
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <ListOrdered className="w-5 h-5" />
+            </div>
+            <span>Chi tiết Học Viên</span>
           </h3>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <Input 
-                className="pl-9 h-10 bg-white border-slate-200" 
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 sm:flex-initial sm:w-64 min-w-[200px]">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input 
+                type="text"
+                className="w-full pl-9 pr-3 h-9 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" 
                 placeholder="Tìm tên, SBD..." 
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
             <select 
-              className="h-10 px-3 py-2 rounded-md border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               value={selectedGv}
               onChange={(e) => setSelectedGv(e.target.value)}
             >
@@ -579,78 +586,76 @@ export function StatsTab() {
               size="sm" 
               onClick={exportStudentStatsToExcel}
               disabled={loading || filteredStudents.length === 0}
-              className="h-10 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 border-emerald-200"
+              className="h-9 bg-white text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 border-emerald-200 rounded-lg font-bold gap-1.5"
             >
-              <Download className="w-4 h-4 mr-2" />
+              <Download className="w-4 h-4 shrink-0" />
               Xuất Excel
             </Button>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-          <div className="overflow-x-auto max-h-[650px] relative">
-            <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold sticky top-0">
+        <div className="overflow-x-auto overflow-y-hidden bg-white">
+          <table className="w-full text-left text-sm whitespace-nowrap">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th className="p-3.5 whitespace-nowrap">STT</th>
+                <th className="p-3.5 whitespace-nowrap">SBD</th>
+                <th className="p-3.5 whitespace-nowrap">Họ Tên (CCCD)</th>
+                <th className="p-3.5 whitespace-nowrap">Giáo Viên</th>
+                <th className="p-3.5 text-center whitespace-nowrap">Hạng</th>
+                <th className="p-3.5 text-center whitespace-nowrap">Nội dung thi</th>
+                <th className="p-3.5 whitespace-nowrap">Ngày Thi</th>
+                <th className="p-3.5 text-center border-l border-slate-200 whitespace-nowrap">Lý Thuyết</th>
+                <th className="p-3.5 text-center whitespace-nowrap">Thực Hành</th>
+                <th className="p-3.5 text-center border-r border-slate-200 whitespace-nowrap">Đường</th>
+                <th className="p-3.5 text-center whitespace-nowrap">Kết Quả Cuối</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
                 <tr>
-                  <th className="p-4">STT</th>
-                  <th className="p-4">SBD</th>
-                  <th className="p-4">Họ Tên (CCCD)</th>
-                  <th className="p-4">Giáo Viên</th>
-                  <th className="p-4 text-center">Hạng</th>
-                  <th className="p-4 text-center">Nội dung thi</th>
-                  <th className="p-4">Ngày Thi</th>
-                  <th className="p-4 text-center border-l border-slate-200">Lý Thuyết</th>
-                  <th className="p-4 text-center">Thực Hành</th>
-                  <th className="p-4 text-center border-r border-slate-200">Đường</th>
-                  <th className="p-4 text-center">Kết Quả Cuối</th>
+                  <td colSpan={11} className="p-10 text-center text-slate-400">Đang tải dữ liệu...</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={11} className="p-10 text-center text-slate-400">Đang tải dữ liệu...</td>
+              ) : filteredStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="p-10 text-center text-slate-400">Không tìm thấy dữ liệu.</td>
+                </tr>
+              ) : (
+                filteredStudents.map((student, idx) => (
+                  <tr key={student.cccd || idx} className="hover:bg-indigo-50/25 transition-colors">
+                    <td className="p-3.5 font-medium text-slate-500 whitespace-nowrap">{student.stt}</td>
+                    <td className="p-3.5 font-bold text-indigo-700 whitespace-nowrap">{student.sbd}</td>
+                    <td className="p-3.5 whitespace-nowrap">
+                      <div className="font-bold text-slate-800">{student.name}</div>
+                      <div className="text-slate-500 text-xs font-mono whitespace-nowrap">CCCD: {student.cccd}</div>
+                    </td>
+                    <td className="p-3.5 whitespace-nowrap">{student.gv || "-"}</td>
+                    <td className="p-3.5 text-center font-bold text-indigo-600 whitespace-nowrap">{student.hang || "-"}</td>
+                    <td className="p-3.5 text-center text-slate-600 whitespace-nowrap">{student.ndsh || "-"}</td>
+                    <td className="p-3.5 text-slate-600 whitespace-nowrap">{student.exam_date || "-"}</td>
+                    <td className="p-3.5 text-center border-l border-slate-100 whitespace-nowrap">
+                      {renderScoreCell(student, 'score_lt', 'result_lt')}
+                    </td>
+                    <td className="p-3.5 text-center bg-slate-50/40 whitespace-nowrap">
+                      {renderScoreCell(student, 'score_hinh', 'result_hinh')}
+                    </td>
+                    <td className="p-3.5 text-center border-r border-slate-100 whitespace-nowrap">
+                      {renderScoreCell(student, 'score_duong', 'result_duong')}
+                    </td>
+                    <td className="p-3.5 text-center whitespace-nowrap">
+                      {(() => {
+                         const res = normalizeKq(student);
+                         
+                         if (res === 'pass') return <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-100 text-emerald-700 whitespace-nowrap">ĐẠT</span>;
+                         if (res === 'fail') return <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-rose-100 text-rose-700 whitespace-nowrap">RỚT</span>;
+                         if (res === 'absent') return <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-100 text-amber-700 whitespace-nowrap">VẮNG</span>;
+                         return <span className="text-slate-400 italic text-xs whitespace-nowrap">Đang chờ kết quả...</span>;
+                      })()}
+                    </td>
                   </tr>
-                ) : filteredStudents.length === 0 ? (
-                  <tr>
-                    <td colSpan={11} className="p-10 text-center text-slate-400">Không tìm thấy dữ liệu.</td>
-                  </tr>
-                ) : (
-                  filteredStudents.map((student, idx) => (
-                    <tr key={student.cccd || idx} className="hover:bg-slate-50">
-                      <td className="p-4 font-medium text-slate-500">{student.stt}</td>
-                      <td className="p-4 font-bold text-slate-800">{student.sbd}</td>
-                      <td className="p-4">
-                        <div className="font-bold text-slate-800">{student.name}</div>
-                        <div className="text-slate-500 text-xs">CCCD: {student.cccd}</div>
-                      </td>
-                      <td className="p-4">{student.gv || "-"}</td>
-                      <td className="p-4 text-center font-bold text-slate-700">{student.hang || "-"}</td>
-                      <td className="p-4 text-center text-slate-600">{student.ndsh || "-"}</td>
-                      <td className="p-4 text-slate-600">{student.exam_date || "-"}</td>
-                      <td className="p-4 text-center border-l border-slate-100">
-                        {renderScoreCell(student, 'score_lt', 'result_lt')}
-                      </td>
-                      <td className="p-4 text-center bg-slate-50/50">
-                        {renderScoreCell(student, 'score_hinh', 'result_hinh')}
-                      </td>
-                      <td className="p-4 text-center border-r border-slate-100">
-                        {renderScoreCell(student, 'score_duong', 'result_duong')}
-                      </td>
-                      <td className="p-4 text-center">
-                        {(() => {
-                           const res = normalizeKq(student);
-                           
-                           if (res === 'pass') return <span className="px-2 py-1 rounded-md text-xs font-bold bg-emerald-100 text-emerald-700">ĐẠT</span>;
-                           if (res === 'fail') return <span className="px-2 py-1 rounded-md text-xs font-bold bg-rose-100 text-rose-700">RỚT</span>;
-                           if (res === 'absent') return <span className="px-2 py-1 rounded-md text-xs font-bold bg-amber-100 text-amber-700">VẮNG</span>;
-                           return <span className="text-slate-400 italic text-xs">Đang chờ kết quả...</span>;
-                        })()}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

@@ -28,39 +28,34 @@ export type AssignmentCar = {
 
 export async function getAssignmentData() {
   try {
-    const poolGplx = await getDbConnection('gplx_csdt');
     const poolDp = await getDbConnection('dp_system');
     
-    // 1. Get Courses from gplx_csdt
-    const coursesResult = await poolGplx.request().query(`
+    // 1. Get Courses directly from dp_system (App_Khoa)
+    const coursesResult = await poolDp.request().query(`
       SELECT 
-        kh.MaKH,
-        LTRIM(RTRIM(kh.MaKH)) AS MaKhoa,
-        kh.TenKH, 
-        ISNULL(kh.TongSoHV, 0) AS SlHv,
-        ISNULL(hd.TenHangDT, kh.HangGPLX) AS HangXe
-      FROM KhoaHoc kh
-      LEFT JOIN DM_HangDT hd ON kh.HangDT = hd.MaHangDT
-      WHERE (kh.NgayBG >= GETDATE() OR kh.NgayBG IS NULL) 
-        AND (ISNULL(hd.TenHangDT, kh.HangGPLX) NOT LIKE '%A%') -- Exclude Moto
-      ORDER BY kh.NgayKG DESC
-    `);
-    
-    // 2. Override HV with accurate counts from dp_system and get TrungTam
-    const dpData = await poolDp.request().query(`
-      SELECT k.MaKhoa, k.TrungTam, 
-             (SELECT COUNT(*) FROM App_HocVien_V2 hv WHERE hv.MaKhoa = k.MaKhoa) as cnt 
+        LTRIM(RTRIM(k.MaKhoa)) AS MaKhoa,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.TenKhoa)), N''), LTRIM(RTRIM(k.MaKhoa))) AS TenKH,
+        ISNULL(k.Hang, N'UNKNOWN') AS HangXe,
+        ISNULL(k.TrungTam, N'Đại Phát') AS TrungTam,
+        (SELECT COUNT(*) FROM App_HocVien_V2 hv WHERE hv.MaKhoa = k.MaKhoa) AS cnt,
+        ISNULL(k.LuuLuong, 0) AS SlHv
       FROM App_Khoa k
+      WHERE ISNULL(k.Hang, N'') NOT LIKE '%A%'
+        AND (
+          k.NgayBeGiang IS NULL
+          OR LTRIM(RTRIM(k.NgayBeGiang)) = N''
+          OR TRY_CONVERT(date, REPLACE(k.NgayBeGiang, '-', '/'), 103) IS NULL
+          OR TRY_CONVERT(date, REPLACE(k.NgayBeGiang, '-', '/'), 103) >= CAST(GETDATE() AS DATE)
+        )
+      ORDER BY k.CreatedAt DESC
     `);
-    const dpMap = new Map<string, {cnt: number, trungTam: string}>();
-    dpData.recordset.forEach(r => dpMap.set(r.MaKhoa, {cnt: r.cnt, trungTam: r.TrungTam}));
     
     const courses: AssignmentCourse[] = coursesResult.recordset.map(row => ({
-      id: row.MaKhoa, // using the trimmed one
+      id: row.MaKhoa,
       name: row.TenKH,
-      hv: dpMap.get(row.MaKhoa)?.cnt || dpMap.get(row.MaKH)?.cnt || row.SlHv,
+      hv: row.cnt || row.SlHv || 0,
       type: row.HangXe || 'UNKNOWN',
-      trungTam: dpMap.get(row.MaKhoa)?.trungTam || dpMap.get(row.MaKH)?.trungTam || 'Đại Phát'
+      trungTam: row.TrungTam || 'Đại Phát'
     }));
 
     // 3. Get Teachers

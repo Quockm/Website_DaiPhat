@@ -3,6 +3,7 @@
 import { getDbConnection } from "@/lib/db";
 import sql from "mssql";
 import { revalidatePath } from "next/cache";
+import { notifyNewPracticeBookingTelegram } from "@/lib/telegram-notify";
 
 export type CarPracticeStatus = "Đã đăng ký" | "Đã tập" | "Đã hủy";
 export type RegistrantType = "teacher" | "agent";
@@ -87,7 +88,8 @@ export async function addCarPracticeSchedule(data: {
     !data.registrant_id ||
     !data.registrant_name ||
     !data.practice_date ||
-    !data.start_hour ||
+    data.start_hour == null ||
+    data.start_hour < 0 ||
     !data.duration_hours ||
     !data.exam_car_id
   ) {
@@ -100,6 +102,66 @@ export async function addCarPracticeSchedule(data: {
   try {
     const pool = await getDbConnection("DP_SH_System");
     await ensureTable(pool);
+
+    // Kiểm tra khung giờ hoạt động của sân thi & danh sách xe được phép tập trong ngày
+    const siteBounds = await pool
+      .request()
+      .input("exam_car_id", sql.Int, data.exam_car_id)
+      .input("practice_date", sql.Date, data.practice_date)
+      .query(`
+        SELECT ec.exam_site_id, ec.so_xe, ec.bien_so, ec.hang_xe,
+          es.start_hour, es.end_hour, es.ten_san,
+          pd.id as practice_day_id, pd.allowed_car_ids, pd.blocked_car_hours
+        FROM exam_cars ec
+        LEFT JOIN exam_sites es ON es.id = ec.exam_site_id
+        LEFT JOIN practice_days pd ON pd.exam_site_id = ec.exam_site_id AND pd.practice_date = @practice_date
+        WHERE ec.id = @exam_car_id
+      `);
+    if (siteBounds.recordset.length > 0) {
+      const row = siteBounds.recordset[0];
+      if (!row.practice_day_id) {
+        return { success: false, error: "Sân thi chưa mở lịch tập xe cho ngày đã chọn!" };
+      }
+      if (row.allowed_car_ids != null && row.allowed_car_ids !== "") {
+        try {
+          const allowed: number[] = JSON.parse(row.allowed_car_ids);
+          if (Array.isArray(allowed) && !allowed.map(Number).includes(Number(data.exam_car_id))) {
+            return { success: false, error: "Xe này đã tạm ngưng lịch tập trong ngày đã chọn!" };
+          }
+        } catch {
+          // Bỏ qua nếu dữ liệu cũ không phải JSON
+        }
+      }
+      if (row.blocked_car_hours != null && row.blocked_car_hours !== "") {
+        try {
+          const blockedMap = JSON.parse(row.blocked_car_hours);
+          const carBlocked: number[] = Array.isArray(blockedMap?.[String(data.exam_car_id)])
+            ? blockedMap[String(data.exam_car_id)].map(Number)
+            : [];
+          if (carBlocked.length > 0) {
+            for (let hh = data.start_hour; hh < data.start_hour + data.duration_hours; hh++) {
+              if (carBlocked.includes(hh)) {
+                return {
+                  success: false,
+                  error: `Khung giờ ${hh}:00 - ${hh + 1}:00 của xe này đã bị cắt/tạm khóa!`,
+                };
+              }
+            }
+          }
+        } catch {
+          // Ignore invalid JSON
+        }
+      }
+      if (row.end_hour != null) {
+        const { start_hour: sStart, end_hour: sEnd, ten_san: tenSan } = row;
+        if (data.start_hour < sStart || data.start_hour + data.duration_hours > sEnd) {
+          return {
+            success: false,
+            error: `Khung giờ vượt quá thời gian hoạt động của ${tenSan || "sân thi"} (${sStart}:00 - ${sEnd}:00)!`,
+          };
+        }
+      }
+    }
 
     // Kiểm tra trùng khung giờ của cùng 1 xe trong ngày
     const conflictCheck = await pool
@@ -135,6 +197,21 @@ export async function addCarPracticeSchedule(data: {
         VALUES
           (@registrant_type, @registrant_id, @registrant_name, @practice_date, @start_hour, @duration_hours, @exam_car_id)
       `);
+
+    // Gửi thông báo Telegram cho Admin ở chế độ nền (không chặn phản hồi của người đăng ký)
+    const carRow = siteBounds.recordset[0] || {};
+    void notifyNewPracticeBookingTelegram({
+      registrant_type: data.registrant_type,
+      registrant_id: data.registrant_id,
+      registrant_name: data.registrant_name,
+      practice_date: data.practice_date,
+      start_hour: data.start_hour,
+      duration_hours: data.duration_hours,
+      so_xe: carRow.so_xe,
+      bien_so: carRow.bien_so,
+      hang_xe: carRow.hang_xe,
+      ten_san: carRow.ten_san,
+    });
 
     revalidatePath("/exams/testing/practice");
     return { success: true };

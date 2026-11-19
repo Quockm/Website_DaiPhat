@@ -3,19 +3,21 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Share2, Copy, Check, RotateCcw, Loader2, AlertTriangle } from "lucide-react";
+import { Share2, Copy, Check, RotateCcw, Loader2, AlertTriangle, ExternalLink, QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { getOrCreateShareToken, regenerateShareToken } from "@/actions/testing/practice-share.actions";
 
 export default function ShareScheduleDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [token, setToken] = useState("");
+  const [shortCode, setShortCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
   const fetchToken = async () => {
     setLoading(true);
     const res = await getOrCreateShareToken();
-    if (res.success && res.token) setToken(res.token);
+    if (res.success && res.shortCode) setShortCode(res.shortCode);
     setLoading(false);
   };
 
@@ -26,7 +28,7 @@ export default function ShareScheduleDialog({ open, onOpenChange }: { open: bool
     }
   }, [open]);
 
-  const shareUrl = token && typeof window !== "undefined" ? `${window.location.origin}/share/practice?token=${token}` : "";
+  const shareUrl = shortCode && typeof window !== "undefined" ? `${window.location.origin}/s/${shortCode}` : "";
 
   const handleCopy = async () => {
     if (!shareUrl) return;
@@ -40,32 +42,46 @@ export default function ShareScheduleDialog({ open, onOpenChange }: { open: bool
   };
 
   const handleRegenerate = async () => {
-    if (!confirm("Tạo lại liên kết mới? Liên kết cũ đã gửi cho giáo viên sẽ không còn dùng được nữa.")) return;
+    if (!confirm("Tạo lại mã liên kết rút gọn mới? Liên kết cũ đã gửi cho giáo viên sẽ bị vô hiệu hóa.")) return;
     setRegenerating(true);
     const res = await regenerateShareToken();
-    if (res.success && res.token) setToken(res.token);
+    if (res.success && res.shortCode) setShortCode(res.shortCode);
     else alert("Lỗi: " + res.error);
     setRegenerating(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg p-0 overflow-hidden border-0 shadow-2xl rounded-2xl">
-        <div className="bg-gradient-to-r from-sky-600 to-cyan-600 p-6 text-white shrink-0">
+      <DialogContent className="max-w-lg p-0 overflow-hidden rounded-xl border border-slate-200 shadow-2xl">
+        <div className="bg-slate-50 border-b border-slate-200 px-6 py-4">
           <DialogHeader>
-            <DialogTitle className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              <Share2 className="w-6 h-6 text-sky-100" />
-              Chia sẻ lịch tập xe
-            </DialogTitle>
-            <DialogDescription className="text-sky-100/80 text-sm mt-1">
-              Gửi liên kết này cho giáo viên để họ tự xem lịch và đăng ký khung giờ tập.
-            </DialogDescription>
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-sky-50 text-sky-600 border border-sky-100 shrink-0">
+                <Share2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="text-lg font-bold text-slate-800">Chia sẻ lịch tập xe (Link rút gọn)</DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 mt-0.5">
+                  Gửi đường dẫn ngắn gọn hoặc mã QR cho giáo viên để tự xem lịch và đăng ký khung giờ tập.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
         </div>
 
-        <div className="flex flex-col gap-4 p-6 bg-slate-50/50">
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
-            <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Liên kết chia sẻ</label>
+        <div className="p-6 bg-white space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                Liên kết rút gọn công khai
+              </label>
+              {shortCode && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Mã ngắn: {shortCode}
+                </span>
+              )}
+            </div>
+
             {loading ? (
               <div className="h-10 flex items-center justify-center">
                 <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
@@ -76,36 +92,76 @@ export default function ShareScheduleDialog({ open, onOpenChange }: { open: bool
                   readOnly
                   value={shareUrl}
                   onFocus={(e) => e.currentTarget.select()}
-                  className="w-full h-10 border border-slate-200 rounded-md px-3 text-sm text-slate-900 bg-slate-50 truncate"
+                  className="w-full h-10 border border-slate-300 rounded-lg px-3 text-sm text-slate-900 bg-slate-50 truncate font-bold tracking-tight"
                 />
                 <Button
                   onClick={handleCopy}
-                  className={`h-10 px-4 shrink-0 ${copied ? "bg-emerald-600 hover:bg-emerald-700" : "bg-sky-600 hover:bg-sky-700"} text-white`}
+                  className={`shrink-0 ${copied ? "bg-emerald-600 hover:bg-emerald-700" : "bg-indigo-600 hover:bg-indigo-700"} text-white`}
                 >
-                  {copied ? <Check className="w-4 h-4 mr-1.5" /> : <Copy className="w-4 h-4 mr-1.5" />}
-                  {copied ? "Đã chép" : "Sao chép"}
+                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  <span>{copied ? "Đã chép" : "Sao chép"}</span>
                 </Button>
               </div>
             )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRegenerate}
-              disabled={regenerating || loading}
-              className="text-amber-700 border-amber-200 hover:bg-amber-50"
-            >
-              {regenerating ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <RotateCcw className="w-4 h-4 mr-1.5" />}
-              Tạo lại liên kết
-            </Button>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {shareUrl && (
+                <>
+                  <a
+                    href={shareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Mở thử trang
+                  </a>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowQr((v) => !v)}
+                    className="text-slate-700 border-slate-200 text-xs"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-slate-600" />
+                    <span>{showQr ? "Ẩn mã QR" : "Hiện mã QR"}</span>
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRegenerate}
+                disabled={regenerating || loading}
+                className="text-amber-700 border-amber-200 hover:bg-amber-50 text-xs"
+              >
+                {regenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                <span>Đổi mã rút gọn mới</span>
+              </Button>
+            </div>
           </div>
 
-          <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          {showQr && shareUrl && (
+            <div className="flex flex-col items-center justify-center gap-2 p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-xs">
+                <QRCodeSVG value={shareUrl} size={156} level="M" />
+              </div>
+              <span className="text-xs text-slate-500 font-medium">Quét mã QR bằng Zalo / Camera để mở lịch đăng ký</span>
+            </div>
+          )}
+
+          <div className="flex items-start gap-2.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-3">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
             <span>
-              Bất kỳ ai có liên kết này đều có thể xem lịch và tự đăng ký khung giờ (tự nhập tên). Trang chia sẻ chỉ cho phép xem lịch và
-              đăng ký — không truy cập được các chức năng quản trị khác của hệ thống.
+              Giáo viên có liên kết chỉ xem được các ngày &amp; xe được mở tập để tự nhập tên đặt ca trống — không truy cập được các chức năng quản trị khác.
             </span>
           </div>
+        </div>
+
+        <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex justify-end">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Đóng
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

@@ -23,7 +23,6 @@ import {
   FolderOpen,
   UserMinus,
   Car,
-  ArrowRightLeft,
   Search,
   X
 } from "lucide-react";
@@ -98,10 +97,11 @@ const navItems: NavItem[] = [
     name: "Sát hạch",
     icon: PencilLine,
     subItems: [
-      { name: "Lịch Xe & Sân thi", href: "/exams/testing/practice", implemented: true },
+      { name: "Lịch thuê xe & Sân thi", href: "/exams/testing/practice", implemented: true },
       { name: "Xét điều kiện dự thi", href: "/exams/testing/eligibility", implemented: true },
       { name: "Danh sách dự thi", href: "/exams/testing/students", implemented: true },
-      { name: "Thống kê kết quả", href: "/exams/testing/stats", implemented: true },
+      { name: "Quản lý thi Sát hạch", href: "/exams/testing/supervision", implemented: true },
+      { name: "Nhập điểm & Thống kê KQ", href: "/exams/testing/scores", implemented: true },
     ]
   },
   { 
@@ -185,14 +185,6 @@ const navItems: NavItem[] = [
       { name: "Hàng đợi (GĐ2)", href: "/zalo-oa/oto-queue", implemented: true },
     ]
   },
-  { 
-    name: "Chuyển đổi", 
-    icon: ArrowRightLeft,
-    subItems: [
-      { name: "Chuyển Đổi XML Moto", href: "/migrate-moto", implemented: true },
-      { name: "Chuyển Đổi XML Oto", href: "/migrate-oto", implemented: true },
-    ]
-  },
   { name: "Cấu hình", href: "/settings", icon: Settings },
 ];
 
@@ -203,6 +195,21 @@ function isSubItemMatch(sub: SubItem, pathname: string, currentTab: string | nul
     const targetTab = params.get("tab");
     if (pathname !== basePath) return false;
     return (currentTab || "teachers") === targetTab;
+  }
+  if (sub.href === "/exams/testing/scores") {
+    return (
+      pathname.startsWith("/exams/testing/scores") ||
+      pathname.startsWith("/exams/testing/stats") ||
+      pathname.startsWith("/exams/testing/point")
+    );
+  }
+  if (sub.href === "/courses") {
+    return (
+      pathname === "/courses" ||
+      (pathname.startsWith("/courses/") &&
+        !pathname.startsWith("/courses/create") &&
+        !pathname.startsWith("/courses/approval"))
+    );
   }
   return sub.exactMatchOnly
     ? pathname === sub.href
@@ -238,53 +245,59 @@ function NavGroup({
     return (
       <Link
         href={item.href || "#"}
-        className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium transition-all ${
+        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium leading-snug transition-all min-w-0 ${
           isActive
-            ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/20"
-            : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            ? "bg-indigo-600 text-white shadow-sm shadow-indigo-950/30"
+            : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
         }`}
       >
-        <Icon className={`h-4 w-4 ${isActive ? "text-white" : "text-slate-500"}`} />
-        {item.name}
+        <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
+        <span className="min-w-0 break-words">{item.name}</span>
       </Link>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       <button
         onClick={() => setIsOpen(!effectiveOpen)}
-        className={`flex items-center justify-between rounded-lg px-2 py-2 text-sm font-medium transition-all w-full ${
+        className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium leading-snug transition-all w-full text-left cursor-pointer ${
           isActiveGroup && !effectiveOpen
             ? "bg-slate-800 text-white"
-            : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            : effectiveOpen
+              ? "text-slate-100 hover:bg-slate-800/70"
+              : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
         }`}
       >
-        <div className="flex items-center gap-2">
-          <Icon className={`h-4 w-4 ${isActiveGroup && !effectiveOpen ? "text-indigo-400" : "text-slate-500"}`} />
-          {item.name}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Icon className={`h-4 w-4 shrink-0 ${isActiveGroup ? "text-indigo-400" : "text-slate-400"}`} />
+          <span className="min-w-0 break-words">{item.name}</span>
         </div>
-        {effectiveOpen ? <ChevronDown className="h-4 w-4 text-slate-500" /> : <ChevronRight className="h-4 w-4 text-slate-500" />}
+        {effectiveOpen ? (
+          <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
+        ) : (
+          <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+        )}
       </button>
       
       {effectiveOpen && (
-        <div className="ml-4 pl-3 border-l border-slate-700/50 flex flex-col gap-1 mt-1">
+        <div className="ml-3.5 pl-2.5 border-l border-slate-700/60 flex flex-col gap-0.5 mt-0.5">
           {item.subItems.map((sub) => {
             const isSubActive = isSubItemMatch(sub, pathname, currentTab);
             return (
               <Link
                 key={sub.name}
                 href={sub.href}
-                className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-all ${
+                className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] leading-snug transition-all min-w-0 ${
                   isSubActive
-                    ? "bg-indigo-600/10 text-indigo-400 font-semibold"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+                    ? "bg-indigo-500/15 text-indigo-300 font-semibold"
+                    : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/60"
                 }`}
               >
-                <div className="flex items-center justify-center w-4 h-4">
-                  <Circle className={`h-1.5 w-1.5 fill-current ${isSubActive ? "text-indigo-400" : "text-slate-500"}`} />
+                <div className="flex items-center justify-center w-3.5 h-3.5 shrink-0">
+                  <Circle className={`h-1.5 w-1.5 fill-current ${isSubActive ? "text-indigo-400" : "text-slate-600"}`} />
                 </div>
-                <span>{sub.name}</span>
+                <span className="min-w-0 break-words">{sub.name}</span>
               </Link>
             );
           })}
@@ -355,7 +368,7 @@ export default function Sidebar({ userRole = 'Guest' }: { userRole?: string }) {
           )}
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto py-3 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
+      <div className="flex-1 overflow-y-auto overscroll-contain py-3 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
         <nav className="flex flex-col gap-1.5 px-4">
           {filteredNavItems.map((item) => (
             <NavGroup

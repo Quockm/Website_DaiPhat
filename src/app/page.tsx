@@ -34,56 +34,82 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const capacityMotoPercentage = Math.round((currentMotoCapacity / maxMotoCapacity) * 100);
 
   return (
-    <div className="w-full min-w-0 space-y-6">
-      <div className="mb-6 flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 pb-4">
-        <div className="flex flex-wrap gap-2">
-          <Link href="/?center=Đại Phát" className={`px-4 sm:px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}>
+    <div className="w-full min-w-0 space-y-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="inline-flex flex-wrap bg-slate-200/70 p-1 rounded-xl gap-1 self-start">
+          <Link
+            href="/?center=Đại Phát"
+            className={`px-4 py-2 text-sm font-bold rounded-lg transition-all whitespace-nowrap ${
+              selectedCenter === 'Đại Phát'
+                ? 'bg-white text-indigo-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
             Đại Phát
           </Link>
-          <Link href="/?center=Tiến Thành" className={`px-4 sm:px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}>
+          <Link
+            href="/?center=Tiến Thành"
+            className={`px-4 py-2 text-sm font-bold rounded-lg transition-all whitespace-nowrap ${
+              selectedCenter === 'Tiến Thành'
+                ? 'bg-white text-indigo-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
             Tiến Thành
           </Link>
         </div>
 
-        <div className="flex flex-col sm:flex-row flex-wrap gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 text-sm font-medium bg-white border border-slate-200 px-4 py-2.5 rounded-full shadow-sm">
-            <Activity className="w-4 h-4 text-blue-600" />
-            <span className="text-slate-600 font-bold">OTO:</span>
-            <span className="font-bold text-slate-800">{currentCapacity} <span className="text-slate-400 font-normal">/ {maxCapacity}</span></span>
-            <div className="h-2 w-20 sm:w-24 bg-slate-100 rounded-full overflow-hidden ml-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full lg:w-auto">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 text-sm bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-2xs min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                <Activity className="w-4 h-4" />
+              </div>
+              <span className="text-slate-600 font-semibold whitespace-nowrap">Lưu lượng Ô tô:</span>
+              <span className="font-bold text-slate-900 whitespace-nowrap">
+                {currentCapacity} <span className="text-slate-400 font-normal">/ {maxCapacity}</span>
+              </span>
+            </div>
+            <div className="h-2 w-full sm:w-20 bg-slate-100 rounded-full overflow-hidden shrink-0">
               <div 
-                className={`h-full rounded-full ${capacityPercentage > 90 ? 'bg-red-500' : capacityPercentage > 75 ? 'bg-orange-500' : 'bg-green-500'}`} 
+                className={`h-full rounded-full transition-all ${capacityPercentage > 90 ? 'bg-red-500' : capacityPercentage > 75 ? 'bg-orange-500' : 'bg-emerald-500'}`} 
                 style={{ width: `${Math.min(capacityPercentage, 100)}%` }}
-              ></div>
+              />
             </div>
           </div>
           
-          <div className="flex items-center gap-2 text-sm font-medium bg-white border border-slate-200 px-4 py-2.5 rounded-full shadow-sm">
-            <Activity className="w-4 h-4 text-purple-600" />
-            <span className="text-slate-600 font-bold">MOTO:</span>
-            <span className="font-bold text-slate-800">{currentMotoCapacity} <span className="text-slate-400 font-normal">/ {maxMotoCapacity}</span></span>
-            <div className="h-2 w-20 sm:w-24 bg-slate-100 rounded-full overflow-hidden ml-1">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 text-sm bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-2xs min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="p-1.5 rounded-lg bg-purple-50 text-purple-600 shrink-0">
+                <Activity className="w-4 h-4" />
+              </div>
+              <span className="text-slate-600 font-semibold whitespace-nowrap">Lưu lượng Mô tô:</span>
+              <span className="font-bold text-slate-900 whitespace-nowrap">
+                {currentMotoCapacity} <span className="text-slate-400 font-normal">/ {maxMotoCapacity}</span>
+              </span>
+            </div>
+            <div className="h-2 w-full sm:w-20 bg-slate-100 rounded-full overflow-hidden shrink-0">
               <div 
-                className={`h-full rounded-full ${capacityMotoPercentage > 90 ? 'bg-red-500' : capacityMotoPercentage > 75 ? 'bg-orange-500' : 'bg-purple-500'}`} 
+                className={`h-full rounded-full transition-all ${capacityMotoPercentage > 90 ? 'bg-red-500' : capacityMotoPercentage > 75 ? 'bg-orange-500' : 'bg-purple-500'}`} 
                 style={{ width: `${Math.min(capacityMotoPercentage, 100)}%` }}
-              ></div>
+              />
             </div>
           </div>
         </div>
       </div>
 
-      <div className="grid w-full min-w-0 gap-3 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid w-full min-w-0 gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         <Link href="/courses" className="block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-          <Card className="h-full bg-white shadow-md border-slate-200 overflow-hidden transition-shadow hover:shadow-lg hover:border-blue-300">
-            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50/80 border-b border-slate-100">
-              <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider">Khóa Đang Mở</CardTitle>
-              <div className="p-2 bg-blue-100 rounded-lg">
-                <GraduationCap className="h-5 w-5 text-blue-700" />
+          <Card className="h-full bg-white border-slate-200 overflow-hidden transition-all hover:shadow-md hover:border-blue-300">
+            <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3 bg-slate-50/70 border-b border-slate-100">
+              <CardTitle className="text-xs font-bold text-slate-600 uppercase tracking-wider leading-snug">Khóa Đang Mở</CardTitle>
+              <div className="p-2 bg-blue-100 rounded-lg shrink-0">
+                <GraduationCap className="h-4 w-4 text-blue-700" />
               </div>
             </CardHeader>
-            <CardContent className="pt-6">
-              <div className="text-3xl font-extrabold text-slate-800">{activeCourses.length}</div>
-              <p className="text-sm font-medium text-slate-500 mt-1">
+            <CardContent className="pt-4">
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-800">{activeCourses.length}</div>
+              <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1">
                 Khóa học đang hoạt động
               </p>
             </CardContent>
@@ -91,16 +117,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Link>
         
         <Link href="/students" className="block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-          <Card className="h-full bg-white shadow-md border-slate-200 overflow-hidden transition-shadow hover:shadow-lg hover:border-green-300">
-            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50/80 border-b border-slate-100">
-              <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider">Tổng Học Viên</CardTitle>
-              <div className="p-2 bg-green-100 rounded-lg">
-                <Users className="h-5 w-5 text-green-700" />
+          <Card className="h-full bg-white border-slate-200 overflow-hidden transition-all hover:shadow-md hover:border-emerald-300">
+            <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3 bg-slate-50/70 border-b border-slate-100">
+              <CardTitle className="text-xs font-bold text-slate-600 uppercase tracking-wider leading-snug">Tổng Học Viên</CardTitle>
+              <div className="p-2 bg-emerald-100 rounded-lg shrink-0">
+                <Users className="h-4 w-4 text-emerald-700" />
               </div>
             </CardHeader>
-            <CardContent className="pt-6">
-              <div className="text-3xl font-extrabold text-slate-800">{totalStudents}</div>
-              <p className="text-sm font-medium text-slate-500 mt-1">
+            <CardContent className="pt-4">
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-800">{totalStudents}</div>
+              <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1">
                 Học viên đã đào tạo
               </p>
             </CardContent>
@@ -108,16 +134,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Link>
 
         <Link href={`/cars?center=${encodeURIComponent(selectedCenter)}`} className="block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-          <Card className="h-full bg-white shadow-md border-slate-200 overflow-hidden transition-shadow hover:shadow-lg hover:border-orange-300">
-            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50/80 border-b border-slate-100">
-              <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider">Xe Phân Bổ</CardTitle>
-              <div className="p-2 bg-orange-100 rounded-lg">
-                <Car className="h-5 w-5 text-orange-700" />
+          <Card className="h-full bg-white border-slate-200 overflow-hidden transition-all hover:shadow-md hover:border-orange-300">
+            <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3 bg-slate-50/70 border-b border-slate-100">
+              <CardTitle className="text-xs font-bold text-slate-600 uppercase tracking-wider leading-snug">Xe Phân Bổ</CardTitle>
+              <div className="p-2 bg-orange-100 rounded-lg shrink-0">
+                <Car className="h-4 w-4 text-orange-700" />
               </div>
             </CardHeader>
-            <CardContent className="pt-6">
-              <div className="text-3xl font-extrabold text-slate-800">{allocatedCars}</div>
-              <p className="text-sm font-medium text-slate-500 mt-1">
+            <CardContent className="pt-4">
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-800">{allocatedCars}</div>
+              <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1">
                 Chưa phân bổ: <span className="font-bold text-orange-600">{unallocatedCars} xe</span>
               </p>
             </CardContent>
@@ -125,16 +151,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </Link>
 
         <Link href={`/teachers?center=${encodeURIComponent(selectedCenter)}`} className="block min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
-          <Card className="h-full bg-white shadow-md border-slate-200 overflow-hidden transition-shadow hover:shadow-lg hover:border-purple-300">
-            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-slate-50/80 border-b border-slate-100">
-              <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider">GV Phân Bổ</CardTitle>
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <Briefcase className="h-5 w-5 text-purple-700" />
+          <Card className="h-full bg-white border-slate-200 overflow-hidden transition-all hover:shadow-md hover:border-purple-300">
+            <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3 bg-slate-50/70 border-b border-slate-100">
+              <CardTitle className="text-xs font-bold text-slate-600 uppercase tracking-wider leading-snug">GV Phân Bổ</CardTitle>
+              <div className="p-2 bg-purple-100 rounded-lg shrink-0">
+                <Briefcase className="h-4 w-4 text-purple-700" />
               </div>
             </CardHeader>
-            <CardContent className="pt-6">
-              <div className="text-3xl font-extrabold text-slate-800">{allocatedTeachers}</div>
-              <p className="text-sm font-medium text-slate-500 mt-1">
+            <CardContent className="pt-4">
+              <div className="text-2xl sm:text-3xl font-extrabold text-slate-800">{allocatedTeachers}</div>
+              <p className="text-xs sm:text-sm font-medium text-slate-500 mt-1">
                 Chưa phân bổ: <span className="font-bold text-purple-600">{unallocatedTeachers} GV</span>
               </p>
             </CardContent>

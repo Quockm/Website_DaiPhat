@@ -78,191 +78,200 @@ export default function SettingsPage() {
     );
   }
   return (
-    <div className="space-y-6 max-w-5xl">
-      <div className="flex justify-end mb-8">
-        <button 
-          onClick={handleSave} 
-          disabled={saving}
-          className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white px-6 py-2.5 rounded-lg font-bold transition-colors shadow-sm"
-        >
-          {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-          Lưu Cấu Hình
-        </button>
+    <div className="space-y-5 w-full min-w-0">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-4 sm:p-5 bg-slate-50/70 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <Briefcase className="w-5 h-5" />
+            </div>
+            <h2 className="text-lg font-extrabold text-slate-900">Cấu hình & Thiết lập Hệ thống</h2>
+          </div>
+
+          <button 
+            onClick={handleSave} 
+            disabled={saving}
+            className="h-9 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white px-4 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs whitespace-nowrap"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Lưu Cấu Hình
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="md:col-span-1 space-y-2">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
+        <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-slate-200 p-2 space-y-1">
           <button 
             onClick={() => setActiveTab("tham_so")}
-            className={`w-full text-left px-4 py-3 font-bold rounded-lg flex items-center gap-3 transition-colors ${
-              activeTab === "tham_so" ? "bg-indigo-50 text-indigo-700 border border-indigo-100" : "text-slate-600 hover:bg-slate-100"
+            className={`w-full text-left px-3.5 py-2.5 text-sm font-bold rounded-lg flex items-center gap-3 transition-colors ${
+              activeTab === "tham_so" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-50"
             }`}
           >
-            <Briefcase className={`w-5 h-5 ${activeTab === "tham_so" ? "" : "text-slate-400"}`} /> Tham số Đào tạo
+            <Briefcase className={`w-4 h-4 shrink-0 ${activeTab === "tham_so" ? "text-white" : "text-slate-400"}`} /> Tham số Đào tạo
           </button>
           
           {userRole === 'Admin' && (
             <button 
               onClick={() => setActiveTab("tai_khoan")}
-              className={`w-full text-left px-4 py-3 font-bold rounded-lg flex items-center gap-3 transition-colors ${
-                activeTab === "tai_khoan" ? "bg-indigo-50 text-indigo-700 border border-indigo-100" : "text-slate-600 hover:bg-slate-100"
+              className={`w-full text-left px-3.5 py-2.5 text-sm font-bold rounded-lg flex items-center gap-3 transition-colors ${
+                activeTab === "tai_khoan" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-50"
               }`}
             >
-              <Users className={`w-5 h-5 ${activeTab === "tai_khoan" ? "" : "text-slate-400"}`} /> Tài khoản
+              <Users className={`w-4 h-4 shrink-0 ${activeTab === "tai_khoan" ? "text-white" : "text-slate-400"}`} /> Tài khoản
             </button>
           )}
 
           <button 
             onClick={() => setActiveTab("csdl")}
-            className={`w-full text-left px-4 py-3 font-bold rounded-lg flex items-center gap-3 transition-colors ${
-              activeTab === "csdl" ? "bg-indigo-50 text-indigo-700 border border-indigo-100" : "text-slate-600 hover:bg-slate-100"
+            className={`w-full text-left px-3.5 py-2.5 text-sm font-bold rounded-lg flex items-center gap-3 transition-colors ${
+              activeTab === "csdl" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-50"
             }`}
           >
-            <Database className={`w-5 h-5 ${activeTab === "csdl" ? "" : "text-slate-400"}`} /> Kết nối CSDL
+            <Database className={`w-4 h-4 shrink-0 ${activeTab === "csdl" ? "text-white" : "text-slate-400"}`} /> Kết nối CSDL
           </button>
           <button 
             onClick={() => setActiveTab("phan_quyen")}
-            className={`w-full text-left px-4 py-3 font-bold rounded-lg flex items-center gap-3 transition-colors ${
-              activeTab === "phan_quyen" ? "bg-indigo-50 text-indigo-700 border border-indigo-100" : "text-slate-600 hover:bg-slate-100"
+            className={`w-full text-left px-3.5 py-2.5 text-sm font-bold rounded-lg flex items-center gap-3 transition-colors ${
+              activeTab === "phan_quyen" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-50"
             }`}
           >
-            <ShieldCheck className={`w-5 h-5 ${activeTab === "phan_quyen" ? "" : "text-slate-400"}`} /> Phân quyền
+            <ShieldCheck className={`w-4 h-4 shrink-0 ${activeTab === "phan_quyen" ? "text-white" : "text-slate-400"}`} /> Phân quyền
           </button>
           <button 
             onClick={() => setActiveTab("thong_bao")}
-            className={`w-full text-left px-4 py-3 font-bold rounded-lg flex items-center gap-3 transition-colors ${
-              activeTab === "thong_bao" ? "bg-indigo-50 text-indigo-700 border border-indigo-100" : "text-slate-600 hover:bg-slate-100"
+            className={`w-full text-left px-3.5 py-2.5 text-sm font-bold rounded-lg flex items-center gap-3 transition-colors ${
+              activeTab === "thong_bao" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-50"
             }`}
           >
-            <Bell className={`w-5 h-5 ${activeTab === "thong_bao" ? "" : "text-slate-400"}`} /> Thông báo
+            <Bell className={`w-4 h-4 shrink-0 ${activeTab === "thong_bao" ? "text-white" : "text-slate-400"}`} /> Thông báo
           </button>
         </div>
 
-        <div className="md:col-span-3 space-y-6">
+        <div className="lg:col-span-3 space-y-5 min-w-0">
           {activeTab === "tai_khoan" && (
             <UsersTab />
           )}
 
           {activeTab === "tham_so" && (
             <>
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100">
-                  <CardTitle className="text-lg font-extrabold text-slate-800">Định mức Phân bổ</CardTitle>
-                  <CardDescription className="text-slate-500 font-medium mt-1">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200">
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Định mức Phân bổ</h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
                     Thiết lập số lượng học viên tối đa cho một xe / một giáo viên.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-6 space-y-4">
-                  <div className="grid grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Định mức học viên / Xe (Hạng B1, B2)</label>
-                      <input type="number" defaultValue={5} className="w-full px-4 py-2 border border-slate-300 rounded-lg font-semibold focus:ring-2 focus:ring-indigo-500 outline-none" />
+                  </p>
+                </div>
+                <div className="p-4 sm:p-6 bg-white space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Định mức học viên / Xe (Hạng B1, B2)</label>
+                      <input type="number" defaultValue={5} className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white" />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Định mức học viên / Xe (Hạng C)</label>
-                      <input type="number" defaultValue={8} className="w-full px-4 py-2 border border-slate-300 rounded-lg font-semibold focus:ring-2 focus:ring-indigo-500 outline-none" />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Định mức học viên / Xe (Hạng C)</label>
+                      <input type="number" defaultValue={8} className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white" />
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
 
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100">
-                  <CardTitle className="text-lg font-extrabold text-slate-800">Định mức Học phí</CardTitle>
-                  <CardDescription className="text-slate-500 font-medium mt-1">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200">
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Định mức Học phí</h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
                     Thiết lập mức học phí chuẩn cho từng hạng xe.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-6 space-y-4">
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+                  </p>
+                </div>
+                <div className="p-4 sm:p-6 bg-white space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
                     {['B-SS', 'B-TD', 'C1', 'C', 'A1', 'A'].map(hang => (
-                      <div key={hang} className="space-y-2">
-                        <label className="text-sm font-bold text-slate-700">Hạng {hang}</label>
+                      <div key={hang} className="space-y-1.5">
+                        <label className="text-sm font-bold text-slate-700 block">Hạng {hang}</label>
                         <input 
                           type="text" 
                           value={feeNorms[hang] ? feeNorms[hang].toLocaleString('en-US') : '0'} 
                           onChange={e => updateFee(hang, e.target.value)}
-                          className="w-full px-4 py-2 border border-slate-300 rounded-lg font-semibold focus:ring-2 focus:ring-indigo-500 outline-none text-right" 
+                          className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none text-right bg-white" 
                         />
                       </div>
                     ))}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
 
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100">
-                  <CardTitle className="text-lg font-extrabold text-slate-800">Khung thời gian Đào tạo</CardTitle>
-                  <CardDescription className="text-slate-500 font-medium mt-1">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200">
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Khung thời gian Đào tạo</h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
                     Thời gian mặc định của các giai đoạn đào tạo (tính bằng ngày).
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-6 space-y-4">
-                  <div className="grid grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Thời gian Lý thuyết (Hạng B)</label>
-                      <input type="number" defaultValue={15} className="w-full px-4 py-2 border border-slate-300 rounded-lg font-semibold focus:ring-2 focus:ring-indigo-500 outline-none" />
+                  </p>
+                </div>
+                <div className="p-4 sm:p-6 bg-white space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Thời gian Lý thuyết (Hạng B)</label>
+                      <input type="number" defaultValue={15} className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white" />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Thời gian Thực hành (Hạng B)</label>
-                      <input type="number" defaultValue={80} className="w-full px-4 py-2 border border-slate-300 rounded-lg font-semibold focus:ring-2 focus:ring-indigo-500 outline-none" />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Thời gian Thực hành (Hạng B)</label>
+                      <input type="number" defaultValue={80} className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white" />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Số km DAT tối thiểu (B1, B2)</label>
-                      <input type="number" defaultValue={810} className="w-full px-4 py-2 border border-slate-300 rounded-lg font-semibold focus:ring-2 focus:ring-indigo-500 outline-none" />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Số km DAT tối thiểu (B1, B2)</label>
+                      <input type="number" defaultValue={810} className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white" />
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             </>
           )}
 
           {activeTab === "csdl" && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle className="text-lg font-extrabold text-slate-800 flex items-center gap-2">
-                      Cấu hình SQL Server
+            <div className="space-y-5">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex flex-wrap items-center gap-2">
+                      <span>Cấu hình SQL Server</span>
                       {sqlEditable ? (
-                        <span className="px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] uppercase rounded font-bold">Chế độ sửa</span>
+                        <span className="px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] uppercase rounded font-bold whitespace-nowrap">Chế độ sửa</span>
                       ) : (
-                        <span className="px-2 py-0.5 bg-slate-200 text-slate-600 text-[10px] uppercase rounded font-bold flex items-center gap-1"><Lock className="w-3 h-3" /> Chỉ đọc</span>
+                        <span className="px-2 py-0.5 bg-slate-200 text-slate-600 text-[10px] uppercase rounded font-bold inline-flex items-center gap-1 whitespace-nowrap"><Lock className="w-3 h-3 shrink-0" /> Chỉ đọc</span>
                       )}
-                    </CardTitle>
-                    <CardDescription className="text-slate-500 font-medium mt-1">
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
                       Thiết lập kết nối đến máy chủ cơ sở dữ liệu.
-                    </CardDescription>
+                    </p>
                   </div>
-                  <div className="px-3 py-1 bg-emerald-100 text-emerald-700 font-bold text-xs rounded-full flex items-center gap-1">
-                    <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+                  <div className="px-3 py-1 bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-xs rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                    <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shrink-0"></div>
                     Đang kết nối
                   </div>
-                </CardHeader>
-                <CardContent className="p-6 space-y-4">
+                </div>
+                <div className="p-6 bg-white space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Máy chủ (Server/Host)</label>
-                      <input type="text" defaultValue="••••••••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Máy chủ (Server/Host)</label>
+                      <input type="text" defaultValue="••••••••••••" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Cổng (Port)</label>
-                      <input type="text" defaultValue="••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Cổng (Port)</label>
+                      <input type="text" defaultValue="••••••" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Tên CSDL (Database Name)</label>
-                      <input type="text" defaultValue="••••••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Tên CSDL (Database Name)</label>
+                      <input type="text" defaultValue="••••••••••" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Tên đăng nhập (Username)</label>
-                      <input type="text" defaultValue="••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Tên đăng nhập (Username)</label>
+                      <input type="text" defaultValue="••••••" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
-                    <div className="space-y-2 md:col-span-2">
-                      <label className="text-sm font-bold text-slate-700">Mật khẩu (Password)</label>
-                      <input type="password" defaultValue="••••••••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5 md:col-span-2">
+                      <label className="text-sm font-bold text-slate-700 block">Mật khẩu (Password)</label>
+                      <input type="password" defaultValue="••••••••••••" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                   </div>
-                  <div className="pt-4 flex justify-between items-center border-t border-slate-100 mt-4">
+                  <div className="pt-4 flex flex-wrap justify-between items-center gap-3 border-t border-slate-100 mt-4">
                     <button 
                       onClick={() => {
                         if (sqlEditable) {
@@ -276,283 +285,275 @@ export default function SettingsPage() {
                           }
                         }
                       }}
-                      className="px-4 py-2 text-slate-600 hover:text-indigo-600 font-bold rounded-lg transition-colors flex items-center gap-2"
+                      className="px-4 py-2 text-sm text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 font-bold rounded-lg transition-colors flex items-center gap-2"
                     >
-                      {sqlEditable ? <><Lock className="w-4 h-4" /> Khóa cấu hình</> : <><Edit className="w-4 h-4" /> Sửa cấu hình</>}
+                      {sqlEditable ? <><Lock className="w-4 h-4 shrink-0" /> Khóa cấu hình</> : <><Edit className="w-4 h-4 shrink-0" /> Sửa cấu hình</>}
                     </button>
-                    <button onClick={() => triggerToast("✅ Kết nối cơ sở dữ liệu thành công!")} className="px-6 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-lg transition-colors flex items-center gap-2 shadow-sm">
-                      <ShieldCheck className="w-4 h-4" /> Kiểm tra kết nối
+                    <button onClick={() => triggerToast("✅ Kết nối cơ sở dữ liệu thành công!")} className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-lg transition-colors flex items-center gap-2 shadow-xs">
+                      <ShieldCheck className="w-4 h-4 shrink-0" /> Kiểm tra kết nối
                     </button>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
 
               {/* Tích hợp Google Sheets */}
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-emerald-100 text-emerald-600 rounded-lg">
-                      <FileSpreadsheet className="w-6 h-6" />
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 bg-emerald-50 border border-emerald-100 text-emerald-600 rounded-lg shrink-0">
+                      <FileSpreadsheet className="w-5 h-5" />
                     </div>
-                    <div>
-                      <CardTitle className="text-lg font-extrabold text-slate-800">Kết nối Google Sheets</CardTitle>
-                      <CardDescription className="text-slate-500 font-medium mt-1">
+                    <div className="min-w-0">
+                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Kết nối Google Sheets</h3>
+                      <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
                         Đồng bộ dữ liệu học viên (demo1).
-                      </CardDescription>
+                      </p>
                     </div>
                   </div>
-                  <button onClick={() => triggerToast("✅ Đã kết nối Google Sheets thành công!")} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-colors text-sm shadow-sm">
+                  <button onClick={() => triggerToast("✅ Đã kết nối Google Sheets thành công!")} className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition-colors text-xs sm:text-sm shadow-xs shrink-0 whitespace-nowrap">
                     Kiểm tra kết nối
                   </button>
-                </CardHeader>
-                <CardContent className="p-6">
+                </div>
+                <div className="p-4 sm:p-6 bg-white">
                   <div className="space-y-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Spreadsheet ID (demo1)</label>
-                      <input type="text" defaultValue="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-emerald-300 focus:ring-2 focus:ring-emerald-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Spreadsheet ID (demo1)</label>
+                      <input type="text" defaultValue="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Google Service Account JSON</label>
-                      <textarea rows={3} defaultValue='{ "type": "service_account", "project_id": "daiphat-demo1", "private_key_id": "..." }' readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-mono text-sm outline-none resize-none transition-colors ${sqlEditable ? 'border-emerald-300 focus:ring-2 focus:ring-emerald-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`}></textarea>
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Google Service Account JSON</label>
+                      <textarea rows={3} defaultValue='{ "type": "service_account", "project_id": "daiphat-demo1", "private_key_id": "..." }' readOnly={!sqlEditable} className={`w-full p-3.5 border rounded-lg font-mono text-sm outline-none resize-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`}></textarea>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
 
               {/* Tích hợp Google Drive */}
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-blue-100 text-blue-600 rounded-lg">
-                      <HardDrive className="w-6 h-6" />
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-lg shrink-0">
+                      <HardDrive className="w-5 h-5" />
                     </div>
-                    <div>
-                      <CardTitle className="text-lg font-extrabold text-slate-800">Kết nối Google Drive</CardTitle>
-                      <CardDescription className="text-slate-500 font-medium mt-1">
+                    <div className="min-w-0">
+                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Kết nối Google Drive</h3>
+                      <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
                         Lưu trữ hình ảnh, hồ sơ học viên.
-                      </CardDescription>
+                      </p>
                     </div>
                   </div>
-                  <button onClick={() => triggerToast("✅ Kết nối Google Drive Folder thành công!")} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-colors text-sm shadow-sm">
+                  <button onClick={() => triggerToast("✅ Kết nối Google Drive Folder thành công!")} className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition-colors text-xs sm:text-sm shadow-xs shrink-0 whitespace-nowrap">
                     Kiểm tra kết nối
                   </button>
-                </CardHeader>
-                <CardContent className="p-6">
+                </div>
+                <div className="p-4 sm:p-6 bg-white">
                   <div className="space-y-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Thư mục gốc (Root Folder ID)</label>
-                      <input type="text" defaultValue="••••••••••••••••••••••••••••••••" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-blue-300 focus:ring-2 focus:ring-blue-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Thư mục gốc (Root Folder ID)</label>
+                      <input type="text" defaultValue="••••••••••••••••••••••••••••••••" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
 
               {/* Tích hợp Zalo OA */}
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-sky-100 text-sky-600 rounded-lg">
-                      <MessageCircle className="w-6 h-6" />
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-2 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-lg shrink-0">
+                      <MessageCircle className="w-5 h-5" />
                     </div>
-                    <div>
-                      <CardTitle className="text-lg font-extrabold text-slate-800">Zalo Official Account (API)</CardTitle>
-                      <CardDescription className="text-slate-500 font-medium mt-1">
+                    <div className="min-w-0">
+                      <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Zalo Official Account (API)</h3>
+                      <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
                         Cấu hình kết nối API gửi tin nhắn ZNS.
-                      </CardDescription>
+                      </p>
                     </div>
                   </div>
-                  <button onClick={() => triggerToast("✅ Xác thực Zalo OA API thành công!")} className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg transition-colors text-sm shadow-sm">
+                  <button onClick={() => triggerToast("✅ Xác thực Zalo OA API thành công!")} className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition-colors text-xs sm:text-sm shadow-xs shrink-0 whitespace-nowrap">
                     Kiểm tra kết nối
                   </button>
-                </CardHeader>
-                <CardContent className="p-6 space-y-4">
+                </div>
+                <div className="p-6 bg-white space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">Zalo OA ID</label>
-                      <input type="text" defaultValue="123456789012345" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-sky-300 focus:ring-2 focus:ring-sky-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">Zalo OA ID</label>
+                      <input type="text" defaultValue="123456789012345" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-sm font-bold text-slate-700">App ID</label>
-                      <input type="text" defaultValue="APP_ID_DAIPHAT" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-sky-300 focus:ring-2 focus:ring-sky-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">App ID</label>
+                      <input type="text" defaultValue="APP_ID_DAIPHAT" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
-                    <div className="space-y-2 md:col-span-2">
-                      <label className="text-sm font-bold text-slate-700">Access Token / Secret Key</label>
-                      <input type="password" defaultValue="************************" readOnly={!sqlEditable} className={`w-full px-4 py-2 border rounded-lg font-semibold outline-none transition-colors ${sqlEditable ? 'border-sky-300 focus:ring-2 focus:ring-sky-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
+                    <div className="space-y-1.5 md:col-span-2">
+                      <label className="text-sm font-bold text-slate-700 block">Access Token / Secret Key</label>
+                      <input type="password" defaultValue="************************" readOnly={!sqlEditable} className={`w-full h-10 px-3.5 border rounded-lg text-sm font-semibold outline-none transition-colors ${sqlEditable ? 'border-indigo-300 bg-white focus:ring-2 focus:ring-indigo-500' : 'border-slate-200 bg-slate-50 text-slate-500 cursor-not-allowed'}`} />
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             </div>
           )}
 
           {activeTab === "phan_quyen" && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle className="text-lg font-extrabold text-slate-800">Ma trận Phân quyền</CardTitle>
-                    <CardDescription className="text-slate-500 font-medium mt-1">
-                      Cấp quyền truy cập các chức năng cho từng nhóm người dùng.
-                    </CardDescription>
-                  </div>
-                </CardHeader>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm text-slate-600">
-                    <thead className="bg-slate-50 text-slate-700 font-bold uppercase text-xs border-b border-slate-200">
-                      <tr>
-                        <th className="px-4 py-3 min-w-[150px]">Chức năng</th>
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200">
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Ma trận Phân quyền</h3>
+                <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+                  Cấp quyền truy cập các chức năng cho từng nhóm người dùng.
+                </p>
+              </div>
+              <div className="overflow-x-auto overflow-y-hidden bg-white">
+                <table className="w-full text-left text-sm text-slate-600">
+                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3.5 min-w-[160px]">Chức năng</th>
+                      {ROLES.map(r => (
+                        <th key={r} className="px-4 py-3.5 text-center border-l border-slate-200 whitespace-nowrap">{r}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {ROLE_MATRIX.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-indigo-50/25 transition-colors bg-white">
+                        <td className="px-4 py-3 font-bold text-slate-800">{item.name}</td>
                         {ROLES.map(r => (
-                          <th key={r} className="px-4 py-3 text-center border-l border-slate-200">{r}</th>
+                          <td key={r} className="px-4 py-3 text-center border-l border-slate-100">
+                            <input 
+                              type="checkbox" 
+                              defaultChecked={item.roles.includes(r)} 
+                              disabled={r === 'Admin'} 
+                              className={`w-4 h-4 accent-indigo-600 ${r === 'Admin' ? 'cursor-not-allowed' : 'cursor-pointer'}`} 
+                            />
+                          </td>
                         ))}
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {ROLE_MATRIX.map((item, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50 transition-colors">
-                          <td className="px-4 py-3 font-semibold text-slate-800">{item.name}</td>
-                          {ROLES.map(r => (
-                            <td key={r} className="px-4 py-3 text-center border-l border-slate-100">
-                              <input 
-                                type="checkbox" 
-                                defaultChecked={item.roles.includes(r)} 
-                                disabled={r === 'Admin'} 
-                                className={`w-4 h-4 accent-indigo-600 ${r === 'Admin' ? 'cursor-not-allowed' : 'cursor-pointer'}`} 
-                              />
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
           {activeTab === "thong_bao" && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <Card className="bg-white shadow-sm border-slate-200">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 flex flex-row items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-amber-100 text-amber-600 rounded-lg">
-                      <Bell className="w-6 h-6" />
-                    </div>
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex items-center gap-3">
+                <div className="p-2 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-lg shrink-0">
+                  <Bell className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900">Thông báo trên Ứng dụng (Web Push)</h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+                    Hiển thị notification ở góc phải màn hình khi có các sự kiện quan trọng.
+                  </p>
+                </div>
+              </div>
+              <div className="p-6 bg-white">
+                <div className="space-y-3.5">
+                  <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-200 hover:bg-indigo-50/20 transition-colors">
                     <div>
-                      <CardTitle className="text-lg font-extrabold text-slate-800">Thông báo trên Ứng dụng (Web Push)</CardTitle>
-                      <CardDescription className="text-slate-500 font-medium mt-1">
-                        Hiển thị notification ở góc phải màn hình khi có các sự kiện quan trọng.
-                      </CardDescription>
+                      <h4 className="font-bold text-slate-800 text-sm sm:text-base">Các khóa vừa tạo</h4>
+                      <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Hiển thị thông báo khi có khóa đào tạo mới được thiết lập thành công.</p>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 shrink-0">
+                      <button onClick={() => triggerToast("🚀 Khóa học K123 - Hạng B2 vừa được tạo mới!")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-bold hover:bg-slate-50 transition-colors">
+                        Test
+                      </button>
+                      <label className="relative cursor-pointer shrink-0">
+                        <input type="checkbox" checked={notifications.newCourse} onChange={() => handleToggleNotification('newCourse')} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                      </label>
                     </div>
                   </div>
-                </CardHeader>
-                <CardContent className="p-6">
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors">
-                      <div>
-                        <h4 className="font-bold text-slate-800">Các khóa vừa tạo</h4>
-                        <p className="text-sm text-slate-500 mt-1">Hiển thị thông báo khi có khóa đào tạo mới được thiết lập thành công.</p>
-                      </div>
-                      <div className="flex items-center gap-4 mt-2">
-                        <button onClick={() => triggerToast("🚀 Khóa học K123 - Hạng B2 vừa được tạo mới!")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-semibold hover:bg-slate-100 transition-colors shadow-sm">
-                          Test
-                        </button>
-                        <label className="relative cursor-pointer shrink-0">
-                          <input type="checkbox" checked={notifications.newCourse} onChange={() => handleToggleNotification('newCourse')} className="sr-only peer" />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-                        </label>
-                      </div>
-                    </div>
 
-                    <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors">
-                      <div>
-                        <h4 className="font-bold text-slate-800">Các khóa cần duyệt</h4>
-                        <p className="text-sm text-slate-500 mt-1">Thông báo khi có danh sách học viên đăng ký mới đang chờ phê duyệt.</p>
-                      </div>
-                      <div className="flex items-center gap-4 mt-2">
-                        <button onClick={() => triggerToast("📝 Khóa K123 có 15 hồ sơ đang chờ xét duyệt điều kiện dự thi.")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-semibold hover:bg-slate-100 transition-colors shadow-sm">
-                          Test
-                        </button>
-                        <label className="relative cursor-pointer shrink-0">
-                          <input type="checkbox" checked={notifications.pendingReview} onChange={() => handleToggleNotification('pendingReview')} className="sr-only peer" />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-                        </label>
-                      </div>
+                  <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-200 hover:bg-indigo-50/20 transition-colors">
+                    <div>
+                      <h4 className="font-bold text-slate-800 text-sm sm:text-base">Các khóa cần duyệt</h4>
+                      <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Thông báo khi có danh sách học viên đăng ký mới đang chờ phê duyệt.</p>
                     </div>
-
-                    <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors">
-                      <div>
-                        <h4 className="font-bold text-slate-800">Xe sắp hết hạn</h4>
-                        <p className="text-sm text-slate-500 mt-1">Cảnh báo khi xe tập lái sắp hết hạn kiểm định an toàn hoặc hết hạn bảo hiểm.</p>
-                      </div>
-                      <div className="flex items-center gap-4 mt-2">
-                        <button onClick={() => triggerToast("⚠️ Xe 51H-123.45 sắp hết hạn Đăng kiểm vào ngày mai!")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-semibold hover:bg-slate-100 transition-colors shadow-sm">
-                          Test
-                        </button>
-                        <label className="relative cursor-pointer shrink-0">
-                          <input type="checkbox" checked={notifications.carExpiry} onChange={() => handleToggleNotification('carExpiry')} className="sr-only peer" />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-                        </label>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors">
-                      <div>
-                        <h4 className="font-bold text-slate-800">Giáo viên sắp hết hạn</h4>
-                        <p className="text-sm text-slate-500 mt-1">Cảnh báo khi giấy chứng nhận Giáo viên dạy thực hành lái xe sắp hết hạn.</p>
-                      </div>
-                      <div className="flex items-center gap-4 mt-2">
-                        <button onClick={() => triggerToast("⚠️ Giấy phép Giáo viên Nguyễn Văn A chuẩn bị hết hạn.")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-semibold hover:bg-slate-100 transition-colors shadow-sm">
-                          Test
-                        </button>
-                        <label className="relative cursor-pointer shrink-0">
-                          <input type="checkbox" checked={notifications.teacherExpiry} onChange={() => handleToggleNotification('teacherExpiry')} className="sr-only peer" />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-                        </label>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors">
-                      <div>
-                        <h4 className="font-bold text-slate-800">Tạo ngày thi Sát hạch</h4>
-                        <p className="text-sm text-slate-500 mt-1">Thông báo toàn hệ thống khi Sở GTVT chốt ngày thi Sát hạch mới.</p>
-                      </div>
-                      <div className="flex items-center gap-4 mt-2">
-                        <button onClick={() => triggerToast("📅 Có lịch thi Sát hạch mới cho ngày 25/08/2026.")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-semibold hover:bg-slate-100 transition-colors shadow-sm">
-                          Test
-                        </button>
-                        <label className="relative cursor-pointer shrink-0">
-                          <input type="checkbox" checked={notifications.newExamDate} onChange={() => handleToggleNotification('newExamDate')} className="sr-only peer" />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-                        </label>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors">
-                      <div>
-                        <h4 className="font-bold text-slate-800">Tạo ngày kiểm tra xe</h4>
-                        <p className="text-sm text-slate-500 mt-1">Thông báo khi lịch kiểm tra định kỳ xe tập lái được lên kế hoạch.</p>
-                      </div>
-                      <div className="flex items-center gap-4 mt-2">
-                        <button onClick={() => triggerToast("🔧 Đã tạo lịch kiểm tra dàn xe số sàn hạng B2.")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-semibold hover:bg-slate-100 transition-colors shadow-sm">
-                          Test
-                        </button>
-                        <label className="relative cursor-pointer shrink-0">
-                          <input type="checkbox" checked={notifications.newCarCheckDate} onChange={() => handleToggleNotification('newCarCheckDate')} className="sr-only peer" />
-                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
-                        </label>
-                      </div>
+                    <div className="flex items-center gap-3 mt-1 shrink-0">
+                      <button onClick={() => triggerToast("📝 Khóa K123 có 15 hồ sơ đang chờ xét duyệt điều kiện dự thi.")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-bold hover:bg-slate-50 transition-colors">
+                        Test
+                      </button>
+                      <label className="relative cursor-pointer shrink-0">
+                        <input type="checkbox" checked={notifications.pendingReview} onChange={() => handleToggleNotification('pendingReview')} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                      </label>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+
+                  <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-200 hover:bg-indigo-50/20 transition-colors">
+                    <div>
+                      <h4 className="font-bold text-slate-800 text-sm sm:text-base">Xe sắp hết hạn</h4>
+                      <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Cảnh báo khi xe tập lái sắp hết hạn kiểm định an toàn hoặc hết hạn bảo hiểm.</p>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 shrink-0">
+                      <button onClick={() => triggerToast("⚠️ Xe 51H-123.45 sắp hết hạn Đăng kiểm vào ngày mai!")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-bold hover:bg-slate-50 transition-colors">
+                        Test
+                      </button>
+                      <label className="relative cursor-pointer shrink-0">
+                        <input type="checkbox" checked={notifications.carExpiry} onChange={() => handleToggleNotification('carExpiry')} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-200 hover:bg-indigo-50/20 transition-colors">
+                    <div>
+                      <h4 className="font-bold text-slate-800 text-sm sm:text-base">Giáo viên sắp hết hạn</h4>
+                      <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Cảnh báo khi giấy chứng nhận Giáo viên dạy thực hành lái xe sắp hết hạn.</p>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 shrink-0">
+                      <button onClick={() => triggerToast("⚠️ Giấy phép Giáo viên Nguyễn Văn A chuẩn bị hết hạn.")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-bold hover:bg-slate-50 transition-colors">
+                        Test
+                      </button>
+                      <label className="relative cursor-pointer shrink-0">
+                        <input type="checkbox" checked={notifications.teacherExpiry} onChange={() => handleToggleNotification('teacherExpiry')} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-200 hover:bg-indigo-50/20 transition-colors">
+                    <div>
+                      <h4 className="font-bold text-slate-800 text-sm sm:text-base">Tạo ngày thi Sát hạch</h4>
+                      <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Thông báo toàn hệ thống khi Sở GTVT chốt ngày thi Sát hạch mới.</p>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 shrink-0">
+                      <button onClick={() => triggerToast("📅 Có lịch thi Sát hạch mới cho ngày 25/08/2026.")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-bold hover:bg-slate-50 transition-colors">
+                        Test
+                      </button>
+                      <label className="relative cursor-pointer shrink-0">
+                        <input type="checkbox" checked={notifications.newExamDate} onChange={() => handleToggleNotification('newExamDate')} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-slate-200 hover:bg-indigo-50/20 transition-colors">
+                    <div>
+                      <h4 className="font-bold text-slate-800 text-sm sm:text-base">Tạo ngày kiểm tra xe</h4>
+                      <p className="text-xs sm:text-sm text-slate-500 mt-0.5">Thông báo khi lịch kiểm tra định kỳ xe tập lái được lên kế hoạch.</p>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 shrink-0">
+                      <button onClick={() => triggerToast("🔧 Đã tạo lịch kiểm tra dàn xe số sàn hạng B2.")} className="text-xs bg-white border border-slate-200 px-3 py-1.5 rounded-lg text-slate-600 font-bold hover:bg-slate-50 transition-colors">
+                        Test
+                      </button>
+                      <label className="relative cursor-pointer shrink-0">
+                        <input type="checkbox" checked={notifications.newCarCheckDate} onChange={() => handleToggleNotification('newCarCheckDate')} className="sr-only peer" />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
       </div>
 
       {toastMessage && (
-        <div className="fixed top-4 right-4 z-50 bg-white border border-slate-200 shadow-xl rounded-xl p-4 flex items-start gap-4 animate-in slide-in-from-right-4 fade-in duration-300 max-w-sm">
-          <div className="p-2 bg-indigo-50 text-indigo-600 rounded-full shrink-0">
+        <div className="fixed top-4 right-4 z-50 bg-white border border-slate-200 shadow-2xl rounded-xl p-4 flex items-start gap-4 max-w-sm">
+          <div className="p-2 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-lg shrink-0">
             <Bell className="w-5 h-5" />
           </div>
           <div>

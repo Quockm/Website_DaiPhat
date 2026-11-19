@@ -2,10 +2,8 @@ import { TestingStudentsTab } from "@/components/exams/testing/TestingStudentsTa
 
 export default function TestingStudentsPage() {
   return (
-    <div className="w-full min-w-0 space-y-6">
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <TestingStudentsTab />
-      </div>
+    <div className="w-full min-w-0">
+      <TestingStudentsTab />
     </div>
   );
 }

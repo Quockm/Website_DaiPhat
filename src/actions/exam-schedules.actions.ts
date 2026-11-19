@@ -137,9 +137,45 @@ export async function getKqshResults(schedule_id: number) {
         SELECT k.* 
         FROM kqsh_results k 
         WHERE k.schedule_id = @schedule_id 
-        ORDER BY CAST(k.stt AS INT)
+        ORDER BY TRY_CAST(k.stt AS INT) ASC, k.stt ASC
       `);
-    return { success: true, data: result.recordset };
+
+    if (result.recordset.length > 0) {
+      return { success: true, data: result.recordset };
+    }
+
+    // Fallback: lấy kết quả nhập trực tiếp trong bảng students theo ngày thi của lịch SH
+    const schRes = await pool.request()
+      .input("schedule_id", sql.Int, schedule_id)
+      .query(`SELECT exam_date FROM exam_schedules WHERE id = @schedule_id`);
+
+    const examDate = schRes.recordset[0]?.exam_date;
+    if (!examDate) {
+      return { success: true, data: [] };
+    }
+
+    const studRes = await pool.request()
+      .input("exam_date", sql.NVarChar, examDate)
+      .query(`
+        SELECT
+          stt, sbd, name, cccd, dob as ngay_sinh, hang, ndsh,
+          score_lt, result_lt, score_hinh, result_hinh,
+          score_duong, result_duong, kq_final, gv, exam_date
+        FROM students
+        WHERE exam_date = @exam_date
+          AND (
+            ISNULL(LTRIM(RTRIM(result_lt)), '') != ''
+            OR ISNULL(LTRIM(RTRIM(result_hinh)), '') != ''
+            OR ISNULL(LTRIM(RTRIM(result_duong)), '') != ''
+            OR ISNULL(LTRIM(RTRIM(kq_final)), '') != ''
+            OR ISNULL(LTRIM(RTRIM(score_lt)), '') != ''
+            OR ISNULL(LTRIM(RTRIM(score_hinh)), '') != ''
+            OR ISNULL(LTRIM(RTRIM(score_duong)), '') != ''
+          )
+        ORDER BY TRY_CAST(stt AS INT) ASC, stt ASC
+      `);
+
+    return { success: true, data: studRes.recordset };
   } catch (error: any) {
     console.error("Error getting kqsh results:", error);
     return { success: false, error: error.message, data: [] };

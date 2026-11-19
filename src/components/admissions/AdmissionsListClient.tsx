@@ -37,20 +37,30 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
   };
 
   return (
-    <div className="p-6">
-      <Card>
-        <CardHeader className="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between pb-4">
-          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-            <div className="relative w-full sm:w-72">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
-              <Input 
+    <div className="w-full">
+      <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <CardHeader className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-col xl:flex-row gap-3 items-start xl:items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <GraduationCap className="h-4 w-4" />
+            </div>
+            <h2 className="text-lg font-extrabold text-slate-900">
+              Danh sách Khóa Chờ Nhập Hồ Sơ ({filtered.length})
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input 
+                type="text"
                 placeholder="Tìm theo mã khóa, tên khóa..." 
-                className="pl-9"
+                className="w-full h-9 pl-9 pr-4 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+            <div className="inline-flex flex-wrap gap-1 bg-slate-200/70 p-1 rounded-xl max-w-full">
               {[
                 { key: "ALL", label: "Tất cả", count: initialCourses.length },
                 { key: "Đại Phát", label: "Đại Phát", count: initialCourses.filter(c => c.trungTam === "Đại Phát").length },
@@ -60,21 +70,21 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
                   key={tab.key}
                   type="button"
                   onClick={() => setTrungTamFilter(tab.key)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                     trungTamFilter === tab.key
-                      ? "bg-white text-indigo-700 shadow-sm"
+                      ? "bg-indigo-600 text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span className={`px-1.5 py-0.2 rounded-full text-[11px] ${trungTamFilter === tab.key ? "bg-indigo-50 text-indigo-700" : "bg-slate-200/80 text-slate-600"}`}>
+                  <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold leading-none ${trungTamFilter === tab.key ? "bg-indigo-500 text-white" : "bg-slate-300/60 text-slate-700"}`}>
                     {tab.count}
                   </span>
                 </button>
               ))}
             </div>
             <Select value={hangFilter} onValueChange={setHangFilter}>
-              <SelectTrigger className="w-36">
+              <SelectTrigger className="w-full sm:w-40 h-9 bg-white border-slate-200">
                 <SelectValue placeholder="Hạng xe" />
               </SelectTrigger>
               <SelectContent>
@@ -91,18 +101,18 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
             </Select>
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="rounded-md border border-slate-200 overflow-x-auto">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto overflow-y-hidden bg-white">
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Mã Khóa</th>
-                  <th className="px-4 py-3 font-medium">Trung Tâm</th>
-                  <th className="px-4 py-3 font-medium">Hạng Xe</th>
-                  <th className="px-4 py-3 font-medium">Khai Giảng</th>
-                  <th className="px-4 py-3 font-medium">Trạng Thái</th>
-                  <th className="px-4 py-3 font-medium text-center">Tiến Độ Nhập Hồ Sơ</th>
-                  <th className="px-4 py-3 font-medium text-right">Thao tác</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Mã Khóa</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Trung Tâm</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Hạng Xe</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Khai Giảng</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Trạng Thái</th>
+                  <th className="px-4 py-3 text-center whitespace-nowrap">Tiến Độ Nhập Hồ Sơ</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
@@ -110,22 +120,22 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
                   const isMoto = ['A1', 'A'].includes(c.hangXe);
                   const isFull = (c.soHocVienDaNhap || 0) >= (c.luuLuong || 1);
                   return (
-                    <tr key={c.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-4">
-                        <div className="font-medium text-slate-900">{c.name}</div>
-                        <div className="text-xs text-slate-500">{c.id}</div>
+                    <tr key={c.id} className="hover:bg-indigo-50/25 transition-colors">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="font-bold text-slate-900">{c.name}</div>
+                        <div className="text-xs text-slate-500 whitespace-nowrap">{c.id}</div>
                       </td>
-                      <td className="px-4 py-4 text-slate-700 font-medium">{c.trungTam || "Đại Phát"}</td>
-                      <td className="px-4 py-4 font-medium text-indigo-600">Hạng {c.hangXe}</td>
-                      <td className="px-4 py-4 text-slate-600">{c.khaiGiang}</td>
-                      <td className="px-4 py-4">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                      <td className="px-4 py-3.5 text-slate-700 font-medium whitespace-nowrap">{c.trungTam || "Đại Phát"}</td>
+                      <td className="px-4 py-3.5 font-bold text-indigo-600 whitespace-nowrap">Hạng {c.hangXe}</td>
+                      <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">{c.khaiGiang}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
                           {c.status}
                         </span>
                       </td>
-                      <td className="px-4 py-4">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex flex-col items-center gap-1">
-                          <span className="text-sm font-medium text-slate-900">
+                          <span className="text-sm font-bold text-slate-900 whitespace-nowrap">
                             {c.soHocVienDaNhap} / {c.luuLuong}
                           </span>
                           <div className="w-32 h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -136,13 +146,13 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4 text-right">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-2">
                           <Button 
                             size="sm" 
                             variant="outline"
                             onClick={() => router.push(`${isMoto ? '/admissions/moto' : '/admissions/oto'}?courseId=${encodeURIComponent(c.id)}&center=${encodeURIComponent(c.trungTam || 'Đại Phát')}`)}
-                            className="gap-1.5"
+                            className="gap-1.5 whitespace-nowrap"
                           >
                             <GraduationCap className="w-4 h-4" />
                             {isFull ? "Xem / Sửa HS" : "Nhập HS"}
@@ -150,7 +160,7 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
                           {(isFull || (c.soHocVienDaNhap || 0) > 0) && (
                             <Button 
                               size="sm" 
-                              className={`gap-1.5 text-white ${isFull ? "bg-emerald-600 hover:bg-emerald-700" : "bg-indigo-600 hover:bg-indigo-700"}`}
+                              className={`gap-1.5 text-white font-bold whitespace-nowrap ${isFull ? "bg-emerald-600 hover:bg-emerald-700" : "bg-indigo-600 hover:bg-indigo-700"}`}
                               onClick={() => handleSubmitApproval(c.id)}
                               disabled={submitting === c.id}
                             >
@@ -165,7 +175,7 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
                 })}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500 font-medium">
                       Không có khóa học nào đang chờ nhập hồ sơ.
                     </td>
                   </tr>

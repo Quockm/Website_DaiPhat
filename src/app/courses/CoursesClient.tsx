@@ -125,28 +125,19 @@ export default function CoursesClient({
   }
 
   return (
-    <div className={hideHeader ? "" : "space-y-6"}>
-      {!hideHeader && (
-        <div className="flex justify-end items-center gap-4 mb-4">
-          <select
-            value={trungTamFilter}
-            onChange={e => setTrungTamFilter(e.target.value)}
-            className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-center rounded-lg font-medium shadow-sm outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
-          >
-            <option value="Đại Phát">Đại Phát</option>
-            <option value="Tiến Thành">Tiến Thành</option>
-          </select>
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="flex flex-col gap-2 md:flex-row md:justify-between md:items-end mb-2">
-        <div className="flex flex-wrap gap-2">
+    <div className={hideHeader ? "" : "space-y-4"}>
+      {/* Top Toolbar: Center + Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap bg-slate-200/70 p-1 rounded-xl gap-1 max-w-full">
           <button 
             onClick={() => setActiveTab("OTO")}
-            className={`px-6 py-2.5 font-bold rounded-t-lg transition-colors border-t border-l border-r ${activeTab === 'OTO' ? 'bg-white text-indigo-700 border-indigo-200 shadow-[0_-4px_0_0_#4f46e5]' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}
+            className={`px-4 py-2 font-bold rounded-lg text-xs sm:text-sm leading-snug transition-all cursor-pointer ${
+              activeTab === 'OTO'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            🚗 ĐÀO TẠO Ô TÔ ({initialCourses.filter(c => {
+            Đào tạo Ô tô ({initialCourses.filter(c => {
               if (c.type?.toUpperCase() !== 'OTO' || c.trungTam !== trungTamFilter) return false;
               if (showCompleted) return true;
               const bgDate = parseDate(c.beGiang)?.getTime();
@@ -155,9 +146,13 @@ export default function CoursesClient({
           </button>
           <button 
             onClick={() => setActiveTab("MOTO")}
-            className={`px-6 py-2.5 font-bold rounded-t-lg transition-colors border-t border-l border-r ${activeTab === 'MOTO' ? 'bg-white text-indigo-700 border-indigo-200 shadow-[0_-4px_0_0_#4f46e5]' : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'}`}
+            className={`px-4 py-2 font-bold rounded-lg text-xs sm:text-sm leading-snug transition-all cursor-pointer ${
+              activeTab === 'MOTO'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            🏍️ ĐÀO TẠO MÔ TÔ ({initialCourses.filter(c => {
+            Đào tạo Mô tô ({initialCourses.filter(c => {
               if (c.type?.toUpperCase() !== 'MOTO' || c.trungTam !== trungTamFilter) return false;
               if (showCompleted) return true;
               const bgDate = parseDate(c.beGiang)?.getTime();
@@ -165,50 +160,66 @@ export default function CoursesClient({
             }).length})
           </button>
         </div>
-        
-        <label className="flex items-center gap-2 text-sm text-slate-600 mb-2 font-medium cursor-pointer hover:text-slate-900">
-          <input 
-            type="checkbox" 
-            checked={showCompleted}
-            onChange={(e) => setShowCompleted(e.target.checked)}
-            className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-          />
-          Hiển thị khóa đã bế giảng
-        </label>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {!hideHeader && (
+            <div className="inline-flex bg-slate-200/70 p-1 rounded-xl gap-1">
+              {["Đại Phát", "Tiến Thành"].map((cName) => (
+                <button
+                  key={cName}
+                  type="button"
+                  onClick={() => setTrungTamFilter(cName)}
+                  className={`px-3.5 py-1.5 text-xs sm:text-sm font-bold rounded-lg transition-all cursor-pointer ${
+                    trungTamFilter === cName
+                      ? "bg-white text-indigo-700 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {cName}
+                </button>
+              ))}
+            </div>
+          )}
+          <label className="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-600 font-medium cursor-pointer hover:text-slate-900 bg-white border border-slate-200 px-3 py-2 rounded-lg">
+            <input 
+              type="checkbox" 
+              checked={showCompleted}
+              onChange={(e) => setShowCompleted(e.target.checked)}
+              className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
+            />
+            Hiện khóa đã bế giảng
+          </label>
+        </div>
       </div>
 
-      <Card className="bg-white shadow-md border-slate-200 overflow-hidden rounded-tl-none">
-        <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-            <div className="p-1.5 bg-blue-100 rounded-md">
-              <CalendarDays className="h-5 w-5 text-blue-700" />
+      <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <CardHeader className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <CalendarDays className="h-4 w-4" />
             </div>
-            Bảng Điều Độ Tổng Hợp {isOto ? "(Ô Tô)" : "(Mô Tô)"}
-          </CardTitle>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto">
-            <button 
-              onClick={() => setShowCompleted(!showCompleted)}
-              className={`flex items-center gap-2 border px-4 py-2 rounded-lg text-sm font-bold transition-colors shadow-sm ${showCompleted ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}`}
-            >
-              {showCompleted ? '👁️ Đang hiện Khóa cũ' : '🙈 Đang ẩn Khóa cũ'}
-            </button>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <h2 className="text-lg font-extrabold text-slate-900 truncate">
+              Bảng Điều Độ Tổng Hợp {isOto ? "(Ô Tô)" : "(Mô Tô)"}
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            <div className="relative flex-1 sm:flex-initial">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
               <input 
                 type="text" 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm mã/tên khóa..." 
-                className="pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 w-full md:w-64 font-medium"
+                className="h-9 pl-9 pr-4 border border-slate-200 bg-white rounded-lg text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-60"
               />
             </div>
-            <div className="relative flex items-center gap-2">
+            <div className="relative flex items-center gap-2 w-full sm:w-auto">
               <Filter className="w-4 h-4 text-slate-400 shrink-0 hidden sm:block" />
               <select
                 value={phaseFilter}
                 onChange={(e) => setPhaseFilter(e.target.value)}
                 aria-label="Lọc theo giai đoạn"
-                className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg text-sm font-bold transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="h-9 w-full sm:w-auto border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="ALL">Tất cả giai đoạn</option>
                 <option value="chưa khai giảng">Chưa khai giảng</option>
@@ -222,7 +233,7 @@ export default function CoursesClient({
         </CardHeader>
 
         <CardContent className="p-0">
-          <div className="md:hidden divide-y divide-slate-200">
+          <div className="md:hidden divide-y divide-slate-100">
             {courses.length === 0 ? (
               <div className="px-4 py-8 text-center text-slate-500 font-medium">Chưa có dữ liệu khóa học nào từ Hệ thống.</div>
             ) : courses.map((course) => (
@@ -230,71 +241,71 @@ export default function CoursesClient({
                 <Link href={`/courses/${course.id}`} className="font-bold text-indigo-700 hover:underline break-all">
                   {course.name || course.id}
                 </Link>
-                <div className="text-xs text-slate-500 mt-0.5 break-all">{course.id}</div>
+                <div className="text-xs text-slate-500 mt-0.5 whitespace-nowrap">{course.id}</div>
                 <div className="mt-2 text-xs font-bold text-slate-700">{course.status}</div>
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600">
                   {isOto && <div>Xe: <b className="text-red-600">{course.xe}</b></div>}
                   <div>Học viên: <b>{course.hv}</b></div>
                   <div>Giáo viên: <b className="text-indigo-700">{course.gv}</b></div>
-                  <div>Khai giảng: <b>{course.khaiGiang}</b></div>
-                  <div>Lý thuyết: <b>{course.lt.bd || "-"} → {course.lt.kt || "-"}</b></div>
-                  <div>Sa hình: <b>{course.sh.bd || "-"} → {course.sh.kt || "-"}</b></div>
-                  {isOto && <div>Cabin: <b>{course.cb?.bd || "-"} → {course.cb?.kt || "-"}</b></div>}
-                  {isOto && <div>DAT: <b>{course.dat?.bd || "-"} → {course.dat?.kt || "-"}</b></div>}
-                  <div>Bế giảng: <b>{course.beGiang}</b></div>
-                  <div>Sát hạch: <b className="text-red-600">{course.satHach}</b></div>
+                  <div>Khai giảng: <b className="whitespace-nowrap">{course.khaiGiang}</b></div>
+                  <div>Lý thuyết: <b className="whitespace-nowrap">{course.lt.bd || "-"} → {course.lt.kt || "-"}</b></div>
+                  <div>Sa hình: <b className="whitespace-nowrap">{course.sh.bd || "-"} → {course.sh.kt || "-"}</b></div>
+                  {isOto && <div>Cabin: <b className="whitespace-nowrap">{course.cb?.bd || "-"} → {course.cb?.kt || "-"}</b></div>}
+                  {isOto && <div>DAT: <b className="whitespace-nowrap">{course.dat?.bd || "-"} → {course.dat?.kt || "-"}</b></div>}
+                  <div>Bế giảng: <b className="whitespace-nowrap">{course.beGiang}</b></div>
+                  <div>Sát hạch: <b className="text-red-600 whitespace-nowrap">{course.satHach}</b></div>
                 </div>
               </div>
             ))}
           </div>
-          <div className="hidden md:block overflow-x-auto custom-scrollbar pb-2">
+          <div className="hidden md:block overflow-x-auto overflow-y-hidden bg-white custom-scrollbar">
             <table className="w-full text-left text-sm text-slate-600 min-w-max border-collapse">
-              <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 sticky left-0 bg-slate-50 z-10 shadow-[1px_0_0_0_#e2e8f0]">Mã Khóa</th>
-                  {isOto && <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center">SL Xe</th>}
-                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center">SL HV</th>
-                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center text-indigo-700">SL GV</th>
-                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200">Khai Giảng</th>
-                  <th colSpan={2} className="px-4 py-2 border-r border-slate-200 text-center bg-green-50 text-green-800">Lý Thuyết</th>
-                  <th colSpan={2} className="px-4 py-2 border-r border-slate-200 text-center bg-amber-50 text-amber-800">Thực Hành (Sa Hình)</th>
+                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 sticky left-0 bg-slate-50 z-10 shadow-[1px_0_0_0_#e2e8f0] whitespace-nowrap">Mã Khóa</th>
+                  {isOto && <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center whitespace-nowrap">SL Xe</th>}
+                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center whitespace-nowrap">SL HV</th>
+                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center text-indigo-700 whitespace-nowrap">SL GV</th>
+                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 whitespace-nowrap">Khai Giảng</th>
+                  <th colSpan={2} className="px-4 py-2 border-r border-b border-slate-200 text-center bg-green-50/70 text-green-800 whitespace-nowrap">Lý Thuyết</th>
+                  <th colSpan={2} className="px-4 py-2 border-r border-b border-slate-200 text-center bg-amber-50/70 text-amber-800 whitespace-nowrap">Thực Hành (Sa Hình)</th>
                   {isOto && (
                     <>
-                      <th colSpan={2} className="px-4 py-2 border-r border-slate-200 text-center bg-orange-50 text-orange-800">Cabin</th>
-                      <th colSpan={2} className="px-4 py-2 border-r border-slate-200 text-center bg-blue-50 text-blue-800">DAT</th>
+                      <th colSpan={2} className="px-4 py-2 border-r border-b border-slate-200 text-center bg-orange-50/70 text-orange-800 whitespace-nowrap">Cabin</th>
+                      <th colSpan={2} className="px-4 py-2 border-r border-b border-slate-200 text-center bg-blue-50/70 text-blue-800 whitespace-nowrap">DAT</th>
                     </>
                   )}
-                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200">Bế Giảng</th>
-                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200">Sát Hạch</th>
-                  <th colSpan={daysInMonth} className="px-4 py-1 text-center bg-slate-100 border-b border-slate-200">
+                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 whitespace-nowrap">Bế Giảng</th>
+                  <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 whitespace-nowrap">Sát Hạch</th>
+                  <th colSpan={daysInMonth} className="px-4 py-1 text-center bg-slate-100 border-b border-slate-200 whitespace-nowrap">
                     <div className="flex items-center justify-center gap-4">
-                      <button onClick={handlePrevMonth} className="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-600 font-bold shadow-sm">&larr;</button>
-                      <span className="cursor-pointer hover:underline text-sm" onClick={handleToday}>Tháng {currentMonth + 1}/{currentYear}</span>
-                      <button onClick={handleNextMonth} className="px-2 py-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-600 font-bold shadow-sm">&rarr;</button>
+                      <button onClick={handlePrevMonth} className="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold shadow-2xs cursor-pointer">&larr;</button>
+                      <span className="cursor-pointer hover:underline text-sm font-bold text-slate-800 whitespace-nowrap" onClick={handleToday}>Tháng {currentMonth + 1}/{currentYear}</span>
+                      <button onClick={handleNextMonth} className="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 font-bold shadow-2xs cursor-pointer">&rarr;</button>
                     </div>
                   </th>
                 </tr>
                 <tr>
-                  <th className="px-3 py-2 border-r border-slate-200 bg-green-50 text-center">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-green-50 text-center">KT</th>
-                  <th className="px-3 py-2 border-r border-slate-200 bg-amber-50 text-center">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-amber-50 text-center">KT</th>
+                  <th className="px-3 py-2 border-r border-slate-200 bg-green-50/50 text-center whitespace-nowrap">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-green-50/50 text-center whitespace-nowrap">KT</th>
+                  <th className="px-3 py-2 border-r border-slate-200 bg-amber-50/50 text-center whitespace-nowrap">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-amber-50/50 text-center whitespace-nowrap">KT</th>
                   {isOto && (
                     <>
-                      <th className="px-3 py-2 border-r border-slate-200 bg-orange-50 text-center">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-orange-50 text-center">KT</th>
-                      <th className="px-3 py-2 border-r border-slate-200 bg-blue-50 text-center">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-blue-50 text-center">KT</th>
+                      <th className="px-3 py-2 border-r border-slate-200 bg-orange-50/50 text-center whitespace-nowrap">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-orange-50/50 text-center whitespace-nowrap">KT</th>
+                      <th className="px-3 py-2 border-r border-slate-200 bg-blue-50/50 text-center whitespace-nowrap">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-blue-50/50 text-center whitespace-nowrap">KT</th>
                     </>
                   )}
                   {days.map(d => (
                     <th 
                       key={d} 
                       ref={isCurrentMonth && d === todayDate ? todayRef : null}
-                      className={`px-2 py-2 text-center w-8 ${isCurrentMonth && d === todayDate ? 'bg-red-600 text-white font-black shadow-[inset_0_0_8px_rgba(0,0,0,0.3)] border-r border-red-700' : 'bg-slate-100 border-r border-slate-200'}`}
+                      className={`px-2 py-2 text-center w-8 whitespace-nowrap ${isCurrentMonth && d === todayDate ? 'bg-red-600 text-white font-black shadow-[inset_0_0_8px_rgba(0,0,0,0.3)] border-r border-red-700' : 'bg-slate-100/90 border-r border-slate-200'}`}
                     >
                       {d}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-100">
                 {courses.length === 0 ? (
                   <tr>
                     <td colSpan={(isOto ? 15 : 10) + daysInMonth} className="px-4 py-8 text-center text-slate-500 font-medium">
@@ -320,40 +331,40 @@ export default function CoursesClient({
                   }
                   
                   return (
-                  <tr key={course.id} className={`hover:bg-slate-50 transition-colors group ${isCompleted ? 'bg-slate-50 opacity-60 grayscale' : 'bg-white'}`}>
-                    <td className={`px-4 py-2 border-r border-slate-200 sticky left-0 z-10 shadow-[1px_0_0_0_#e2e8f0] group-hover:bg-slate-50 ${isCompleted ? 'bg-slate-50' : 'bg-white'}`}>
+                  <tr key={course.id} className={`hover:bg-indigo-50/25 transition-colors group ${isCompleted ? 'bg-slate-50 opacity-60 grayscale' : 'bg-white'}`}>
+                    <td className={`px-4 py-2 border-r border-slate-200 sticky left-0 z-10 shadow-[1px_0_0_0_#e2e8f0] group-hover:bg-indigo-50/30 whitespace-nowrap ${isCompleted ? 'bg-slate-50' : 'bg-white'}`}>
                       <div className="flex flex-col gap-1 items-start">
-                        <Link href={`/courses/${course.id}`} className="hover:underline flex items-center gap-1 font-bold text-indigo-700">
-                          {course.id} <Edit className="w-3 h-3 text-slate-400" />
+                        <Link href={`/courses/${course.id}`} className="hover:underline inline-flex items-center gap-1 font-bold text-indigo-700 whitespace-nowrap">
+                          {course.id} <Edit className="w-3 h-3 text-slate-400 shrink-0" />
                         </Link>
                         <span className={`px-1.5 py-0.5 rounded text-xs font-bold border whitespace-nowrap ${statusClass}`}>
                           {course.status}
                         </span>
                       </div>
                     </td>
-                    {isOto && <td className="px-4 py-3 text-center font-bold text-red-600 border-r border-slate-200">{course.xe}</td>}
-                    <td className="px-4 py-3 text-center font-bold text-slate-800 border-r border-slate-200">{course.hv}</td>
-                    <td className="px-4 py-3 text-center font-bold text-indigo-600 border-r border-slate-200 bg-indigo-50/50">{course.gv}</td>
-                    <td className="px-4 py-3 font-semibold border-r border-slate-200">{course.khaiGiang}</td>
+                    {isOto && <td className="px-4 py-3 text-center font-bold text-red-600 border-r border-slate-100 whitespace-nowrap">{course.xe}</td>}
+                    <td className="px-4 py-3 text-center font-bold text-slate-800 border-r border-slate-100 whitespace-nowrap">{course.hv}</td>
+                    <td className="px-4 py-3 text-center font-bold text-indigo-600 border-r border-slate-100 bg-indigo-50/30 whitespace-nowrap">{course.gv}</td>
+                    <td className="px-4 py-3 font-semibold border-r border-slate-100 whitespace-nowrap">{course.khaiGiang}</td>
                     
-                    <td className="px-3 py-3 border-r border-slate-200 text-center text-xs">{course.lt.bd}</td>
-                    <td className="px-3 py-3 border-r border-slate-200 text-center text-xs">{course.lt.kt}</td>
+                    <td className="px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap">{course.lt.bd}</td>
+                    <td className="px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap">{course.lt.kt}</td>
                     
-                    <td className="px-3 py-3 border-r border-slate-200 text-center text-xs">{course.sh.bd}</td>
-                    <td className="px-3 py-3 border-r border-slate-200 text-center text-xs">{course.sh.kt}</td>
+                    <td className="px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap">{course.sh.bd}</td>
+                    <td className="px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap">{course.sh.kt}</td>
                     
                     {isOto && (
                       <>
-                        <td className="px-3 py-3 border-r border-slate-200 text-center text-xs">{course.cb?.bd || '-'}</td>
-                        <td className="px-3 py-3 border-r border-slate-200 text-center text-xs">{course.cb?.kt || '-'}</td>
+                        <td className="px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap">{course.cb?.bd || '-'}</td>
+                        <td className="px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap">{course.cb?.kt || '-'}</td>
                         
-                        <td className="px-3 py-3 border-r border-slate-200 text-center text-xs">{course.dat?.bd || '-'}</td>
-                        <td className="px-3 py-3 border-r border-slate-200 text-center text-xs">{course.dat?.kt || '-'}</td>
+                        <td className="px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap">{course.dat?.bd || '-'}</td>
+                        <td className="px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap">{course.dat?.kt || '-'}</td>
                       </>
                     )}
                     
-                    <td className="px-4 py-3 font-semibold border-r border-slate-200"><span className="bg-slate-100 px-2 py-1 rounded">🎓 {course.beGiang}</span></td>
-                    <td className="px-4 py-3 font-semibold border-r border-slate-200 text-red-600">{course.satHach}</td>
+                    <td className="px-4 py-3 font-semibold border-r border-slate-100 whitespace-nowrap"><span className="bg-slate-100 px-2 py-1 rounded whitespace-nowrap">🎓 {course.beGiang}</span></td>
+                    <td className="px-4 py-3 font-semibold border-r border-slate-100 text-red-600 whitespace-nowrap">{course.satHach}</td>
                     
                     {/* Gantt Cells Logic */}
                     {days.map(d => {

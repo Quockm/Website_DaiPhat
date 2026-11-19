@@ -61,6 +61,46 @@ export function colorForRegistrant(key: string) {
   return REGISTRANT_COLORS[hash % REGISTRANT_COLORS.length];
 }
 
+// Bảng màu dạng thẻ hiện đại (kiểu Google Calendar: nền dịu sáng, chữ đậm rõ nét, vạch màu trái 4px nổi bật)
+export const REGISTRANT_CARD_COLORS = [
+  "bg-blue-50/95 text-blue-950 border-blue-200 border-l-blue-600 hover:bg-blue-100/80",
+  "bg-violet-50/95 text-violet-950 border-violet-200 border-l-violet-600 hover:bg-violet-100/80",
+  "bg-pink-50/95 text-pink-950 border-pink-200 border-l-pink-600 hover:bg-pink-100/80",
+  "bg-amber-50/95 text-amber-950 border-amber-200 border-l-amber-500 hover:bg-amber-100/80",
+  "bg-teal-50/95 text-teal-950 border-teal-200 border-l-teal-600 hover:bg-teal-100/80",
+  "bg-cyan-50/95 text-cyan-950 border-cyan-200 border-l-cyan-600 hover:bg-cyan-100/80",
+  "bg-lime-50/95 text-lime-950 border-lime-200 border-l-lime-600 hover:bg-lime-100/80",
+  "bg-fuchsia-50/95 text-fuchsia-950 border-fuchsia-200 border-l-fuchsia-600 hover:bg-fuchsia-100/80",
+  "bg-orange-50/95 text-orange-950 border-orange-200 border-l-orange-500 hover:bg-orange-100/80",
+  "bg-indigo-50/95 text-indigo-950 border-indigo-200 border-l-indigo-600 hover:bg-indigo-100/80",
+  "bg-rose-50/95 text-rose-950 border-rose-200 border-l-rose-600 hover:bg-rose-100/80",
+  "bg-sky-50/95 text-sky-950 border-sky-200 border-l-sky-600 hover:bg-sky-100/80",
+];
+
+export function cardColorForRegistrant(key: string) {
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return REGISTRANT_CARD_COLORS[hash % REGISTRANT_CARD_COLORS.length];
+}
+
+// Tạo khóa định danh duy nhất cho người đăng ký (tách riêng các giáo viên tự đăng ký qua link chia sẻ có registrant_id = -1)
+export function getRegistrantUniqueKey(item: {
+  registrant_type: string;
+  registrant_id: number;
+  registrant_name: string;
+}) {
+  if (item.registrant_id && item.registrant_id > 0) {
+    return `${item.registrant_type}-${item.registrant_id}`;
+  }
+  const normalizedName = (item.registrant_name || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+  return `${item.registrant_type}-ext-${normalizedName}`;
+}
+
 // Viết tắt họ + tên đệm, giữ nguyên tên gọi (từ cuối) để vẫn nhận ra được giáo viên khi ô quá hẹp
 export function abbreviateRegistrantName(fullName: string) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -84,4 +124,30 @@ export function formatDateDisplayFull(d: Date) {
   return `${WEEKDAY_NAMES[d.getDay()]}, ${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1)
     .toString()
     .padStart(2, "0")}/${d.getFullYear()}`;
+}
+
+const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+export function formatDateShortVN(dateISO: string) {
+  const [y, m, d] = dateISO.split("-").map(Number);
+  if (!y || !m || !d) return dateISO;
+  const dt = new Date(y, m - 1, d);
+  return `${WEEKDAY_SHORT[dt.getDay()]} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
+}
+
+export function formatDateFullVN(dateISO: string) {
+  const [y, m, d] = dateISO.split("-").map(Number);
+  if (!y || !m || !d) return dateISO;
+  const dt = new Date(y, m - 1, d);
+  return `${WEEKDAY_NAMES[dt.getDay()]}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
+}
+
+// Lọc danh sách xe được phép tập trong ngày (nếu allowed_car_ids === null thì mặc định mở toàn bộ xe của sân)
+export function filterCarsForPracticeDay(
+  siteCars: ExamCar[],
+  allowedCarIds?: number[] | null
+): ExamCar[] {
+  if (!allowedCarIds) return siteCars;
+  const allowedSet = new Set(allowedCarIds);
+  return siteCars.filter((c) => allowedSet.has(c.id));
 }

@@ -5,7 +5,6 @@ export const ROLE_MATRIX = [
   { id: 'giao_vien', name: 'Giáo viên', roles: ['Admin', 'Đào tạo'] },
   { id: 'phuong_tien', name: 'Phương tiện', roles: ['Admin', 'Đào tạo'] },
   { id: 'tuyen_sinh', name: 'Tuyển sinh', roles: ['Admin', 'Kế toán', 'Đào tạo', 'Tuyển Sinh', 'Lưu trữ', 'Tư vấn'] },
-  { id: 'chuyen_doi', name: 'Chuyển đổi', roles: ['Admin', 'Kế toán', 'Đào tạo', 'Tuyển Sinh', 'Lưu trữ', 'Tư vấn'] },
   { id: 'dao_tao', name: 'Đào tạo', roles: ['Admin', 'Đào tạo'] },
   { id: 'zalo_oa', name: 'Zalo OA', roles: ['Admin', 'Kế toán', 'Đào tạo', 'Tuyển Sinh', 'Tư vấn'] },
   { id: 'so_sach', name: 'Sổ sách', roles: ['Admin', 'Kế toán', 'Đào tạo', 'Lưu trữ'] },

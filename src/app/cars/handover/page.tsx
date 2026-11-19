@@ -7,7 +7,7 @@ export default async function HandoverPage({ searchParams }: { searchParams: Pro
   const initialCars = await getCars(1, 50, resolvedParams?.q || "", "all", "all", "all", center, "docs");
   
   return (
-    <div className="p-6 max-w-[1400px] mx-auto">
+    <div className="w-full min-w-0">
       <HandoverClient 
         initialCars={initialCars.data}
         initialTotal={initialCars.totalRecords}

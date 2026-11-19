@@ -82,17 +82,21 @@ export default function ExamSchedulePage() {
     <div className="w-full min-w-0 space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Form thêm mới */}
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 h-fit">
-          <h2 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-            <Plus className="w-5 h-5 text-indigo-600" />
-            Tạo Lịch Thi Mới
-          </h2>
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden h-fit">
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70">
+            <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <Plus className="w-5 h-5" />
+              </div>
+              <span>Tạo Lịch Thi Mới</span>
+            </h2>
+          </div>
           
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Loại kỳ thi</label>
+          <form onSubmit={handleSubmit} className="p-5 space-y-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Loại kỳ thi</label>
               <select 
-                className="w-full h-10 px-3 py-2 rounded-md border border-slate-300 bg-white"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 value={formData.type}
                 onChange={(e) => setFormData({...formData, type: e.target.value})}
               >
@@ -101,8 +105,8 @@ export default function ExamSchedulePage() {
               </select>
             </div>
             
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Ngày thi <span className="text-red-500">*</span></label>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Ngày thi <span className="text-rose-500">*</span></label>
               <Input 
                 type="date" 
                 value={formData.exam_date}
@@ -111,8 +115,8 @@ export default function ExamSchedulePage() {
               />
             </div>
             
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Tên/Ghi chú kỳ thi <span className="text-red-500">*</span></label>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Tên / Ghi chú kỳ thi <span className="text-rose-500">*</span></label>
               <Input 
                 type="text" 
                 placeholder="VD: Kỳ thi Sát hạch Oto Khóa 120"
@@ -122,8 +126,8 @@ export default function ExamSchedulePage() {
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Sân Thi</label>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Sân Thi</label>
               <Input 
                 type="text" 
                 placeholder="VD: Sân Đại Phát"
@@ -132,8 +136,8 @@ export default function ExamSchedulePage() {
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Số lượng học viên dự kiến</label>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Số lượng học viên dự kiến</label>
               <Input 
                 type="number" 
                 placeholder="VD: 150"
@@ -142,7 +146,7 @@ export default function ExamSchedulePage() {
               />
             </div>
             
-            <Button type="submit" disabled={isSubmitting} className="w-full bg-indigo-600 hover:bg-indigo-700 mt-2">
+            <Button type="submit" disabled={isSubmitting} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg mt-2">
               {isSubmitting ? "Đang lưu..." : "Tạo Lịch Thi"}
             </Button>
           </form>
@@ -150,23 +154,25 @@ export default function ExamSchedulePage() {
 
         {/* Danh sách */}
         <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-blue-600" />
-              Danh Sách Lịch Thi
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex justify-between items-center gap-2">
+            <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <CalendarDays className="w-5 h-5" />
+              </div>
+              <span>Danh Sách Lịch Thi</span>
             </h2>
             <Button onClick={loadData} variant="outline" size="sm">Làm mới</Button>
           </div>
           
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-hidden bg-white">
             <table className="w-full text-sm text-left">
-              <thead className="text-xs text-slate-600 uppercase bg-slate-100">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3">Loại</th>
-                  <th className="px-4 py-3">Ngày thi</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Loại</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Ngày thi</th>
                   <th className="px-4 py-3">Tên kỳ thi</th>
-                  <th className="px-4 py-3">Sân thi / SL</th>
-                  <th className="px-4 py-3 text-center">Thao tác</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Sân thi / SL</th>
+                  <th className="px-4 py-3 text-center whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -176,23 +182,23 @@ export default function ExamSchedulePage() {
                   <tr><td colSpan={5} className="text-center py-8 text-slate-500">Chưa có lịch thi nào</td></tr>
                 ) : (
                   schedules.map((sc) => (
-                    <tr key={sc.id} className="hover:bg-slate-50/50">
-                      <td className="px-4 py-3 font-medium">
+                    <tr key={sc.id} className="hover:bg-indigo-50/25 transition-colors">
+                      <td className="px-4 py-3 font-medium whitespace-nowrap">
                         {sc.type === 'TN' ? (
-                          <span className="px-2 py-1 rounded-md text-xs font-bold bg-indigo-100 text-indigo-700 border border-indigo-200">Tốt Nghiệp</span>
+                          <span className="px-2 py-1 rounded-md text-xs font-bold bg-indigo-100 text-indigo-700 border border-indigo-200 whitespace-nowrap">Tốt Nghiệp</span>
                         ) : (
-                          <span className="px-2 py-1 rounded-md text-xs font-bold bg-rose-100 text-rose-700 border border-rose-200">Sát Hạch</span>
+                          <span className="px-2 py-1 rounded-md text-xs font-bold bg-rose-100 text-rose-700 border border-rose-200 whitespace-nowrap">Sát Hạch</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-semibold text-slate-800">{formatDate(sc.exam_date)}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">{formatDate(sc.exam_date)}</td>
                       <td className="px-4 py-3 text-slate-700 font-medium">{sc.title}</td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                         {sc.location && <div className="text-xs font-semibold text-indigo-700">{sc.location}</div>}
                         {sc.student_count > 0 && <div className="text-xs">{sc.student_count} HV</div>}
                         {!sc.location && !sc.student_count && <span className="text-slate-400">-</span>}
                       </td>
-                      <td className="px-4 py-3 text-center">
-                        <Button variant="ghost" size="sm" onClick={() => handleDelete(sc.id)} className="text-red-500 hover:text-red-700 hover:bg-red-50">
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        <Button variant="ghost" size="sm" onClick={() => handleDelete(sc.id)} className="text-rose-600 hover:text-rose-700 hover:bg-rose-50">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </td>

@@ -7,10 +7,8 @@ export default async function ZaloHistoryPage() {
   const history = await getZaloHistory();
 
   return (
-    <div className="p-6 h-full overflow-y-auto bg-slate-50">
-      <div className="w-full space-y-6">
-        <HistoryClient initialHistory={history} />
-      </div>
+    <div className="w-full min-w-0">
+      <HistoryClient initialHistory={history} />
     </div>
   );
 }

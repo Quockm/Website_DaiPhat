@@ -228,38 +228,53 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
   );
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      
-      {/* Search & Actions */}
-      <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div className="relative w-full sm:w-96">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <Input 
-            placeholder="Tìm theo tên, CCCD, Vị trí..." 
-            className="pl-9 h-11 border-slate-200 focus:border-indigo-500 bg-slate-50 focus:bg-white transition-colors"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
+    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      {/* Header & Thanh công cụ đồng nhất theo chuẩn Lịch tập xe */}
+      <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <Archive className="w-5 h-5" />
+            </div>
+            <span>Hồ sơ Vắng / Rớt — {title}</span>
+          </h2>
+          <Button
+            onClick={() => setIsAddOpen(true)}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg"
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Lưu Hồ Sơ Mới</span>
+          </Button>
         </div>
-        <Button onClick={() => setIsAddOpen(true)} className="w-full sm:w-auto h-11 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-medium shadow-md shadow-indigo-200 rounded-lg">
-          <Plus className="w-4 h-4 mr-2" />
-          Lưu Hồ Sơ Mới
-        </Button>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative w-full sm:w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+            <Input
+              placeholder="Tìm theo tên, CCCD, vị trí..."
+              className="pl-9 h-9 border-slate-200 focus:border-indigo-500 bg-white text-xs sm:text-sm font-medium rounded-lg"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <span className="text-xs font-semibold text-slate-500 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+            Tổng số: <strong className="text-slate-800">{filteredRecords.length}</strong> hồ sơ
+          </span>
+        </div>
       </div>
 
       {/* Main Data Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="overflow-x-auto overflow-y-hidden bg-white">
           <table className="w-full text-sm text-left">
-            <thead className="text-xs text-slate-500 uppercase bg-slate-50/80 border-b border-slate-200">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
               <tr>
-                <th className="px-5 py-4 font-semibold">Học viên</th>
-                <th className="px-5 py-4 font-semibold">Kỳ thi cũ</th>
-                <th className="px-5 py-4 font-semibold">Tình trạng</th>
-                <th className="px-5 py-4 font-semibold text-center">Trạng thái kho</th>
-                <th className="px-5 py-4 font-semibold">Vị trí lưu trữ</th>
-                <th className="px-5 py-4 font-semibold">Ngày nhận/xuất</th>
-                <th className="px-5 py-4 font-semibold text-right">Thao tác</th>
+                <th className="px-5 py-3.5">Học viên</th>
+                <th className="px-5 py-3.5 whitespace-nowrap">Kỳ thi cũ</th>
+                <th className="px-5 py-3.5 whitespace-nowrap">Tình trạng</th>
+                <th className="px-5 py-3.5 text-center whitespace-nowrap">Trạng thái kho</th>
+                <th className="px-5 py-3.5 whitespace-nowrap">Vị trí lưu trữ</th>
+                <th className="px-5 py-3.5 whitespace-nowrap">Ngày nhận/xuất</th>
+                <th className="px-5 py-3.5 text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -281,42 +296,40 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
                 </tr>
               ) : (
                 filteredRecords.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="px-5 py-4">
+                  <tr key={r.id} className="hover:bg-indigo-50/25 transition-colors group">
+                    <td className="px-5 py-3.5">
                       <div className="font-bold text-slate-800">{r.name}</div>
-                      <div className="text-xs text-slate-500 font-mono mt-0.5">{r.cccd || '---'} | Hạng: <span className="font-semibold text-slate-700">{r.hang}</span></div>
+                      <div className="text-xs text-slate-500 font-mono mt-0.5 whitespace-nowrap">{r.cccd || '---'} | Hạng: <span className="font-semibold text-slate-700">{r.hang}</span></div>
                     </td>
-                    <td className="px-5 py-4 text-slate-900 font-semibold">
+                    <td className="px-5 py-3.5 text-slate-900 font-semibold whitespace-nowrap">
                       {r.original_exam_date ? (isNaN(new Date(r.original_exam_date).getTime()) ? r.original_exam_date : new Date(r.original_exam_date).toLocaleDateString("vi-VN")) : "---"}
                     </td>
-                    <td className="px-5 py-4">
-                      <span className="px-2.5 py-1 bg-rose-50 text-rose-700 font-semibold rounded-md text-xs border border-rose-100">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <span className="px-2.5 py-1 bg-rose-50 text-rose-700 font-semibold rounded-md text-xs border border-rose-100 whitespace-nowrap">
                         {r.result || "Vắng/Rớt"}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-center">
+                    <td className="px-5 py-3.5 text-center whitespace-nowrap">
                       {r.status === "Đang lưu kho" ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 font-bold rounded-lg text-xs border border-emerald-200 shadow-sm">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 font-bold rounded-lg text-xs border border-emerald-200 whitespace-nowrap">
                           <Archive className="w-3.5 h-3.5" /> Lưu kho
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-700 font-bold rounded-lg text-xs border border-amber-200 shadow-sm">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-700 font-bold rounded-lg text-xs border border-amber-200 whitespace-nowrap">
                           <ExternalLink className="w-3.5 h-3.5" /> Đã xuất kho
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       {r.status === "Đang lưu kho" ? (
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-100">
-                            {r.storage_location}
-                          </span>
-                        </div>
+                        <span className="font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md border border-indigo-100 whitespace-nowrap">
+                          {r.storage_location}
+                        </span>
                       ) : (
                         <span className="text-slate-400 text-xs italic">Không có trong kho</span>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-5 py-3.5 whitespace-nowrap">
                       <div className="text-xs text-slate-500">
                         <span className="font-semibold text-slate-700">Nhận:</span> {new Date(r.created_at).toLocaleDateString("vi-VN")}
                       </div>
@@ -369,25 +382,31 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
               )}
             </tbody>
           </table>
-        </div>
       </div>
 
-      {/* Add New Record Dialog */}
+      {/* Add New Record Dialog — Giao diện chuẩn đồng nhất */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-[650px] p-0 border-0 shadow-2xl !rounded-2xl overflow-hidden !gap-0">
-          <div className="bg-gradient-to-r from-indigo-600 to-blue-600 p-6 text-white">
+        <DialogContent className="max-w-2xl p-0 rounded-xl border border-slate-200 bg-white shadow-2xl">
+          <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 rounded-t-xl">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-3 text-2xl font-bold tracking-tight text-white">
-                <div className="p-2.5 bg-white/20 rounded-xl shadow-inner">
-                  <Plus className="w-6 h-6 text-white" />
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <Plus className="w-5 h-5" />
                 </div>
-                Tiếp nhận hồ sơ Vắng/Rớt
-              </DialogTitle>
+                <div className="min-w-0">
+                  <DialogTitle className="text-lg font-bold text-slate-800">
+                    Tiếp nhận hồ sơ Vắng/Rớt
+                  </DialogTitle>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Nhập CCCD để tự động lấy thông tin từ kỳ thi cũ, hoặc điền thủ công.
+                  </p>
+                </div>
+              </div>
             </DialogHeader>
-            <p className="mt-2 text-indigo-100 text-sm font-medium">Nhập CCCD để tự động lấy thông tin từ kỳ thi cũ, hoặc điền thủ công.</p>
           </div>
           
-          <form onSubmit={handleAddSubmit} className="p-6 bg-slate-50 space-y-6">
+          <form onSubmit={handleAddSubmit}>
+            <div className="p-6 bg-white space-y-5">
             <div className="grid grid-cols-12 gap-5">
               {/* Left Col */}
               <div className="col-span-12 sm:col-span-5 space-y-5">
@@ -509,35 +528,40 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
                 </div>
               </div>
             </div>
+            </div>
 
-            <div className="pt-4 flex justify-end gap-3 border-t border-slate-200">
-              <Button type="button" variant="ghost" className="h-11 px-6 font-semibold" onClick={() => setIsAddOpen(false)}>Huỷ</Button>
-              <Button type="submit" className="h-11 px-8 bg-indigo-600 hover:bg-indigo-700 font-bold shadow-md shadow-indigo-200">
-                Tiếp Nhận Hồ Sơ
+            <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 rounded-b-xl flex justify-end gap-2.5">
+              <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>Huỷ</Button>
+              <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">
+                Tiếp nhận hồ sơ
               </Button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Edit Record Dialog */}
+      {/* Edit Record Dialog — Giao diện chuẩn đồng nhất */}
       <Dialog open={isUpdateLocationOpen} onOpenChange={setIsUpdateLocationOpen}>
-        <DialogContent className="sm:max-w-[600px] p-0 border-0 shadow-2xl !rounded-2xl !bg-transparent !gap-0">
-          <div className="bg-gradient-to-br from-indigo-600 to-blue-700 p-6 text-white rounded-t-2xl">
+        <DialogContent className="max-w-xl p-0 rounded-xl border border-slate-200 bg-white shadow-2xl">
+          <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 rounded-t-xl">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-3 text-2xl font-bold tracking-tight text-white">
-                <div className="p-2.5 bg-white/20 rounded-xl shadow-inner border border-white/10">
-                  <Edit2 className="w-6 h-6 text-white" />
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <Edit2 className="w-5 h-5" />
                 </div>
-                Chỉnh sửa thông tin hồ sơ
-              </DialogTitle>
+                <div className="min-w-0">
+                  <DialogTitle className="text-lg font-bold text-slate-800">
+                    Chỉnh sửa thông tin hồ sơ
+                  </DialogTitle>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Cập nhật lại thông tin học viên, kỳ thi cũ hoặc vị trí lưu kho.
+                  </p>
+                </div>
+              </div>
             </DialogHeader>
-            <p className="mt-2 text-indigo-100 text-sm font-medium">
-              Cập nhật lại các thông tin của học viên, kỳ thi cũ hoặc vị trí lưu kho.
-            </p>
           </div>
           
-          <div className="p-6 space-y-4 bg-white relative z-10">
+          <div className="p-6 space-y-4 bg-white">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-sm font-bold text-slate-700">Họ và tên *</label>
@@ -650,13 +674,13 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
           </div>
           
           {/* Footer Action */}
-          <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3 rounded-b-2xl relative z-10">
-            <Button variant="ghost" className="h-11 px-6 font-semibold text-slate-600 hover:bg-slate-200 hover:text-slate-900 rounded-xl" onClick={() => setIsUpdateLocationOpen(false)}>
-              Huỷ bỏ
+          <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 rounded-b-xl flex justify-end gap-2.5">
+            <Button variant="outline" onClick={() => setIsUpdateLocationOpen(false)}>
+              Huỷ
             </Button>
             <Button 
               onClick={handleUpdateRecord} 
-              className="h-11 px-8 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md shadow-indigo-200 transition-colors"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
             >
               Lưu thay đổi
             </Button>
@@ -664,16 +688,25 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Checkout Dialog */}
+      {/* Checkout Dialog — Giao diện chuẩn đồng nhất */}
       <Dialog open={isCheckoutOpen} onOpenChange={setIsCheckoutOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Xuất kho hồ sơ</DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
+        <DialogContent className="max-w-md p-0 rounded-xl border border-slate-200 bg-white shadow-2xl">
+          <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 rounded-t-xl">
+            <DialogHeader>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 shrink-0">
+                  <LogOut className="w-5 h-5" />
+                </div>
+                <div>
+                  <DialogTitle className="text-lg font-bold text-slate-800">Xuất kho hồ sơ</DialogTitle>
+                </div>
+              </div>
+            </DialogHeader>
+          </div>
+          <div className="p-6 bg-white space-y-4">
             <p className="text-sm text-slate-600">Bạn đang xuất kho hồ sơ của học viên <strong>{selectedRecord?.name}</strong>.</p>
-            <div className="space-y-2 relative" ref={scheduleWrapperRef}>
-              <label className="text-sm font-medium">Chuyển sang kỳ thi mới (Ngày thi):</label>
+            <div className="space-y-1.5 relative" ref={scheduleWrapperRef}>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">Chuyển sang kỳ thi mới (Ngày thi)</label>
               <Input 
                 value={checkoutDate}
                 onChange={(e) => {
@@ -684,7 +717,7 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
                 placeholder="Chọn hoặc nhập ngày thi (YYYY-MM-DD)"
               />
               {showScheduleSuggestions && schedules.filter(s => s.exam_date.includes(checkoutDate)).length > 0 && (
-                <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto">
                   {schedules.filter(s => s.exam_date.includes(checkoutDate)).map((s, idx) => (
                     <div 
                       key={idx} 
@@ -702,23 +735,32 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
               )}
             </div>
           </div>
-          <DialogFooter>
+          <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 rounded-b-xl flex justify-end gap-2.5">
             <Button variant="outline" onClick={() => setIsCheckoutOpen(false)}>Huỷ</Button>
-            <Button onClick={handleCheckout} className="bg-amber-600 hover:bg-amber-700">Xác nhận xuất</Button>
-          </DialogFooter>
+            <Button onClick={handleCheckout} className="bg-amber-600 hover:bg-amber-700 text-white font-semibold">Xác nhận xuất</Button>
+          </div>
         </DialogContent>
       </Dialog>
 
-      {/* Return Dialog */}
+      {/* Return Dialog — Giao diện chuẩn đồng nhất */}
       <Dialog open={isReturnOpen} onOpenChange={setIsReturnOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Nhập lại hồ sơ vào kho</DialogTitle>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
+        <DialogContent className="max-w-md p-0 rounded-xl border border-slate-200 bg-white shadow-2xl">
+          <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 rounded-t-xl">
+            <DialogHeader>
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">
+                  <RotateCcw className="w-5 h-5" />
+                </div>
+                <div>
+                  <DialogTitle className="text-lg font-bold text-slate-800">Nhập lại hồ sơ vào kho</DialogTitle>
+                </div>
+              </div>
+            </DialogHeader>
+          </div>
+          <div className="p-6 bg-white space-y-4">
             <p className="text-sm text-slate-600">Bạn đang nhập lại hồ sơ của học viên <strong>{selectedRecord?.name}</strong>.</p>
-            <div className="space-y-2 relative" ref={returnStorageWrapperRef}>
-              <label className="text-sm font-medium">Vị trí ngăn xếp mới:</label>
+            <div className="space-y-1.5 relative" ref={returnStorageWrapperRef}>
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">Vị trí ngăn xếp mới</label>
               <Input 
                 value={returnLocation}
                 onChange={(e) => {
@@ -729,7 +771,7 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
                 placeholder="Tên/Mã ngăn xếp..."
               />
               {showReturnStorageSuggestions && returnLocation.trim().length > 0 && storageLocations.filter(l => l.name.toLowerCase().includes(returnLocation.toLowerCase()) || (l.code && l.code.toLowerCase().includes(returnLocation.toLowerCase()))).length > 0 && (
-                <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-48 overflow-y-auto">
                   {storageLocations.filter(l => l.name.toLowerCase().includes(returnLocation.toLowerCase()) || (l.code && l.code.toLowerCase().includes(returnLocation.toLowerCase()))).map((loc) => (
                     <div 
                       key={loc.id} 
@@ -747,10 +789,10 @@ export function AbsentInventoryTab({ type, title }: AbsentInventoryTabProps) {
               )}
             </div>
           </div>
-          <DialogFooter>
+          <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 rounded-b-xl flex justify-end gap-2.5">
             <Button variant="outline" onClick={() => setIsReturnOpen(false)}>Huỷ</Button>
-            <Button onClick={handleReturn} className="bg-emerald-600 hover:bg-emerald-700">Xác nhận nhập kho</Button>
-          </DialogFooter>
+            <Button onClick={handleReturn} className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Xác nhận nhập kho</Button>
+          </div>
         </DialogContent>
       </Dialog>
 

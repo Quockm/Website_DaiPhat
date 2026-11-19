@@ -7,10 +7,8 @@ export default async function ZaloConfigPage() {
   const config = await getZaloConfig();
 
   return (
-    <div className="p-6 h-full overflow-y-auto bg-slate-50">
-      <div className="w-full space-y-6">
-        <ConfigClient initialConfig={config} />
-      </div>
+    <div className="w-full min-w-0">
+      <ConfigClient initialConfig={config} />
     </div>
   );
 }

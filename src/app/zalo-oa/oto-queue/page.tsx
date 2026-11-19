@@ -5,7 +5,7 @@ export default async function OtoQueuePage() {
   const queue = await getZaloQueue();
   
   return (
-    <div className="p-8 pb-20">
+    <div className="w-full min-w-0">
       <QueueClient initialQueue={queue} />
     </div>
   );

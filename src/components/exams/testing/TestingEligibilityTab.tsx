@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { getTestingStudents, updateTestingCheck, assignTestingExamDates, syncGraduationToTesting } from "@/actions/testing/students.actions";
 import { getExamSchedules } from "@/actions/exam-schedules.actions";
 import { Button } from "@/components/ui/button";
-import { FileCheck, AlertCircle, Calendar, CheckCircle2 } from "lucide-react";
+import { FileCheck, AlertCircle, Calendar, CheckCircle2, Search } from "lucide-react";
 
 // Helper to parse "DD/MM/YYYY" or "YYYY-MM-DD" into a JS Date
 function parseDate(dateStr: string) {
@@ -139,22 +139,23 @@ export function TestingEligibilityTab() {
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-col gap-4">
-        
-        <div className="flex justify-between items-center">
-          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-            <FileCheck className="w-5 h-5 text-blue-600" />
-            Phòng Chờ Xét Duyệt & Xếp Lịch Sát Hạch
+      <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col gap-4">
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2.5 leading-snug min-w-0">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <FileCheck className="w-5 h-5" />
+            </div>
+            <span>Phòng Chờ Xét Duyệt &amp; Xếp Lịch Sát Hạch</span>
           </h2>
-          <Button onClick={loadData} variant="outline" size="sm" className="bg-white" disabled={loading}>
+          <Button onClick={loadData} variant="outline" size="sm" className="bg-white rounded-lg" disabled={loading}>
             {loading ? "Đang tải..." : "Tải lại"}
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-end gap-4 p-4 bg-white rounded-lg border border-slate-200 shadow-sm">
+        <div className="flex flex-wrap items-end gap-3.5 p-3.5 bg-white rounded-xl border border-slate-200 shadow-2xs">
           <div className="space-y-1.5 flex-1 min-w-[200px]">
-            <label className="text-sm font-semibold text-slate-700 flex items-center gap-1">
-              <Calendar className="w-4 h-4 text-blue-600"/> Ngày dự kiến thi Sát hạch
+            <label className="text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-indigo-600 shrink-0" /> Ngày dự kiến thi Sát hạch
             </label>
             <select 
               value={selectedSchedule}
@@ -162,7 +163,7 @@ export function TestingEligibilityTab() {
                 setSelectedSchedule(e.target.value);
                 setSelectedCccds(new Set()); // reset selection when date changes
               }}
-              className="w-full h-10 border border-slate-300 rounded-md px-3 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 font-medium"
+              className="w-full h-9 border border-slate-200 rounded-lg px-3 bg-slate-50 focus:bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="">-- Chọn ngày thi dự kiến --</option>
               {schedules.map(sch => (
@@ -174,36 +175,39 @@ export function TestingEligibilityTab() {
           </div>
 
           <div className="space-y-1.5 w-32">
-            <label className="text-sm font-semibold text-slate-700">Tối thiểu (ngày)</label>
+            <label className="text-xs sm:text-sm font-bold text-slate-700">Tối thiểu (ngày)</label>
             <input 
               type="number" 
               value={minDays} 
               onChange={e => { setMinDays(Number(e.target.value)); setSelectedCccds(new Set()); }}
-              className="w-full h-10 border border-slate-300 rounded-md px-3 text-center font-medium"
+              className="w-full h-9 border border-slate-200 rounded-lg px-3 text-center text-xs sm:text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           
           <Button 
             onClick={handleAssign} 
             disabled={assigning || selectedCccds.size === 0 || !selectedSchedule}
-            className="h-10 bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm px-6"
+            className="h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg px-5 whitespace-nowrap"
           >
             {assigning ? "Đang xử lý..." : `Xác nhận Xếp lịch (${selectedCccds.size})`}
           </Button>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-          <input
-            type="text"
-            placeholder="Tìm theo CCCD hoặc Tên..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1 min-w-0 border border-slate-300 rounded-md px-3 py-2"
-          />
+        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+          <div className="relative flex-1 min-w-0 sm:max-w-sm">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Tìm theo CCCD hoặc Tên..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full h-9 pl-9 pr-3 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
           <select
             value={filterHang}
             onChange={(e) => setFilterHang(e.target.value)}
-            className="border border-slate-300 rounded-md px-3 py-2 w-full sm:w-48"
+            className="h-9 border border-slate-200 rounded-lg px-3 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-48"
           >
             <option value="">Tất cả các hạng</option>
             <option value="B-TD">B-TD</option>
@@ -214,31 +218,30 @@ export function TestingEligibilityTab() {
             <option value="D">D</option>
           </select>
         </div>
-
       </div>
 
-      <div className="overflow-x-auto max-h-[500px]">
+      <div className="overflow-x-auto overflow-y-hidden bg-white">
         <table className="w-full text-sm text-left">
-          <thead className="text-xs text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm">
+          <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
             <tr>
-              <th className="px-4 py-3 w-12 text-center border-r border-slate-200">
+              <th className="px-4 py-3.5 w-12 text-center border-r border-slate-200 whitespace-nowrap">
                 <input 
                   type="checkbox" 
-                  className="rounded border-slate-300 w-4 h-4 cursor-pointer"
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-600 w-4 h-4 cursor-pointer"
                   onChange={toggleSelectAll}
                   checked={unassignedStudents.length > 0 && selectedCccds.size > 0 && selectedCccds.size === unassignedStudents.filter(checkEligibility).length}
                 />
               </th>
-              <th className="px-4 py-3 font-semibold border-r border-slate-200">CCCD</th>
-              <th className="px-4 py-3 font-semibold border-r border-slate-200">Họ và Tên</th>
-              <th className="px-4 py-3 font-semibold text-center border-r border-slate-200">Hạng</th>
-              <th className="px-4 py-3 font-semibold text-center border-r border-slate-200">Ngày đậu TN</th>
-              <th className="px-4 py-3 font-semibold text-center border-r border-slate-200 w-28">Sức khỏe hợp lệ</th>
-              <th className="px-4 py-3 font-semibold text-center border-r border-slate-200 w-28">Hồ sơ đạt</th>
-              <th className="px-4 py-3 font-semibold text-center w-32">Điều kiện</th>
+              <th className="px-4 py-3.5 border-r border-slate-200 whitespace-nowrap">CCCD</th>
+              <th className="px-4 py-3.5 border-r border-slate-200">Họ và Tên</th>
+              <th className="px-4 py-3.5 text-center border-r border-slate-200 whitespace-nowrap">Hạng</th>
+              <th className="px-4 py-3.5 text-center border-r border-slate-200 whitespace-nowrap">Ngày đậu TN</th>
+              <th className="px-4 py-3.5 text-center border-r border-slate-200 w-28 whitespace-nowrap">Sức khỏe hợp lệ</th>
+              <th className="px-4 py-3.5 text-center border-r border-slate-200 w-28 whitespace-nowrap">Hồ sơ đạt</th>
+              <th className="px-4 py-3.5 text-center w-32 whitespace-nowrap">Điều kiện</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100">
             {loading ? (
               <tr><td colSpan={8} className="text-center py-8 text-slate-500">Đang tải dữ liệu...</td></tr>
             ) : unassignedStudents.length === 0 ? (
@@ -249,67 +252,67 @@ export function TestingEligibilityTab() {
                 const isSelected = selectedCccds.has(st.cccd);
 
                 return (
-                  <tr key={st.cccd} className={`border-b border-slate-100 hover:bg-slate-50 transition-colors ${isSelected ? 'bg-blue-50/50' : ''}`}>
-                    <td className="px-4 py-3 text-center border-r border-slate-100">
+                  <tr key={st.cccd} className={`transition-colors ${isSelected ? 'bg-indigo-50/50' : 'hover:bg-indigo-50/25'}`}>
+                    <td className="px-4 py-3 text-center border-r border-slate-100 whitespace-nowrap">
                       <input 
                         type="checkbox" 
-                        className={`rounded w-4 h-4 ${isEligible ? 'cursor-pointer border-slate-300' : 'cursor-not-allowed border-slate-200 bg-slate-100'}`}
+                        className={`rounded w-4 h-4 text-indigo-600 focus:ring-indigo-600 ${isEligible ? 'cursor-pointer border-slate-300' : 'cursor-not-allowed border-slate-200 bg-slate-100'}`}
                         checked={isSelected}
                         onChange={() => toggleSelect(st.cccd, isEligible)}
                         disabled={!isEligible}
                       />
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-700 border-r border-slate-100">{st.cccd}</td>
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-slate-700 border-r border-slate-100 whitespace-nowrap">{st.cccd}</td>
                     <td className="px-4 py-3 border-r border-slate-100">
                       <div className="text-slate-900 font-semibold">{st.name}</div>
                       {st.kq_final && (st.kq_final.toLowerCase().includes('rớt') || st.kq_final.toLowerCase().includes('hỏng') || st.kq_final.toLowerCase().includes('vắng') || st.kq_final.toLowerCase().includes('không đạt')) && (
                         <div className="mt-1 flex flex-col gap-1">
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 w-fit">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 w-fit whitespace-nowrap">
                             THI LẠI ({st.kq_final})
                           </span>
                           <span className="text-[10px] font-medium text-slate-500 flex flex-wrap gap-1">
-                            {st.result_lt?.toLowerCase().includes('rớt') && <span className="bg-slate-100 px-1 rounded border border-slate-200">Rớt LT</span>}
-                            {st.result_hinh?.toLowerCase().includes('rớt') && <span className="bg-slate-100 px-1 rounded border border-slate-200">Rớt Hình</span>}
-                            {st.result_duong?.toLowerCase().includes('rớt') && <span className="bg-slate-100 px-1 rounded border border-slate-200">Rớt Đường</span>}
-                            {st.exam_date && <span className="text-slate-400 font-normal">Ngày thi: {st.exam_date}</span>}
+                            {st.result_lt?.toLowerCase().includes('rớt') && <span className="bg-slate-100 px-1 rounded border border-slate-200 whitespace-nowrap">Rớt LT</span>}
+                            {st.result_hinh?.toLowerCase().includes('rớt') && <span className="bg-slate-100 px-1 rounded border border-slate-200 whitespace-nowrap">Rớt Hình</span>}
+                            {st.result_duong?.toLowerCase().includes('rớt') && <span className="bg-slate-100 px-1 rounded border border-slate-200 whitespace-nowrap">Rớt Đường</span>}
+                            {st.exam_date && <span className="text-slate-400 font-normal whitespace-nowrap">Ngày thi: {st.exam_date}</span>}
                           </span>
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-center border-r border-slate-100">
-                      <span className="px-2 py-1 bg-slate-100 text-slate-700 rounded text-xs font-bold">{st.hang}</span>
+                    <td className="px-4 py-3 text-center border-r border-slate-100 whitespace-nowrap">
+                      <span className="px-2 py-1 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded text-xs font-bold whitespace-nowrap">{st.hang}</span>
                     </td>
-                    <td className="px-4 py-3 text-center text-slate-600 font-medium border-r border-slate-100">
+                    <td className="px-4 py-3 text-center text-slate-600 font-medium border-r border-slate-100 whitespace-nowrap">
                       {st.tn_exam_date || '-'}
                     </td>
-                    <td className="px-4 py-3 text-center border-r border-slate-100">
+                    <td className="px-4 py-3 text-center border-r border-slate-100 whitespace-nowrap">
                       <button 
                         onClick={() => handleToggle(st.cccd, 'is_health_check', st.is_health_check)}
-                        className={`w-6 h-6 rounded-md inline-flex items-center justify-center transition-colors ${st.is_health_check ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}
+                        className={`w-6 h-6 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer ${st.is_health_check ? 'bg-emerald-100 text-emerald-600 font-bold' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}
                       >
                         {st.is_health_check ? "✓" : ""}
                       </button>
                     </td>
-                    <td className="px-4 py-3 text-center border-r border-slate-100">
+                    <td className="px-4 py-3 text-center border-r border-slate-100 whitespace-nowrap">
                       <button 
                         onClick={() => handleToggle(st.cccd, 'is_profile_valid', st.is_profile_valid)}
-                        className={`w-6 h-6 rounded-md inline-flex items-center justify-center transition-colors ${st.is_profile_valid ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}
+                        className={`w-6 h-6 rounded-md inline-flex items-center justify-center transition-colors cursor-pointer ${st.is_profile_valid ? 'bg-emerald-100 text-emerald-600 font-bold' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}
                       >
                         {st.is_profile_valid ? "✓" : ""}
                       </button>
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-4 py-3 text-center whitespace-nowrap">
                       {!selectedSchedule ? (
-                        <span className="text-xs text-slate-400 italic">Chưa chọn ngày thi</span>
+                        <span className="text-xs text-slate-400 italic whitespace-nowrap">Chưa chọn ngày thi</span>
                       ) : isEligible ? (
-                        <div className="flex items-center justify-center gap-1.5 text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full w-max mx-auto">
-                          <CheckCircle2 className="w-4 h-4" />
+                        <div className="inline-flex items-center justify-center gap-1.5 text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg whitespace-nowrap">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           <span className="text-xs font-bold">Đủ ĐK</span>
                         </div>
                       ) : (
-                        <div className="flex items-center justify-center gap-1.5 text-red-500 bg-red-50 px-2 py-1 rounded-full w-max mx-auto">
-                          <AlertCircle className="w-4 h-4" />
-                          <span className="text-xs font-medium">Chưa đủ</span>
+                        <div className="inline-flex items-center justify-center gap-1.5 text-rose-600 bg-rose-50 border border-rose-200/80 px-2.5 py-1 rounded-lg whitespace-nowrap">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span className="text-xs font-semibold">Chưa đủ</span>
                         </div>
                       )}
                     </td>

@@ -100,26 +100,26 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Center Selection Ribbon */}
-        <div className="flex bg-slate-200/50 p-1.5 rounded-lg w-max">
+        <div className="flex gap-2">
           <button
             onClick={() => handleCenterChange("Đại Phát")}
-            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${
+            className={`px-4 py-2 rounded-lg text-sm font-bold border transition-colors ${
               center === "Đại Phát" 
-                ? "bg-white text-indigo-700 shadow-sm" 
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+                ? "bg-indigo-600 text-white border-indigo-600 shadow-xs" 
+                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
             }`}
           >
             Đại Phát
           </button>
           <button
             onClick={() => handleCenterChange("Tiến Thành")}
-            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all ${
+            className={`px-4 py-2 rounded-lg text-sm font-bold border transition-colors ${
               center === "Tiến Thành" 
-                ? "bg-white text-indigo-700 shadow-sm" 
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+                ? "bg-indigo-600 text-white border-indigo-600 shadow-xs" 
+                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
             }`}
           >
             Tiến Thành
@@ -127,76 +127,78 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
         </div>
 
         {/* Stats Section */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-rose-50 border border-rose-100 text-rose-700 px-3 py-1.5 rounded-full text-sm font-medium">
-            <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 bg-rose-50 border border-rose-200/80 text-rose-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
             Thiếu: {stats.empty + stats.partial}
           </div>
-          <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 text-emerald-700 px-3 py-1.5 rounded-full text-sm font-medium">
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200/80 text-emerald-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
             Đủ: {stats.full}
           </div>
-          <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-100 text-indigo-700 px-3 py-1.5 rounded-full text-sm font-medium">
-            <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
+          <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200/80 text-indigo-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
             Đã bàn giao: {stats.handover}
           </div>
-          <div className="flex items-center gap-2 bg-blue-50 border border-blue-100 text-blue-700 px-3 py-1.5 rounded-full text-sm font-medium">
-            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+          <div className="flex items-center gap-2 bg-blue-50 border border-blue-200/80 text-blue-700 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap">
+            <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>
             Đã XN: {stats.confirmed}
           </div>
         </div>
       </div>
 
-      <Card className="bg-white shadow-md border-slate-200 overflow-hidden relative">
-        <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col gap-4">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-              <div className="p-1.5 bg-green-100 rounded-md">
-                <FileCheck className="h-5 w-5 text-green-700" />
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <FileCheck className="h-5 w-5" />
               </div>
-              Bàn giao Hồ sơ Phương tiện ({total})
-            </CardTitle>
+              <h2 className="text-lg font-extrabold text-slate-900">
+                Bàn giao Hồ sơ Phương tiện ({total})
+              </h2>
+            </div>
             <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input 
                 type="text" 
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 placeholder="Tìm biển số, chủ xe..." 
-                className="pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full font-medium"
+                className="h-9 pl-9 pr-4 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
               />
             </div>
           </div>
-        </CardHeader>
+        </div>
         
-        <CardContent className="p-0 relative">
+        <div className="p-0 relative">
           {loading && (
             <div className="absolute inset-0 bg-white/60 backdrop-blur-[1px] z-10 flex items-center justify-center">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
             </div>
           )}
           
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-hidden bg-white">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-4 w-12 text-center">STT</th>
-                  <th className="px-4 py-4">Biển số</th>
-                  <th className="px-4 py-4">Chủ xe</th>
-                  <th className="px-4 py-4 text-center" colSpan={4}>04 Hạng Mục (Đào Tạo Giữ & Bàn Giao)</th>
-                  <th className="px-4 py-4 text-center">Bàn giao Nhân sự</th>
-                  <th className="px-4 py-4 text-center">Nhân sự ĐK MST</th>
+                  <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">STT</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap">Biển số</th>
+                  <th className="px-4 py-3.5">Chủ xe</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap" colSpan={4}>04 Hạng Mục (Đào Tạo Giữ & Bàn Giao)</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">Bàn giao Nhân sự</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">Nhân sự ĐK MST</th>
                 </tr>
-                <tr className="bg-slate-50/50 text-[11px] text-slate-500 border-b border-slate-200">
+                <tr className="bg-slate-50/70 text-[11px] text-slate-500 border-b border-slate-200">
                   <th colSpan={3}></th>
-                  <th className="px-2 py-2 text-center font-semibold">CCCD</th>
-                  <th className="px-2 py-2 text-center font-semibold">Cà vẹt/Thế chấp</th>
-                  <th className="px-2 py-2 text-center font-semibold">Ngân hàng</th>
-                  <th className="px-2 py-2 text-center font-semibold">Đăng kiểm</th>
+                  <th className="px-2 py-2 text-center font-semibold whitespace-nowrap">CCCD</th>
+                  <th className="px-2 py-2 text-center font-semibold whitespace-nowrap">Cà vẹt/Thế chấp</th>
+                  <th className="px-2 py-2 text-center font-semibold whitespace-nowrap">Ngân hàng</th>
+                  <th className="px-2 py-2 text-center font-semibold whitespace-nowrap">Đăng kiểm</th>
                   <th colSpan={2}></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-slate-100">
                 {cars.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
@@ -209,12 +211,12 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
                     return (
                       <tr 
                         key={car.Id} 
-                        className={`transition-colors ${isCompleted ? 'bg-green-50/80 hover:bg-green-100/80' : 'bg-white hover:bg-slate-50'}`}
+                        className={`transition-colors ${isCompleted ? 'bg-emerald-50/60 hover:bg-emerald-50' : 'bg-white hover:bg-indigo-50/25'}`}
                       >
-                        <td className="px-4 py-3 text-center font-semibold text-slate-500">
+                        <td className="px-4 py-3 text-center font-semibold text-slate-500 whitespace-nowrap">
                           {(page - 1) * 50 + idx + 1}
                         </td>
-                        <td className="px-4 py-3 font-bold text-indigo-700">
+                        <td className="px-4 py-3 font-bold text-indigo-700 whitespace-nowrap">
                           {car.BienSo}
                         </td>
                         <td className="px-4 py-3 font-medium text-slate-700">
@@ -253,7 +255,7 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
                           />
                         </td>
                         
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
                           <select
                             value={car.TrangThaiBanGiao || "Chưa nhận"}
                             onChange={(e) => {
@@ -267,7 +269,7 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
                               }
                               handleUpdate(car.Id, updates);
                             }}
-                            className={`px-2 py-1.5 text-xs font-bold rounded border-0 cursor-pointer outline-none ${
+                            className={`px-2.5 py-1.5 text-xs font-bold rounded-lg border-0 cursor-pointer outline-none whitespace-nowrap ${
                               car.TrangThaiBanGiao === 'Đã bàn giao' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
                             }`}
                           >
@@ -275,17 +277,17 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
                             <option value="Đã bàn giao">Đã bàn giao</option>
                           </select>
                           {car.TrangThaiBanGiao === 'Đã bàn giao' && car.NgayBanGiao && (
-                            <div className="text-[10px] text-emerald-600 mt-1 font-medium">{car.NgayBanGiao}</div>
+                            <div className="text-[10px] text-emerald-600 mt-1 font-medium whitespace-nowrap">{car.NgayBanGiao}</div>
                           )}
                         </td>
                         
-                        <td className="px-4 py-3 text-center flex items-center justify-center gap-2">
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
                           {isCompleted ? (
-                            <span className="flex items-center gap-1 text-green-600 font-bold text-xs bg-green-100 px-2 py-1 rounded border border-green-200">
-                              <CheckCircle2 className="w-4 h-4" /> Đã ĐK
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs bg-emerald-100 px-2.5 py-1 rounded-md border border-emerald-200 whitespace-nowrap">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Đã ĐK
                             </span>
                           ) : (
-                            <span className="text-slate-400 text-xs font-medium">Chưa ĐK</span>
+                            <span className="text-slate-400 text-xs font-medium whitespace-nowrap">Chưa ĐK</span>
                           )}
                         </td>
                       </tr>
@@ -297,7 +299,7 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
           </div>
           
           {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50/70">
               <span className="text-sm text-slate-500 font-medium">
                 Trang {page} / {totalPages}
               </span>
@@ -305,22 +307,22 @@ export default function HandoverClient({ initialCars, initialTotal, initialPages
                 <button 
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="p-1 border border-slate-300 rounded hover:bg-white disabled:opacity-50 transition-colors"
+                  className="p-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-50 transition-colors"
                 >
-                  <ChevronLeft className="w-5 h-5 text-slate-600" />
+                  <ChevronLeft className="w-4 h-4 text-slate-600" />
                 </button>
                 <button 
                   onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
-                  className="p-1 border border-slate-300 rounded hover:bg-white disabled:opacity-50 transition-colors"
+                  className="p-1.5 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 disabled:opacity-50 transition-colors"
                 >
-                  <ChevronRight className="w-5 h-5 text-slate-600" />
+                  <ChevronRight className="w-4 h-4 text-slate-600" />
                 </button>
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

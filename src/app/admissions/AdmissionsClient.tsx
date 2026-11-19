@@ -145,21 +145,21 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
           <p className="text-xs text-slate-500 mt-0.5">Chọn hạng xe và khóa học bên trái để tra cứu học phí hoặc thêm học viên mới</p>
         </div>
         {/* Tabs Hạng Xe */}
-        <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200 self-start sm:self-auto">
+        <div className="inline-flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto max-w-full">
           {['B2', 'B1', 'C1'].map(cat => {
             const count = courses.filter(c => c.category === cat).length;
             return (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-4 sm:px-5 py-2 text-sm font-bold rounded-md transition-all flex items-center gap-1.5 ${
+                className={`px-3.5 sm:px-4 py-1.5 text-sm font-bold rounded-lg transition-all flex items-center gap-1.5 ${
                   selectedCategory === cat 
                     ? 'bg-white text-indigo-700 shadow-sm' 
-                    : 'text-slate-500 hover:text-slate-700'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <span>Hạng {cat}</span>
-                <span className={`text-xs px-1.5 py-0.5 rounded-full ${selectedCategory === cat ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200/70 text-slate-600'}`}>
+                <span className={`text-xs px-1.5 py-0.5 rounded-md font-bold leading-none ${selectedCategory === cat ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200/80 text-slate-600'}`}>
                   {count}
                 </span>
               </button>
@@ -171,45 +171,47 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Cột 1: Danh sách Khóa Học */}
         <div className="lg:col-span-1 flex flex-col gap-4">
-          <Card className="bg-white shadow-sm border-slate-200">
-            <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-3 space-y-3">
-              <CardTitle className="text-sm font-bold text-slate-700 uppercase flex items-center justify-between">
+          <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <CardHeader className="p-4 bg-slate-50/70 border-b border-slate-200 space-y-3">
+              <CardTitle className="text-sm font-bold text-slate-800 flex items-center justify-between">
                 <span className="flex items-center gap-2">
-                  <GraduationCap className="w-5 h-5 text-indigo-600" />
-                  Danh sách Khóa ({filteredCourses.length})
+                  <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                    <GraduationCap className="w-4 h-4" />
+                  </div>
+                  <span>Danh sách Khóa ({filteredCourses.length})</span>
                 </span>
               </CardTitle>
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={courseSearch}
                   onChange={e => setCourseSearch(e.target.value)}
                   placeholder="Lọc nhanh tên khóa..."
-                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full h-9 pl-9 pr-7 text-xs sm:text-sm font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 {courseSearch && (
                   <button
                     type="button"
                     onClick={() => setCourseSearch("")}
                     aria-label="Xóa lọc khóa"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
             </CardHeader>
-            <CardContent className="p-0 max-h-[600px] overflow-y-auto custom-scrollbar">
+            <CardContent className="p-0 divide-y divide-slate-100">
               {filteredCourses.length === 0 && <div className="p-6 text-center text-slate-500 text-sm">Không tìm thấy khóa học nào.</div>}
               {filteredCourses.map((course, idx) => (
                 <div 
                   key={`${course.name}-${idx}`}
                   onClick={() => setSelectedCourseName(course.name)}
-                  className={`p-3.5 border-b border-slate-100 cursor-pointer transition-colors hover:bg-indigo-50/70 flex items-center justify-between gap-2 ${selectedCourseName === course.name ? 'bg-indigo-50 border-l-4 border-l-indigo-600' : 'border-l-4 border-l-transparent'}`}
+                  className={`p-3.5 cursor-pointer transition-colors hover:bg-indigo-50/50 flex items-center justify-between gap-2 ${selectedCourseName === course.name ? 'bg-indigo-50/80 border-l-4 border-l-indigo-600' : 'border-l-4 border-l-transparent'}`}
                 >
                   <h3 className="font-bold text-slate-800 text-sm truncate">{course.name}</h3>
-                  <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                  <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap ${
                     selectedCourseName === course.name ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
                   }`}>
                     <Users className="w-3 h-3" /> {course.students.length} HV
@@ -221,9 +223,9 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
         </div>
 
         {/* Cột 2 & 3: Chi tiết Khóa & Tuyển Sinh */}
-        <div className="lg:col-span-3 flex flex-col gap-4">
+        <div className="lg:col-span-3 flex flex-col gap-4 min-w-0">
           {!selectedCourse ? (
-            <div className="h-[500px] bg-slate-50 border border-slate-200 border-dashed rounded-xl flex flex-col items-center justify-center text-slate-400">
+            <div className="h-[400px] bg-slate-50 border border-slate-200 border-dashed rounded-xl flex flex-col items-center justify-center text-slate-400">
               <UserPlus className="w-12 h-12 mb-4 text-slate-300" />
               <p className="font-semibold text-lg">Chọn một khóa học ở cột trái để xem danh sách</p>
             </div>
@@ -232,91 +234,95 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
               {/* Thẻ Thống Kê Nhanh Khóa Đang Chọn */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center gap-3">
-                  <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-600">
+                  <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
                     <Users className="w-5 h-5" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-xs text-slate-500 font-medium">Tổng học viên</div>
-                    <div className="text-lg font-extrabold text-slate-800">{courseStats.total} HV</div>
+                    <div className="text-lg font-extrabold text-slate-800 whitespace-nowrap">{courseStats.total} HV</div>
                   </div>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center gap-3">
-                  <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600">
+                  <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100 shrink-0">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-xs text-slate-500 font-medium">Đã đóng đủ</div>
-                    <div className="text-lg font-extrabold text-emerald-700">{courseStats.paidCount} HV</div>
+                    <div className="text-lg font-extrabold text-emerald-700 whitespace-nowrap">{courseStats.paidCount} HV</div>
                   </div>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center gap-3">
-                  <div className="p-2.5 rounded-lg bg-blue-50 text-blue-600">
+                  <div className="p-2.5 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 shrink-0">
                     <Wallet className="w-5 h-5" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-xs text-slate-500 font-medium">Tổng thực thu</div>
-                    <div className="text-base font-extrabold text-blue-700">{courseStats.totalPaid.toLocaleString('en-US')} đ</div>
+                    <div className="text-base font-extrabold text-blue-700 whitespace-nowrap">{courseStats.totalPaid.toLocaleString('en-US')} đ</div>
                   </div>
                 </div>
                 <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex items-center gap-3">
-                  <div className="p-2.5 rounded-lg bg-rose-50 text-rose-600">
+                  <div className="p-2.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 shrink-0">
                     <AlertCircle className="w-5 h-5" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-xs text-slate-500 font-medium">Tổng còn thiếu</div>
-                    <div className="text-base font-extrabold text-rose-600">{courseStats.totalOwing.toLocaleString('en-US')} đ</div>
+                    <div className="text-base font-extrabold text-rose-600 whitespace-nowrap">{courseStats.totalOwing.toLocaleString('en-US')} đ</div>
                   </div>
                 </div>
               </div>
 
               {/* Nút Thêm và Danh sách học viên */}
-              <Card className="bg-white shadow-sm border-slate-200 flex-1 overflow-hidden flex flex-col">
-                <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col xl:flex-row justify-between xl:items-center gap-3">
+              <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <CardHeader className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-col xl:flex-row justify-between xl:items-center gap-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <CardTitle className="text-sm font-bold text-slate-700 uppercase flex items-center gap-2">
-                      <Users className="w-5 h-5 text-blue-600" />
-                      Khóa {selectedCourse.name} ({visibleStudents.length}/{selectedCourse.students.length} HV)
-                    </CardTitle>
-                    <div className="flex items-center bg-slate-200/70 p-0.5 rounded-lg text-xs font-semibold">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                        <Users className="w-4 h-4" />
+                      </div>
+                      <h2 className="text-lg font-extrabold text-slate-900">
+                        Khóa {selectedCourse.name} ({visibleStudents.length}/{selectedCourse.students.length} HV)
+                      </h2>
+                    </div>
+                    <div className="inline-flex flex-wrap items-center gap-0.5 bg-slate-200/70 p-0.5 rounded-lg text-xs font-semibold max-w-full">
                       <button
                         type="button"
                         onClick={() => setFeeFilter("ALL")}
-                        className={`px-2.5 py-1 rounded-md transition-all ${feeFilter === "ALL" ? "bg-white text-slate-800 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                        className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${feeFilter === "ALL" ? "bg-white text-slate-800 shadow-2xs" : "text-slate-600 hover:text-slate-900"}`}
                       >
                         Tất cả ({courseStats.total})
                       </button>
                       <button
                         type="button"
                         onClick={() => setFeeFilter("PAID")}
-                        className={`px-2.5 py-1 rounded-md transition-all ${feeFilter === "PAID" ? "bg-white text-emerald-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                        className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${feeFilter === "PAID" ? "bg-white text-emerald-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"}`}
                       >
                         Đã đóng đủ ({courseStats.paidCount})
                       </button>
                       <button
                         type="button"
                         onClick={() => setFeeFilter("OWING")}
-                        className={`px-2.5 py-1 rounded-md transition-all ${feeFilter === "OWING" ? "bg-white text-rose-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                        className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${feeFilter === "OWING" ? "bg-white text-rose-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"}`}
                       >
                         Còn thiếu ({courseStats.owingCount})
                       </button>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <div className="relative flex-1 sm:flex-none">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input 
                         type="text" 
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Tìm theo tên, SĐT, CCCD, GV..." 
-                        className="pl-9 pr-8 py-1.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-60"
+                        className="h-9 pl-9 pr-8 border border-slate-200 bg-white rounded-lg text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-60"
                       />
                       {searchQuery && (
                         <button
                           type="button"
                           onClick={() => setSearchQuery("")}
                           aria-label="Xóa tìm kiếm"
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -324,27 +330,27 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     </div>
                     <button 
                       onClick={() => setIsAddModalOpen(true)}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors shadow-sm shrink-0"
+                      className="h-9 bg-indigo-600 hover:bg-indigo-700 text-white px-4 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors shadow-xs shrink-0 cursor-pointer"
                     >
                       <UserPlus className="w-4 h-4" /> Thêm Học Viên
                     </button>
                   </div>
                 </CardHeader>
-                <CardContent className="p-0 flex-1 overflow-hidden">
-                  <div className="overflow-x-auto overflow-y-auto custom-scrollbar h-full max-h-[520px]">
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto overflow-y-hidden bg-white">
                     <table className="w-full text-left text-sm text-slate-600 whitespace-nowrap">
-                      <thead className="bg-slate-50 text-slate-700 font-bold sticky top-0 shadow-sm z-10">
+                      <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                         <tr>
-                          <th className="px-4 py-3 border-b border-slate-200">STT</th>
-                          <th className="px-4 py-3 border-b border-slate-200">Ngày nộp</th>
-                          <th className="px-4 py-3 border-b border-slate-200">Họ và Tên</th>
-                          <th className="px-4 py-3 border-b border-slate-200">Năm sinh</th>
-                          <th className="px-4 py-3 border-b border-slate-200">SĐT / CCCD</th>
-                          <th className="px-4 py-3 border-b border-slate-200">Học phí (VNĐ)</th>
-                          <th className="px-4 py-3 border-b border-slate-200">Thiếu (VNĐ)</th>
-                          <th className="px-4 py-3 border-b border-slate-200">Hình thức</th>
-                          <th className="px-4 py-3 border-b border-slate-200">Giáo viên</th>
-                          <th className="px-4 py-3 border-b border-slate-200">Ghi chú</th>
+                          <th className="px-4 py-3">STT</th>
+                          <th className="px-4 py-3">Ngày nộp</th>
+                          <th className="px-4 py-3">Họ và Tên</th>
+                          <th className="px-4 py-3">Năm sinh</th>
+                          <th className="px-4 py-3">SĐT / CCCD</th>
+                          <th className="px-4 py-3">Học phí (VNĐ)</th>
+                          <th className="px-4 py-3">Thiếu (VNĐ)</th>
+                          <th className="px-4 py-3">Hình thức</th>
+                          <th className="px-4 py-3">Giáo viên</th>
+                          <th className="px-4 py-3">Ghi chú</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -363,30 +369,30 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                           if (student.thieu <= 0 && student.hocPhi > 0) feeColor = "bg-green-100 text-green-700 border-green-200"; // Đóng đủ
 
                           return (
-                            <tr key={idx} className="hover:bg-slate-50 transition-colors">
-                              <td className="px-4 py-3 font-semibold">{student.stt}</td>
-                              <td className="px-4 py-3">{student.ngayNop || '-'}</td>
-                              <td className="px-4 py-3 font-bold text-slate-800">{student.name}</td>
-                              <td className="px-4 py-3">{student.dob || '-'}</td>
-                              <td className="px-4 py-3 text-xs">
-                                <div className="font-medium text-slate-700">{student.phone || '-'}</div>
-                                {student.cccd && <div className="text-slate-400 font-mono">{student.cccd}</div>}
+                            <tr key={idx} className="hover:bg-indigo-50/25 transition-colors bg-white">
+                              <td className="px-4 py-3 font-semibold whitespace-nowrap">{student.stt}</td>
+                              <td className="px-4 py-3 whitespace-nowrap">{student.ngayNop || '-'}</td>
+                              <td className="px-4 py-3 font-bold text-slate-800 whitespace-nowrap">{student.name}</td>
+                              <td className="px-4 py-3 whitespace-nowrap">{student.dob || '-'}</td>
+                              <td className="px-4 py-3 text-xs whitespace-nowrap">
+                                <div className="font-medium text-slate-700 whitespace-nowrap">{student.phone || '-'}</div>
+                                {student.cccd && <div className="text-slate-400 font-mono whitespace-nowrap">{student.cccd}</div>}
                               </td>
-                              <td className="px-4 py-3">
-                                <span className={`px-2 py-1 rounded font-bold border ${feeColor}`}>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span className={`px-2 py-1 rounded font-bold border whitespace-nowrap ${feeColor}`}>
                                   {student.hocPhi.toLocaleString('en-US')}
                                 </span>
                               </td>
-                              <td className="px-4 py-3 font-bold text-slate-700">
+                              <td className="px-4 py-3 font-bold text-slate-700 whitespace-nowrap">
                                 {student.thieu > 0 ? (
-                                  <span className="text-rose-600">{student.thieu.toLocaleString('en-US')}</span>
+                                  <span className="text-rose-600 whitespace-nowrap">{student.thieu.toLocaleString('en-US')}</span>
                                 ) : (
-                                  <span className="text-emerald-600 text-xs font-semibold">Đủ</span>
+                                  <span className="text-emerald-600 text-xs font-semibold whitespace-nowrap">Đủ</span>
                                 )}
                               </td>
-                              <td className="px-4 py-3 text-xs">{student.hinhThuc || '-'}</td>
-                              <td className="px-4 py-3">
-                                <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded font-medium border border-blue-100 flex items-center w-max gap-1">
+                              <td className="px-4 py-3 text-xs whitespace-nowrap">{student.hinhThuc || '-'}</td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded font-medium border border-blue-100 flex items-center w-max gap-1 whitespace-nowrap">
                                   <Car className="w-3 h-3" /> {student.teacher || 'Chưa phân bổ'}
                                 </span>
                               </td>
@@ -406,31 +412,41 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
 
       {/* Modal Thêm Học Viên */}
       {isAddModalOpen && selectedCourse && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-              <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-indigo-600" />
-                Thêm Học Viên Mới - {selectedCourse.name}
-              </h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+          onClick={() => setIsAddModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-800 truncate">
+                  Thêm Học Viên Mới - {selectedCourse.name}
+                </h3>
+              </div>
               <button 
                 onClick={() => setIsAddModalOpen(false)}
                 aria-label="Đóng"
-                className="text-slate-400 hover:text-red-500 transition-colors p-1"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             
-            <div className="p-6">
-              <form onSubmit={handleEnroll} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <form onSubmit={handleEnroll}>
+              <div className="p-6 bg-white grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1.5 md:col-span-2">
                   <label className="text-xs font-bold text-slate-700">HỌ VÀ TÊN *</label>
                   <input 
                     type="text" 
                     value={newStudent.name}
                     onChange={e => setNewStudent({...newStudent, name: e.target.value})}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     placeholder="VD: Nguyễn Văn A"
                     required
                   />
@@ -442,7 +458,7 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     type="text" 
                     value={newStudent.dob}
                     onChange={e => setNewStudent({...newStudent, dob: e.target.value})}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     placeholder="VD: 1995 hoặc 15-08-1995"
                   />
                 </div>
@@ -453,7 +469,7 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     type="text" 
                     value={newStudent.phone}
                     onChange={e => setNewStudent({...newStudent, phone: e.target.value})}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     placeholder="090..."
                   />
                 </div>
@@ -464,7 +480,7 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     type="text" 
                     value={newStudent.cccd}
                     onChange={e => setNewStudent({...newStudent, cccd: e.target.value})}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     placeholder="079..."
                   />
                 </div>
@@ -475,7 +491,7 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     type="text" 
                     value={newStudent.teacher}
                     onChange={e => setNewStudent({...newStudent, teacher: e.target.value})}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     placeholder="Bỏ trống nếu chưa phân bổ"
                   />
                 </div>
@@ -486,28 +502,28 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     type="number" 
                     value={newStudent.hocPhi || ''}
                     onChange={e => setNewStudent({...newStudent, hocPhi: Number(e.target.value)})}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     placeholder={`Mức chuẩn: ${defaultMucPhi.toLocaleString('en-US')}`}
                   />
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     <button
                       type="button"
                       onClick={() => setNewStudent({ ...newStudent, hocPhi: defaultMucPhi })}
-                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
                     >
                       Đóng đủ ({defaultMucPhi.toLocaleString('en-US')})
                     </button>
                     <button
                       type="button"
                       onClick={() => setNewStudent({ ...newStudent, hocPhi: defaultMucPhi / 2 })}
-                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 cursor-pointer"
                     >
                       Đóng 50% ({(defaultMucPhi / 2).toLocaleString('en-US')})
                     </button>
                     <button
                       type="button"
                       onClick={() => setNewStudent({ ...newStudent, hocPhi: 0 })}
-                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer"
                     >
                       Chưa đóng (0)
                     </button>
@@ -519,7 +535,7 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                   <select 
                     value={newStudent.hinhThuc || ''}
                     onChange={e => setNewStudent({...newStudent, hinhThuc: e.target.value})}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
                   >
                     <option value="">Chọn...</option>
                     <option value="Tiền mặt">Tiền mặt</option>
@@ -533,28 +549,28 @@ export default function AdmissionsClient({ initialData }: { initialData: Admissi
                     type="text" 
                     value={newStudent.ghiChu}
                     onChange={e => setNewStudent({...newStudent, ghiChu: e.target.value})}
-                    className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
                     placeholder="Ghi chú thêm (nếu có)..."
                   />
                 </div>
-                
-                <div className="md:col-span-2 pt-4 border-t border-slate-100 flex justify-end gap-3 mt-1">
-                  <button 
-                    type="button" 
-                    onClick={() => setIsAddModalOpen(false)}
-                    className="px-5 py-2 text-sm font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
-                  >
-                    Hủy Bỏ
-                  </button>
-                  <button 
-                    type="submit" 
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
-                  >
-                    <Plus className="w-4 h-4" /> Đăng Ký Học Viên
-                  </button>
-                </div>
-              </form>
-            </div>
+              </div>
+              
+              <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5">
+                <button 
+                  type="button" 
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors cursor-pointer"
+                >
+                  Hủy Bỏ
+                </button>
+                <button 
+                  type="submit" 
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-5 rounded-lg shadow-xs transition-colors flex items-center justify-center gap-2 text-sm cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Đăng Ký Học Viên
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

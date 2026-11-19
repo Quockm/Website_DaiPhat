@@ -89,56 +89,61 @@ function ArchiveContent() {
   }, [activeTab, selectedCenter, searchQuery, categoryQuery, docStatus]);
 
   return (
-    <div className="p-6 w-full space-y-6 animate-in fade-in zoom-in duration-500">
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+    <div className="w-full min-w-0 space-y-5">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         {/* Center Selection & Stats */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-100 bg-slate-50/50 p-4 gap-4">
-          <div className="flex items-center gap-2">
-            <Link 
-              href={`/archive?tab=${activeTab}&center=Đại Phát`} 
-              className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}`}
-            >
-              Đại Phát
-            </Link>
-            <Link 
-              href={`/archive?tab=${activeTab}&center=Tiến Thành`} 
-              className={`px-5 py-2 font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}`}
-            >
-              Tiến Thành
-            </Link>
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <FolderOpen className="w-5 h-5" />
+              </div>
+              <h2 className="text-lg font-extrabold text-slate-900 mr-2">Kho Lưu Trữ Hồ Sơ</h2>
+              <div className="flex items-center gap-2">
+                <Link 
+                  href={`/archive?tab=${activeTab}&center=Đại Phát`} 
+                  className={`px-4 py-1.5 text-sm font-bold rounded-lg transition-colors border whitespace-nowrap ${selectedCenter === 'Đại Phát' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+                >
+                  Đại Phát
+                </Link>
+                <Link 
+                  href={`/archive?tab=${activeTab}&center=Tiến Thành`} 
+                  className={`px-4 py-1.5 text-sm font-bold rounded-lg transition-colors border whitespace-nowrap ${selectedCenter === 'Tiến Thành' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
+                >
+                  Tiến Thành
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="bg-white border border-slate-200 px-3 py-1.5 rounded-lg flex items-center gap-2 whitespace-nowrap">
+                <div className="w-2 h-2 rounded-full bg-slate-400 shrink-0"></div>
+                <span className="text-xs sm:text-sm font-semibold text-slate-600">
+                  Chưa có HS: <strong className="text-slate-900">{stats.empty}</strong>
+                </span>
+              </div>
+              <div className="bg-amber-50 border border-amber-200/80 px-3 py-1.5 rounded-lg flex items-center gap-2 whitespace-nowrap">
+                <div className="w-2 h-2 rounded-full bg-amber-500 shrink-0"></div>
+                <span className="text-xs sm:text-sm font-semibold text-amber-700">
+                  Chưa đủ HS: <strong className="text-amber-900">{stats.partial}</strong>
+                </span>
+              </div>
+              <div className="bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-lg flex items-center gap-2 whitespace-nowrap">
+                <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></div>
+                <span className="text-xs sm:text-sm font-semibold text-emerald-700">
+                  Đủ HS: <strong className="text-emerald-900">{stats.full}</strong>
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="bg-white border border-slate-200 px-4 py-2 rounded-xl flex items-center gap-2 shadow-sm">
-              <div className="w-3 h-3 rounded-full bg-slate-300"></div>
-              <span className="text-sm font-medium text-slate-600">
-                Chưa có HS: <strong className="text-slate-800">{stats.empty}</strong>
-              </span>
-            </div>
-            <div className="bg-amber-50 border border-amber-200 px-4 py-2 rounded-xl flex items-center gap-2 shadow-sm">
-              <div className="w-3 h-3 rounded-full bg-amber-400"></div>
-              <span className="text-sm font-medium text-amber-700">
-                Chưa đủ HS: <strong className="text-amber-900">{stats.partial}</strong>
-              </span>
-            </div>
-            <div className="bg-green-50 border border-green-200 px-4 py-2 rounded-xl flex items-center gap-2 shadow-sm">
-              <div className="w-3 h-3 rounded-full bg-green-500"></div>
-              <span className="text-sm font-medium text-green-700">
-                Đủ HS: <strong className="text-green-900">{stats.full}</strong>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="p-6">
-          <div className="flex flex-col md:flex-row items-center gap-3 mb-6">
-            <div className="flex-1 w-full flex items-center gap-3 bg-slate-50 p-2 rounded-xl border border-slate-100 focus-within:border-indigo-300 focus-within:ring-4 focus-within:ring-indigo-50 transition-all">
-              <Search className="w-5 h-5 text-slate-400 ml-2" />
+          <div className="flex flex-col md:flex-row items-center gap-3">
+            <div className="relative flex-1 w-full">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder={(activeTab === "teachers" || activeTab === "staff") ? "Tìm tên, CCCD..." : "Tìm biển số xe, tên chủ xe..."}
-                className="bg-transparent border-none outline-none text-sm w-full font-medium text-slate-700 placeholder:text-slate-400 py-1"
+                className="h-9 pl-9 pr-4 w-full border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -146,7 +151,7 @@ function ArchiveContent() {
             <select
               value={categoryQuery}
               onChange={(e) => setCategoryQuery(e.target.value)}
-              className="w-full md:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full md:w-auto h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">Tất cả hạng</option>
               {(activeTab === "teachers" || activeTab === "staff") ? (
@@ -173,7 +178,7 @@ function ArchiveContent() {
             <select
               value={docStatus}
               onChange={(e) => setDocStatus(e.target.value)}
-              className="w-full md:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full md:w-auto h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">Tất cả tình trạng</option>
               <option value="empty">Chưa có hồ sơ</option>
@@ -181,7 +186,10 @@ function ArchiveContent() {
               <option value="full">Đủ hồ sơ</option>
             </select>
           </div>
+        </div>
 
+        {/* Content */}
+        <div className="p-4 sm:p-6 bg-white">
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
               {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -194,33 +202,33 @@ function ArchiveContent() {
                 <div 
                   key={teacher.Id} 
                   onClick={() => activeTab === 'staff' ? setSelectedStaff(teacher) : setSelectedTeacher(teacher)}
-                  className={`p-4 rounded-xl border hover:shadow-md transition-all cursor-pointer group ${
+                  className={`p-4 rounded-xl border hover:shadow-sm transition-all cursor-pointer group ${
                     (activeTab === 'staff' && (teacher.UploadedDocs || 0) >= 4) ||
                     (activeTab === 'teachers' && (teacher.UploadedDocs || 0) >= 9)
-                      ? 'bg-emerald-50 border-emerald-300 hover:border-emerald-500 shadow-sm shadow-emerald-100' 
-                      : 'bg-white border-slate-200 hover:border-indigo-400'
+                      ? 'bg-emerald-50/70 border-emerald-200 hover:border-emerald-400' 
+                      : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/20'
                   }`}
                 >
                   <div className="flex items-center gap-4">
                     {teacher.Avatar ? (
-                      <img src={teacher.Avatar.includes('drive.google.com') ? `/api/proxy-image?url=${encodeURIComponent(teacher.Avatar)}` : teacher.Avatar} alt="Avatar" className="w-12 h-12 rounded-full object-cover border border-slate-200 shadow-sm group-hover:scale-105 transition-transform" />
+                      <img src={teacher.Avatar.includes('drive.google.com') ? `/api/proxy-image?url=${encodeURIComponent(teacher.Avatar)}` : teacher.Avatar} alt="Avatar" className="w-12 h-12 rounded-full object-cover border border-slate-200 shadow-xs shrink-0" />
                     ) : (
-                      <div className="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-black text-lg group-hover:scale-110 transition-transform">
+                      <div className="w-12 h-12 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-700 font-black text-lg shrink-0">
                         {(teacher.HoTen || "?").charAt(0)}
                       </div>
                     )}
-                    <div className="flex-1">
-                      <div className="flex justify-between items-start">
-                        <h3 className="font-bold text-slate-800">{teacher.HoTen}</h3>
-                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                          (activeTab === 'staff' && (teacher.UploadedDocs || 0) === 4) || (activeTab === 'teachers' && (teacher.UploadedDocs || 0) === 9) ? 'bg-green-100 text-green-700' : 
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between items-start gap-2">
+                        <h3 className="font-bold text-slate-900 break-words leading-snug">{teacher.HoTen}</h3>
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 ${
+                          (activeTab === 'staff' && (teacher.UploadedDocs || 0) === 4) || (activeTab === 'teachers' && (teacher.UploadedDocs || 0) === 9) ? 'bg-emerald-100 text-emerald-700' : 
                           (teacher.UploadedDocs || 0) > 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'
                         }`}>
                           {teacher.UploadedDocs || 0}/{activeTab === 'staff' ? 4 : 9} mục
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-slate-500 mt-0.5">CCCD: {teacher.CCCD || "Trống"}</p>
-                      <div className="mt-2 text-xs font-bold px-2 py-1 bg-slate-100 text-slate-600 rounded inline-block">
+                      <p className="text-xs font-medium text-slate-500 mt-0.5 whitespace-nowrap truncate">CCCD: {teacher.CCCD || "Trống"}</p>
+                      <div className="mt-2 text-xs font-bold px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-200/70 rounded inline-block whitespace-nowrap">
                         {teacher.HangGVTH ? `GVTH: ${teacher.HangGVTH}` : "Chưa phân loại"}
                       </div>
                     </div>
@@ -237,38 +245,38 @@ function ArchiveContent() {
                 <div 
                   key={car.Id} 
                   onClick={() => activeTab === "car_images" ? setSelectedCarImages(car) : setSelectedCar(car)}
-                  className={`p-4 rounded-xl border hover:shadow-md transition-all cursor-pointer group ${
+                  className={`p-4 rounded-xl border hover:shadow-sm transition-all cursor-pointer group ${
                     (activeTab === "car_images" && (car.UploadedImages || 0) >= 5) || 
                     (activeTab === "cars" && (car.UploadedDocs || 0) >= 6)
-                      ? 'bg-emerald-50 border-emerald-300 hover:border-emerald-500 shadow-sm shadow-emerald-100' 
-                      : 'bg-white border-slate-200 hover:border-blue-400'
+                      ? 'bg-emerald-50/70 border-emerald-200 hover:border-emerald-400' 
+                      : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/20'
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <div className="p-3 rounded-xl bg-blue-100 flex items-center justify-center text-blue-700 group-hover:scale-110 transition-transform">
-                      <Car className="w-6 h-6" />
+                    <div className="p-2.5 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                      <Car className="w-5 h-5" />
                     </div>
-                    <div className="flex-1">
-                      <div className="flex justify-between items-start">
-                        <h3 className="font-black text-slate-800 text-lg tracking-wide leading-none">{car.BienSo}</h3>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between items-start gap-2">
+                        <h3 className="font-black text-slate-900 text-base sm:text-lg tracking-wide leading-snug whitespace-nowrap">{car.BienSo}</h3>
                         {activeTab === "car_images" ? (
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                            (car.UploadedImages || 0) === 5 ? 'bg-green-100 text-green-700' : 
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 ${
+                            (car.UploadedImages || 0) === 5 ? 'bg-emerald-100 text-emerald-700' : 
                             (car.UploadedImages || 0) > 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'
                           }`}>
                             {car.UploadedImages || 0}/5 hình
                           </span>
                         ) : (
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                            (car.UploadedDocs || 0) === 6 ? 'bg-green-100 text-green-700' : 
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 ${
+                            (car.UploadedDocs || 0) === 6 ? 'bg-emerald-100 text-emerald-700' : 
                             (car.UploadedDocs || 0) > 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500'
                           }`}>
                             {car.UploadedDocs || 0}/6 mục
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-medium text-slate-500 mt-1.5">Chủ xe: {car.ChuXe || "Trung tâm"}</p>
-                      <div className="mt-2 text-xs font-bold px-2 py-1 bg-slate-100 text-slate-600 rounded inline-block">
+                      <p className="text-xs font-medium text-slate-500 mt-1 truncate">Chủ xe: {car.ChuXe || "Trung tâm"}</p>
+                      <div className="mt-2 text-xs font-bold px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-200/70 rounded inline-block whitespace-nowrap">
                         {car.HangXe || "Chưa phân loại"}
                       </div>
                     </div>

@@ -42,25 +42,19 @@ export default function AppShell({ children, user }: { children: React.ReactNode
   } else if (pathname?.startsWith('/students')) {
     pageTitle = "Theo dõi HV";
   } else if (pathname?.startsWith('/exams/testing/practice')) {
-    pageTitle = "Lịch Xe & Sân thi (SH)";
+    pageTitle = "Lịch thuê xe & Sân thi (SH)";
   } else if (pathname?.startsWith('/exams/testing/eligibility')) {
     pageTitle = "Xét điều kiện dự thi (SH)";
   } else if (pathname?.startsWith('/exams/testing/students')) {
     pageTitle = "Danh sách dự thi (SH)";
+  } else if (pathname?.startsWith('/exams/testing/supervision')) {
+    pageTitle = "Quản lý & Giám sát thi Sát hạch";
+  } else if (pathname?.startsWith('/exams/testing/point')) {
+    pageTitle = "Nhập điểm Sát hạch";
   } else if (pathname?.startsWith('/exams/testing/stats')) {
-    pageTitle = "Thống kê kết quả (SH)";
+    pageTitle = "Thống kê kết quả Sát hạch";
   } else if (pathname?.startsWith('/exams/testing/scores')) {
-    pageTitle = "Cập nhật điểm thi (SH)";
-  } else if (pathname?.startsWith('/exams/testing/upload')) {
-    pageTitle = "Upload dữ liệu (SH)";
-  } else if (pathname?.startsWith('/exams/testing/qr')) {
-    pageTitle = "Quản lý Mã QR";
-  } else if (pathname?.startsWith('/exams/testing/print')) {
-    pageTitle = "In hồ sơ & Thẻ dự thi";
-  } else if (pathname?.startsWith('/exams/testing/payments')) {
-    pageTitle = "Tick Thanh toán";
-  } else if (pathname?.startsWith('/exams/testing/checkin')) {
-    pageTitle = "Lịch sử Quét (Check-in)";
+    pageTitle = "Nhập điểm & Kết quả Sát hạch";
   } else if (pathname?.startsWith('/exams/testing')) {
     pageTitle = "Sát hạch";
   } else if (pathname?.startsWith('/exams/graduation/upload')) {
@@ -127,10 +121,6 @@ export default function AppShell({ children, user }: { children: React.ReactNode
     pageTitle = "Lịch sử & Báo cáo";
   } else if (pathname?.startsWith('/zalo-oa')) {
     pageTitle = "Zalo OA";
-  } else if (pathname?.startsWith('/migrate-moto')) {
-    pageTitle = "Chuyển Đổi XML Moto";
-  } else if (pathname?.startsWith('/migrate-oto')) {
-    pageTitle = "Chuyển Đổi XML Oto";
   } else if (pathname?.startsWith('/archive')) {
     const tab = searchParams?.get('tab') || 'teachers';
     if (tab === 'cars' || tab === 'car_images') {
@@ -148,40 +138,47 @@ export default function AppShell({ children, user }: { children: React.ReactNode
     pageTitle = "Phân công nguồn lực";
   }
 
-  // Đóng menu sau khi chọn trang trên điện thoại
+  // Đóng menu sau khi chọn trang trên điện thoại / màn hình hẹp
   useEffect(() => {
-    if (window.matchMedia("(max-width: 767px)").matches) {
+    if (window.matchMedia("(max-width: 1023px)").matches) {
       setSidebarOverride(false);
     }
   }, [pathname]);
 
-  if (pathname?.includes('/print/') || pathname === '/login' || pathname?.startsWith('/share/')) {
+  if (
+    pathname?.includes('/print/') ||
+    pathname === '/login' ||
+    pathname?.startsWith('/share/') ||
+    pathname?.startsWith('/s/') ||
+    pathname?.startsWith('/exams/testing/point') ||
+    (pathname?.startsWith('/exams/testing/supervision') && searchParams?.get('fullscreen') === '1')
+  ) {
     return <>{children}</>;
   }
 
   const sidebarOpenClass = sidebarOverride === true
-    ? "translate-x-0 w-64 shadow-2xl md:shadow-none"
+    ? "translate-x-0 w-64 shadow-2xl lg:shadow-none"
     : sidebarOverride === false
-      ? "-translate-x-full w-64 md:translate-x-0 md:w-0 md:shadow-none"
-      : "-translate-x-full w-64 md:translate-x-0 md:w-64 md:shadow-none";
+      ? "-translate-x-full w-64 lg:translate-x-0 lg:w-0 lg:shadow-none"
+      : "-translate-x-full w-64 lg:translate-x-0 lg:w-64 lg:shadow-none";
 
   const toggleSidebar = () => {
-    const isDesktop = window.matchMedia("(min-width: 768px)").matches;
+    const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
     const isOpen = sidebarOverride === true || (sidebarOverride === null && isDesktop);
     setSidebarOverride(!isOpen);
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900 overflow-hidden">
+    <div className="flex h-dvh bg-slate-50 text-slate-900 overflow-hidden">
       {sidebarOverride === true && (
         <div 
-          className="fixed inset-0 bg-black/60 z-40 md:hidden transition-opacity" 
+          className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px] z-40 lg:hidden transition-opacity" 
           onClick={() => setSidebarOverride(false)} 
         />
       )}
 
       <div 
-        className={`fixed inset-y-0 left-0 z-50 h-full shrink-0 bg-slate-900 transition-all duration-300 ease-in-out md:static overflow-hidden ${sidebarOpenClass}`}
+        className={`fixed inset-y-0 left-0 z-50 h-full shrink-0 bg-slate-900 transition-all duration-300 ease-in-out lg:static overflow-hidden ${sidebarOpenClass}`}
       >
         <div className="w-64 h-full">
           <Sidebar userRole={user?.role || 'Guest'} />
@@ -189,88 +186,90 @@ export default function AppShell({ children, user }: { children: React.ReactNode
       </div>
       
       <main className="flex-1 flex flex-col h-dvh min-w-0 bg-slate-50">
-        <header className="bg-white border-b h-14 sm:h-16 flex items-center px-3 sm:px-4 lg:px-6 shadow-sm shrink-0 gap-1">
+        <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200/90 min-h-14 py-2 flex items-center px-3 sm:px-5 lg:px-6 shrink-0 gap-2">
           <button 
             onClick={toggleSidebar}
-            className="p-2 mr-1 sm:mr-3 hover:bg-slate-100 rounded-md transition-colors text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0"
-            title="Menu"
+            className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0 cursor-pointer"
+            title="Ẩn / Hiện thanh điều hướng"
             aria-label="Mở hoặc đóng menu"
           >
-            <Menu className="w-6 h-6" />
+            <Menu className="w-5 h-5" />
           </button>
           
-          <h2 className="text-base sm:text-lg lg:text-xl font-extrabold text-slate-800 truncate min-w-0">{pageTitle}</h2>
+          <h2 className="text-base sm:text-lg font-bold text-slate-800 truncate min-w-0 flex-1 leading-snug" title={pageTitle}>
+            {pageTitle}
+          </h2>
           
-          <div className="ml-auto flex items-center gap-2 md:gap-4">
-            <div className="hidden xl:flex items-center gap-1.5 mr-1">
+          <div className="ml-auto flex items-center gap-2 shrink-0">
+            <div className="hidden 2xl:flex items-center gap-1.5 mr-1">
               <Link
                 href="/courses/create"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors border ${
                   pathname?.startsWith("/courses/create")
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                     : "bg-indigo-50 text-indigo-700 border-indigo-100 hover:bg-indigo-100"
                 }`}
                 title="Tạo khóa đào tạo mới"
               >
-                <PlusCircle className="w-3.5 h-3.5" />
+                <PlusCircle className="w-3.5 h-3.5 shrink-0" />
                 Tạo khóa
               </Link>
               <Link
                 href="/admissions/oto"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors border ${
                   pathname?.startsWith("/admissions/oto")
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                     : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                 }`}
                 title="Nhập hồ sơ tuyển sinh Ô tô"
               >
-                <UserPlus className="w-3.5 h-3.5 text-indigo-600" />
+                <UserPlus className={`w-3.5 h-3.5 shrink-0 ${pathname?.startsWith("/admissions/oto") ? "text-white" : "text-indigo-600"}`} />
                 TS Ô tô
               </Link>
               <Link
                 href="/admissions/moto"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors border ${
                   pathname?.startsWith("/admissions/moto")
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                     : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                 }`}
                 title="Nhập hồ sơ tuyển sinh Mô tô"
               >
-                <UserPlus className="w-3.5 h-3.5 text-emerald-600" />
+                <UserPlus className={`w-3.5 h-3.5 shrink-0 ${pathname?.startsWith("/admissions/moto") ? "text-white" : "text-emerald-600"}`} />
                 TS Mô tô
               </Link>
               <Link
                 href="/courses/approval"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors border ${
                   pathname?.startsWith("/courses/approval")
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                     : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                 }`}
                 title="Danh sách khóa chờ duyệt"
               >
-                <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
+                <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${pathname?.startsWith("/courses/approval") ? "text-white" : "text-amber-600"}`} />
                 Chờ duyệt
               </Link>
               <Link
                 href="/calendar"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors border ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors border ${
                   pathname?.startsWith("/calendar")
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                     : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                 }`}
                 title="Xem lịch biểu"
               >
-                <CalendarDays className="w-3.5 h-3.5 text-slate-500" />
+                <CalendarDays className={`w-3.5 h-3.5 shrink-0 ${pathname?.startsWith("/calendar") ? "text-white" : "text-slate-500"}`} />
                 Lịch biểu
               </Link>
             </div>
             {user && (
-              <div className="flex items-center gap-3">
-                <div className="flex flex-col items-end hidden sm:flex">
-                  <span className="text-sm font-semibold text-slate-700">{user.fullName}</span>
-                  <span className="text-xs text-slate-500">{user.role}</span>
+              <div className="flex items-center gap-2 sm:gap-2.5 pl-2 border-l border-slate-200">
+                <div className="hidden sm:flex flex-col items-end leading-tight max-w-[150px]">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-800 truncate w-full text-right">{user.fullName}</span>
+                  <span className="text-[11px] text-slate-500 font-medium">{user.role}</span>
                 </div>
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold border border-indigo-200 uppercase shrink-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-700 font-bold text-sm border border-indigo-200/80 uppercase shrink-0">
                   {(user.fullName || user.username || "?").charAt(0)}
                 </div>
                 <button
@@ -278,16 +277,16 @@ export default function AppShell({ children, user }: { children: React.ReactNode
                     await fetch('/api/logout', { method: 'POST' });
                     window.location.href = '/login';
                   }}
-                  className="ml-2 p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0 cursor-pointer"
                   title="Đăng xuất"
                 >
-                  <LogOut className="w-5 h-5" />
+                  <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
               </div>
             )}
           </div>
         </header>
-        <div className="flex-1 min-w-0 w-full overflow-x-hidden overflow-y-auto p-3 sm:p-4 lg:p-6 relative">
+        <div className="flex-1 min-w-0 w-full overflow-x-hidden overflow-y-auto p-3 sm:p-5 lg:p-6 relative">
           {children}
         </div>
       </main>

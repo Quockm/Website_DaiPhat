@@ -300,20 +300,22 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
   };
 
   return (
-    <Card className="bg-white shadow-md border-slate-200 overflow-hidden">
-      <CardHeader className="bg-slate-50/80 border-b border-slate-100 pb-4 flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <CardTitle className="text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
-            <div className="p-1.5 bg-blue-100 rounded-md">
-              <User className="h-5 w-5 text-blue-700" />
+    <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-col gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              <User className="h-4 w-4" />
             </div>
-            Danh sách Học viên ({total})
-            <span className="ml-4 px-2 py-1 bg-green-100 text-green-700 text-xs rounded font-semibold">Hoàn thiện: {completed}</span>
-            <span className="ml-2 px-2 py-1 bg-slate-200 text-slate-600 text-xs rounded font-semibold">Chưa HT: {incomplete}</span>
-          </CardTitle>
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+            <h2 className="text-lg font-extrabold text-slate-900">
+              Danh sách Học viên ({total})
+            </h2>
+            <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs rounded-full font-bold whitespace-nowrap">Hoàn thiện: {completed}</span>
+            <span className="px-2.5 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 text-xs rounded-full font-bold whitespace-nowrap">Chưa HT: {incomplete}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
             <div className="relative w-full sm:w-auto">
-              <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
               <select
                 value={category}
                 onChange={(e) => { 
@@ -321,7 +323,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                   setCourse("all"); 
                   setPage(1); 
                 }}
-                className="pl-9 pr-8 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white w-full font-medium"
+                className="h-9 pl-9 pr-8 border border-slate-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white w-full font-semibold text-slate-700"
               >
                 <option value="B">Hạng B</option>
                 <option value="B01">Hạng B01</option>
@@ -330,42 +332,42 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 <option value="A">Hạng A</option>
               </select>
             </div>
-          <div className="relative w-full sm:w-auto">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <select
-              value={course}
-              onChange={(e) => { setCourse(e.target.value); setPage(1); }}
-              className="pl-9 pr-8 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white w-full font-medium max-w-[200px]"
-            >
-              <option value="all">Tất cả Khóa</option>
-              {filteredCourses.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div className="relative w-full sm:w-auto flex flex-col sm:flex-row items-center gap-2">
             <div className="relative w-full sm:w-auto">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input 
-                type="text" 
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                placeholder="Tìm Tên, CCCD, Mã ĐK..." 
-                className="pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64 font-medium"
-              />
+              <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <select
+                value={course}
+                onChange={(e) => { setCourse(e.target.value); setPage(1); }}
+                className="h-9 pl-9 pr-8 border border-slate-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white w-full font-semibold text-slate-700 sm:max-w-[200px]"
+              >
+                <option value="all">Tất cả Khóa</option>
+                {filteredCourses.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
             </div>
-            {course !== "all" && course !== "" && (
-              <label className="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-sm font-semibold flex items-center gap-2 transition-colors shadow-sm whitespace-nowrap" title="Chọn nhiều file để tự động nhận diện và upload cho cả Khóa">
-                <Upload className="w-4 h-4" />
-                <span>Upload Khóa</span>
+            <div className="relative w-full sm:w-auto flex flex-col sm:flex-row items-center gap-2">
+              <div className="relative w-full sm:w-auto">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input 
-                  type="file" 
-                  multiple 
-                  className="hidden" 
-                  onChange={handleBulkUpload} 
+                  type="text" 
+                  value={search}
+                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                  placeholder="Tìm Tên, CCCD, Mã ĐK..." 
+                  className="h-9 pl-9 pr-4 border border-slate-200 bg-white rounded-lg text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64"
                 />
-              </label>
-            )}
+              </div>
+              {course !== "all" && course !== "" && (
+                <label className="cursor-pointer h-9 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors shadow-xs whitespace-nowrap" title="Chọn nhiều file để tự động nhận diện và upload cho cả Khóa">
+                  <Upload className="w-4 h-4" />
+                  <span>Upload Khóa</span>
+                  <input 
+                    type="file" 
+                    multiple 
+                    className="hidden" 
+                    onChange={handleBulkUpload} 
+                  />
+                </label>
+              )}
+            </div>
           </div>
-        </div>
         </div>
       </CardHeader>
       
@@ -474,51 +476,51 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
             );
           })}
         </div>
-        <div className="hidden md:block overflow-auto min-h-[400px] max-h-[calc(100vh-250px)] w-full border border-slate-200 rounded-lg relative">
+        <div className="hidden md:block overflow-x-auto overflow-y-hidden bg-white w-full relative">
           <table className="w-full text-left text-sm text-slate-600 whitespace-nowrap">
-            <thead className="bg-slate-50 text-slate-700 font-extrabold uppercase text-xs border-b border-slate-200 sticky top-0 z-10">
+            <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
               <tr>
-                <th rowSpan={isAuto ? 2 : 1} className="px-4 py-4 min-w-[200px] border-r border-slate-200">Thông tin học viên</th>
-                <th rowSpan={isAuto ? 2 : 1} className="px-4 py-4 border-r-2 border-slate-300">Khóa</th>
+                <th rowSpan={isAuto ? 2 : 1} className="px-4 py-3.5 min-w-[200px] border-r border-slate-200">Thông tin học viên</th>
+                <th rowSpan={isAuto ? 2 : 1} className="px-4 py-3.5 border-r border-slate-200">Khóa</th>
                 
                 {isAuto && (
                   <>
-                    <th rowSpan={2} className="px-4 py-4 text-center min-w-[160px] border-r-2 border-slate-300 bg-indigo-50/30">Tiến độ (8 mục)</th>
-                    <th colSpan={4} className="px-4 py-2 text-center border-r-2 border-slate-300 border-b border-slate-200 bg-amber-50/30">Hợp Đồng Đào Tạo</th>
-                    <th colSpan={5} className="px-4 py-2 text-center border-b border-slate-200 bg-emerald-50/30">Cấp Giấy HTKH</th>
+                    <th rowSpan={2} className="px-4 py-3.5 text-center min-w-[160px] border-r border-slate-200 bg-indigo-50/40 text-indigo-800">Tiến độ (8 mục)</th>
+                    <th colSpan={4} className="px-4 py-2 text-center border-r border-slate-200 border-b border-slate-200 bg-amber-50/50 text-amber-800">Hợp Đồng Đào Tạo</th>
+                    <th colSpan={5} className="px-4 py-2 text-center border-b border-slate-200 bg-emerald-50/50 text-emerald-800">Cấp Giấy HTKH</th>
                   </>
                 )}
 
                 {isMoto && (
                   <>
-                    <th className="px-4 py-4 text-center">Hợp đồng</th>
-                    <th className="px-4 py-4 text-center">Quyết định</th>
-                    <th className="px-4 py-4 text-center">Giáo án</th>
-                    <th className="px-4 py-4 text-center bg-indigo-50">Trạng thái</th>
-                    <th className="px-4 py-4 text-center bg-slate-100">Sát hạch</th>
+                    <th className="px-4 py-3.5 text-center">Hợp đồng</th>
+                    <th className="px-4 py-3.5 text-center">Quyết định</th>
+                    <th className="px-4 py-3.5 text-center">Giáo án</th>
+                    <th className="px-4 py-3.5 text-center bg-indigo-50/50 text-indigo-800">Trạng thái</th>
+                    <th className="px-4 py-3.5 text-center bg-slate-100/80">Sát hạch</th>
                   </>
                 )}
               </tr>
               {isAuto && (
                 <tr>
                   {/* Hợp đồng đào tạo */}
-                  <th className="px-2 py-2 text-center border-r border-slate-100 bg-amber-50/10">Số HĐ</th>
-                  <th className="px-2 py-2 text-center border-r border-slate-100 bg-amber-50/10">Ngày ký HĐ</th>
-                  <th className="px-2 py-2 text-center border-r border-slate-100 bg-amber-50/10">Số TLHĐ</th>
-                  <th className="px-2 py-2 text-center border-r-2 border-slate-300 bg-amber-50/10">Ngày ký TLHĐ</th>
+                  <th className="px-2 py-2 text-center border-r border-slate-200 bg-amber-50/30">Số HĐ</th>
+                  <th className="px-2 py-2 text-center border-r border-slate-200 bg-amber-50/30">Ngày ký HĐ</th>
+                  <th className="px-2 py-2 text-center border-r border-slate-200 bg-amber-50/30">Số TLHĐ</th>
+                  <th className="px-2 py-2 text-center border-r border-slate-200 bg-amber-50/30">Ngày ký TLHĐ</th>
                   {/* Cấp giấy HTKH */}
-                  <th className="px-2 py-2 text-center border-r border-slate-100 bg-emerald-50/10">Ngày Tốt Nghiệp</th>
-                  <th className="px-2 py-2 text-center border-r border-slate-100 bg-emerald-50/10">Ngày Sát Hạch</th>
-                  <th className="px-2 py-2 text-center border-r border-slate-100 bg-emerald-50/10">Số hiệu GPLX</th>
-                  <th className="px-2 py-2 text-center border-r border-slate-100 bg-emerald-50/10">Số vào sổ</th>
-                  <th className="px-2 py-2 text-center bg-emerald-50/10">Số QĐ cấp</th>
+                  <th className="px-2 py-2 text-center border-r border-slate-200 bg-emerald-50/30">Ngày Tốt Nghiệp</th>
+                  <th className="px-2 py-2 text-center border-r border-slate-200 bg-emerald-50/30">Ngày Sát Hạch</th>
+                  <th className="px-2 py-2 text-center border-r border-slate-200 bg-emerald-50/30">Số hiệu GPLX</th>
+                  <th className="px-2 py-2 text-center border-r border-slate-200 bg-emerald-50/30">Số vào sổ</th>
+                  <th className="px-2 py-2 text-center bg-emerald-50/30">Số QĐ cấp</th>
                 </tr>
               )}
             </thead>
             <tbody className="divide-y divide-slate-100">
               {students.length === 0 ? (
                 <tr>
-                  <td colSpan={isAuto ? 12 : 7} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={isAuto ? 12 : 7} className="px-4 py-8 text-center text-slate-500 font-medium">
                     Không tìm thấy dữ liệu phù hợp.
                   </td>
                 </tr>
@@ -539,19 +541,19 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                   const isCompleted = isAuto ? autoCheckAll : motoCheckAll;
 
                   return (
-                    <tr key={student.MaDK || idx} className="hover:bg-indigo-50/50 transition-colors bg-white">
-                      <td className="px-4 py-3 border-r border-slate-100">
-                        <div className={`font-bold ${isCompleted ? 'text-green-600' : 'text-slate-900'}`}>{student.HoTen}</div>
-                        <div className="text-slate-500 text-xs mt-0.5">{student.NgaySinh} | {student.CCCD}</div>
-                        <div className="text-slate-400 text-xs mt-0.5">{student.MaDK}</div>
+                    <tr key={student.MaDK || idx} className="hover:bg-indigo-50/25 transition-colors bg-white">
+                      <td className="px-4 py-3 border-r border-slate-100 whitespace-nowrap">
+                        <div className={`font-bold ${isCompleted ? 'text-emerald-600' : 'text-slate-900'}`}>{student.HoTen}</div>
+                        <div className="text-slate-500 text-xs mt-0.5 whitespace-nowrap">{student.NgaySinh} | <span className="font-mono">{student.CCCD}</span></div>
+                        <div className="text-slate-400 text-xs mt-0.5 font-mono whitespace-nowrap">{student.MaDK}</div>
                       </td>
-                      <td className="px-4 py-3 font-semibold text-indigo-700 text-xs border-r-2 border-slate-300">
+                      <td className="px-4 py-3 font-bold text-indigo-700 text-xs border-r border-slate-200 whitespace-nowrap">
                         {student.MaKhoa || '-'}
                       </td>
                       
                       {isAuto && (
                         <>
-                          <td className="px-3 py-3 text-center border-r-2 border-slate-300 bg-indigo-50/10">
+                          <td className="px-3 py-3 text-center border-r border-slate-200 bg-indigo-50/10 whitespace-nowrap">
                             {(() => {
                               const uploadCount = TRAINING_ITEMS.filter(item => {
                                 const v = student[item.key as keyof StudentData];
@@ -564,18 +566,18 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                                 <div className="flex items-center justify-center gap-1.5">
                                   <button
                                     onClick={() => setUploadStudentModal(student)}
-                                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-bold text-xs rounded-lg transition-all border shadow-sm ${
+                                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-bold text-xs rounded-lg transition-all border shadow-2xs cursor-pointer whitespace-nowrap ${
                                       isFull 
-                                        ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-300" 
+                                        ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200" 
                                         : isEmpty 
-                                        ? "bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-300" 
-                                        : "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-300"
+                                        ? "bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200" 
+                                        : "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-200"
                                     }`}
                                     title="Click để xem và tick hoàn thành từng mục"
                                   >
                                     <FolderOpen className="w-3.5 h-3.5 flex-none" />
                                     <span>Quản lý</span>
-                                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ml-0.5 ${
+                                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ml-0.5 whitespace-nowrap ${
                                       isFull ? "bg-emerald-600 text-white" : isEmpty ? "bg-slate-200 text-slate-700" : "bg-amber-500 text-white"
                                     }`}>
                                       {uploadCount}/8
@@ -587,10 +589,10 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                                       e.stopPropagation();
                                       handleBatchTickAll(student.MaDK, !isFull);
                                     }}
-                                    className={`p-1.5 rounded-lg border transition-all ${
+                                    className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
                                       isFull
-                                        ? "bg-emerald-100 text-emerald-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 border-emerald-300"
-                                        : "bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300 border-slate-200 shadow-sm"
+                                        ? "bg-emerald-100 text-emerald-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 border-emerald-200"
+                                        : "bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300 border-slate-200 shadow-2xs"
                                     }`}
                                     title={isFull ? "Click để bỏ chọn tất cả 8 mục" : "Click để tick hoàn thành nhanh cả 8/8 mục"}
                                   >
@@ -603,7 +605,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                           <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell initialValue={student.SoHopDong_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'SoHopDong_Oto', v)} placeholder="Số HĐ" /></td>
                           <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell type="date" initialValue={student.NgayKyHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayKyHD_Oto', v)} /></td>
                           <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell initialValue={student.SoTLHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'SoTLHD_Oto', v)} placeholder="Số TLHĐ" /></td>
-                          <td className="px-2 py-3 text-center border-r-2 border-slate-300 bg-amber-50/5"><TextInputCell type="date" initialValue={student.NgayKyTLHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayKyTLHD_Oto', v)} /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-200 bg-amber-50/5"><TextInputCell type="date" initialValue={student.NgayKyTLHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayKyTLHD_Oto', v)} /></td>
                           <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell type="date" initialValue={student.NgayThiDat_TN} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayThiDat_TN', v)} /></td>
                           <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell type="date" initialValue={student.NgayThiDat_SH} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayThiDat_SH', v)} /></td>
                           <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell initialValue={student.SoHieu_GPLX} onSave={(v: any) => handleUpdate(student.MaDK, 'SoHieu_GPLX', v)} placeholder="Số hiệu" /></td>
@@ -623,15 +625,15 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                           <td className="px-4 py-3 text-center">
                             <input type="checkbox" checked={student.HS_DiemDanhLT === 1} onChange={(e) => handleUpdate(student.MaDK, 'HS_DiemDanhLT', e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer transition-transform hover:scale-110" />
                           </td>
-                          <td className="px-4 py-3 text-center bg-indigo-50/50">
-                            {motoCheckAll ? <span className="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold whitespace-nowrap animate-pulse">Hoàn thiện</span> : <span className="text-slate-400 text-xs">-</span>}
+                          <td className="px-4 py-3 text-center bg-indigo-50/30 whitespace-nowrap">
+                            {motoCheckAll ? <span className="bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap">Hoàn thiện</span> : <span className="text-slate-400 text-xs">-</span>}
                           </td>
-                          <td className="px-4 py-3 text-center bg-slate-50">
+                          <td className="px-4 py-3 text-center bg-slate-50/60">
                             <select 
                               disabled={!motoCheckAll}
                               value={student.SH_KetQua || ''}
                               onChange={(e) => handleUpdate(student.MaDK, 'SH_KetQua', e.target.value)}
-                              className={`w-20 px-2 py-1 text-xs border rounded font-medium ${motoCheckAll ? 'border-amber-400 bg-white text-amber-700 shadow-[0_0_8px_rgba(251,191,36,0.4)]' : 'border-slate-300 bg-slate-100 cursor-not-allowed text-slate-400'}`}
+                              className={`w-20 px-2 py-1 text-xs border rounded-md font-semibold ${motoCheckAll ? 'border-amber-300 bg-white text-amber-800' : 'border-slate-200 bg-slate-100 cursor-not-allowed text-slate-400'}`}
                             >
                               <option value="">- Chọn -</option>
                               <option value="Đậu">Đậu</option>
@@ -650,11 +652,11 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
         </div>
         
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-slate-200 bg-slate-50">
-            <span className="text-sm text-slate-600 font-medium">Trang {page} / {totalPages}</span>
+          <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-200 bg-slate-50">
+            <span className="text-xs sm:text-sm text-slate-600 font-medium">Trang {page} / {totalPages}</span>
             <div className="flex items-center gap-2">
-              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-3 py-1 text-sm font-bold border border-slate-300 rounded-md bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-50">Trước</button>
-              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-3 py-1 text-sm font-bold border border-slate-300 rounded-md bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-50">Sau</button>
+              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="px-3 py-1.5 text-xs sm:text-sm font-bold border border-slate-200 rounded-lg bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer">Trước</button>
+              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-3 py-1.5 text-xs sm:text-sm font-bold border border-slate-200 rounded-lg bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50 cursor-pointer">Sau</button>
             </div>
           </div>
         )}
@@ -662,19 +664,39 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
       
       {/* File Preview Modal */}
       {previewUrl && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 md:p-8 bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl w-full max-w-6xl shadow-2xl flex flex-col h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-4 md:p-8 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setPreviewUrl(null)}
+        >
+          <div
+            className="bg-white rounded-xl border border-slate-200 w-full max-w-6xl shadow-2xl flex flex-col h-[90vh] overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
                   <FileCheck className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-lg">Xem tài liệu</h3>
+                <h3 className="text-lg font-bold text-slate-800 truncate">Xem tài liệu</h3>
               </div>
-              <button onClick={() => setPreviewUrl(null)} className="p-1 hover:bg-slate-100 rounded-full transition-colors"><X className="w-5 h-5" /></button>
+              <button
+                onClick={() => setPreviewUrl(null)}
+                aria-label="Đóng"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <div className="flex-1 bg-slate-100 p-2 overflow-hidden flex items-center justify-center">
-              {previewUrl.includes('drive.google.com') ? <iframe src={previewUrl.replace('/view?usp=drivesdk', '/preview').replace('/view?usp=sharing', '/preview')} className="w-full h-full border-0 rounded" /> : previewUrl.toLowerCase().match(/\.(jpeg|jpg|gif|png|webp)$/) ? <img src={previewUrl} className="max-w-full max-h-full object-contain rounded" alt="Preview" /> : <iframe src={`https://docs.google.com/viewer?url=${encodeURIComponent(previewUrl)}&embedded=true`} className="w-full h-full border-0 rounded" />}
+            <div className="flex-1 bg-white p-4 overflow-hidden flex items-center justify-center">
+              {previewUrl.includes('drive.google.com') ? <iframe src={previewUrl.replace('/view?usp=drivesdk', '/preview').replace('/view?usp=sharing', '/preview')} className="w-full h-full border border-slate-200 rounded-lg" /> : previewUrl.toLowerCase().match(/\.(jpeg|jpg|gif|png|webp)$/) ? <img src={previewUrl} className="max-w-full max-h-full object-contain rounded-lg" alt="Preview" /> : <iframe src={`https://docs.google.com/viewer?url=${encodeURIComponent(previewUrl)}&embedded=true`} className="w-full h-full border border-slate-200 rounded-lg" />}
+            </div>
+            <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5">
+              <button
+                onClick={() => setPreviewUrl(null)}
+                className="px-5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg transition-colors font-bold text-sm cursor-pointer"
+              >
+                Đóng
+              </button>
             </div>
           </div>
         </div>
@@ -690,45 +712,52 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
         const percent = Math.round((completedCount / 8) * 100);
 
         return (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200"
+            onClick={() => setUploadStudentModal(null)}
+          >
+            <div
+              className="bg-white rounded-xl border border-slate-200 w-full max-w-4xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
               {/* Header */}
-              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600">
+              <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
                     <FileCheck className="w-5 h-5" />
                   </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                      Quản lý tiến độ đào tạo (8 mục)
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${isAllDone ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-bold text-slate-800 flex flex-wrap items-center gap-2">
+                      <span>Quản lý tiến độ đào tạo (8 mục)</span>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap border ${isAllDone ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-amber-100 text-amber-700 border-amber-200'}`}>
                         {completedCount}/8 mục
                       </span>
                     </h2>
                     <p className="text-xs font-medium text-slate-500 mt-0.5">
-                      Học viên: <strong className="text-slate-800">{currentStudent.HoTen}</strong> | CCCD: {currentStudent.CCCD} | Khóa: {currentStudent.MaKhoa || '-'}
+                      Học viên: <strong className="text-slate-800">{currentStudent.HoTen}</strong> | <span className="whitespace-nowrap">CCCD: {currentStudent.CCCD}</span> | <span className="whitespace-nowrap">Khóa: {currentStudent.MaKhoa || '-'}</span>
                     </p>
                   </div>
                 </div>
                 <button 
                   onClick={() => setUploadStudentModal(null)} 
-                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
+                  aria-label="Đóng"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {/* Progress & Quick Actions Bar */}
-              <div className="px-6 py-3 bg-white border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="px-6 py-3 bg-white border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex-1 max-w-md">
                   <div className="flex items-center justify-between text-xs font-semibold mb-1">
                     <span className="text-slate-600">Tiến độ: <strong className="text-indigo-600 font-bold">{completedCount}/8 mục ({percent}%)</strong></span>
                     {isAllDone ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 whitespace-nowrap">
                         <Check className="w-3 h-3 stroke-[3]" /> Đủ điều kiện tốt nghiệp
                       </span>
                     ) : (
-                      <span className="text-amber-600 font-medium text-[11px]">Còn thiếu {8 - completedCount} mục</span>
+                      <span className="text-amber-600 font-medium text-[11px] whitespace-nowrap">Còn thiếu {8 - completedCount} mục</span>
                     )}
                   </div>
                   <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden border border-slate-200">
@@ -742,13 +771,13 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleBatchTickAll(currentStudent.MaDK, true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs transition-all cursor-pointer whitespace-nowrap"
                   >
                     <Check className="w-3.5 h-3.5 stroke-[3]" /> Tick hoàn thành tất cả (8/8)
                   </button>
                   <button
                     onClick={() => handleBatchTickAll(currentStudent.MaDK, false)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300 text-xs font-medium rounded-lg transition-all"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap"
                   >
                     <X className="w-3.5 h-3.5" /> Bỏ chọn tất cả
                   </button>
@@ -756,7 +785,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
               </div>
 
               {/* 8 Items Grid */}
-              <div className="p-6 overflow-y-auto bg-slate-50/50 flex-1">
+              <div className="p-6 overflow-y-auto bg-white flex-1">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                   {TRAINING_ITEMS.map(item => {
                     const val = currentStudent[item.key as keyof StudentData] as string | null;
@@ -767,17 +796,17 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                       <div
                         key={item.key}
                         onClick={() => handleToggleTrainingItem(currentStudent.MaDK, item.key, val)}
-                        className={`relative cursor-pointer p-4 rounded-xl border-2 transition-all select-none flex flex-col justify-between group ${
+                        className={`relative cursor-pointer p-4 rounded-xl border transition-all select-none flex flex-col justify-between group ${
                           isDone 
-                            ? 'bg-emerald-50/80 border-emerald-400 shadow-sm hover:border-emerald-500' 
-                            : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50/80'
+                            ? 'bg-emerald-50/70 border-emerald-300 shadow-2xs hover:border-emerald-400' 
+                            : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50/70'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <span className="text-2xl">{item.icon}</span>
                           <div className={`w-6 h-6 rounded-md flex items-center justify-center border transition-all ${
                             isDone 
-                              ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm' 
+                              ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs' 
                               : 'border-slate-300 bg-white group-hover:border-indigo-400'
                           }`}>
                             {isDone && <Check className="w-4 h-4 stroke-[3]" />}
@@ -794,7 +823,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                         </div>
 
                         <div className="mt-4 pt-2.5 border-t border-slate-200/60 flex items-center justify-between">
-                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                          <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
                             isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'
                           }`}>
                             {isDone ? '✓ Đã hoàn thành' : 'Chưa hoàn thành'}
@@ -807,7 +836,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                                 e.stopPropagation();
                                 setPreviewUrl(val.split(',')[0]);
                               }}
-                              className="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold inline-flex items-center gap-1 hover:underline ml-auto"
+                              className="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold inline-flex items-center gap-1 hover:underline ml-auto cursor-pointer whitespace-nowrap"
                               title="Xem file đã đính kèm trước đây"
                             >
                               <Eye className="w-3.5 h-3.5" /> Xem file
@@ -821,13 +850,13 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
               </div>
 
               {/* Footer */}
-              <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <span className="text-xs text-slate-500">
                   * Nhấp chuột trực tiếp vào từng ô để đánh dấu hoàn thành hoặc hủy bỏ. Dữ liệu được lưu tự động.
                 </span>
                 <button 
                   onClick={() => setUploadStudentModal(null)} 
-                  className="px-6 py-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700 transition-colors font-medium text-sm shadow-sm"
+                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors font-bold text-sm shadow-xs cursor-pointer self-end sm:self-auto"
                 >
                   Đóng
                 </button>

@@ -10,7 +10,7 @@ export default async function AdmissionsPage() {
   const data = await getAdmissionsData();
   
   return (
-    <div className="p-6">
+    <div className="w-full min-w-0">
       <AdmissionsClient initialData={data} />
     </div>
   );

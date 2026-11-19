@@ -161,22 +161,27 @@ export default function CreateCourseForm() {
   }, [selectedCars, resources.cars, formData.Hang, rates]);
 
   return (
-    <Card className="w-full shadow-xl border-slate-200">
-      <CardHeader className="bg-indigo-600 text-white rounded-t-xl space-y-4">
+    <Card className="w-full bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <CardHeader className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
-          <CardTitle className="text-xl flex items-center gap-2">
-            {step === 1 && "Bước 1: Thông tin Khóa Đào tạo"}
-            {step === 2 && "Bước 2: Phân bổ Phương tiện (Xe)"}
-            {step === 3 && "Bước 3: Phân bổ Giáo viên"}
-          </CardTitle>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+              {step === 1 ? <Activity className="h-4 w-4" /> : step === 2 ? <Truck className="h-4 w-4" /> : <UserCircle2 className="h-4 w-4" />}
+            </div>
+            <h2 className="text-lg font-extrabold text-slate-900">
+              {step === 1 && "Bước 1: Thông tin Khóa Đào tạo"}
+              {step === 2 && "Bước 2: Phân bổ Phương tiện (Xe)"}
+              {step === 3 && "Bước 3: Phân bổ Giáo viên"}
+            </h2>
+          </div>
           
           {step === 1 && (
-            <div className="flex items-center gap-2 bg-indigo-700/50 p-2 rounded-lg self-start sm:self-auto">
-              <span className="text-sm font-medium">Trung tâm:</span>
+            <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs self-start sm:self-auto">
+              <span className="text-xs sm:text-sm font-semibold text-slate-600">Trung tâm:</span>
               <select
                 value={formData.TrungTam}
                 onChange={e => setFormData({...formData, TrungTam: e.target.value})}
-                className="w-[180px] h-8 px-2 bg-white text-slate-900 font-semibold text-center border-none rounded outline-none focus:ring-2 focus:ring-indigo-400"
+                className="w-[150px] h-8 px-2 bg-slate-50 text-slate-900 text-sm font-bold border border-slate-200 rounded-md outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="Đại Phát" className="text-slate-900">Đại Phát</option>
                 <option value="Tiến Thành" className="text-slate-900">Tiến Thành</option>
@@ -186,7 +191,7 @@ export default function CreateCourseForm() {
         </div>
 
         {/* Thanh tiến trình 3 bước */}
-        <div className="grid grid-cols-3 gap-2 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[
             { num: 1, label: "1. Thông tin khóa", hidden: false },
             { num: 2, label: isMoto ? "2. Xe (Bỏ qua cho Mô tô)" : `2. Chọn Xe (${selectedCars.length}/${requiredCount})`, hidden: false },
@@ -197,34 +202,34 @@ export default function CreateCourseForm() {
             return (
               <div
                 key={s.num}
-                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 border transition-all ${
+                className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-2 border transition-all min-w-0 ${
                   isCurrent
-                    ? "bg-white text-indigo-700 border-white shadow-sm"
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
                     : isDone
-                      ? "bg-indigo-500/60 text-white border-indigo-400/50"
-                      : "bg-indigo-700/40 text-indigo-200 border-indigo-500/30"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-white text-slate-600 border-slate-200"
                 }`}
               >
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] shrink-0 ${
-                  isCurrent ? "bg-indigo-600 text-white" : isDone ? "bg-emerald-400 text-slate-900" : "bg-indigo-800 text-indigo-200"
+                <span className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] shrink-0 ${
+                  isCurrent ? "bg-white text-indigo-700" : isDone ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
                 }`}>
                   {isDone ? "✓" : s.num}
                 </span>
-                <span className="truncate">{s.label}</span>
+                <span className="min-w-0 break-words leading-snug">{s.label}</span>
               </div>
             );
           })}
         </div>
       </CardHeader>
       
-      <CardContent className="p-6">
+      <CardContent className="p-4 sm:p-6">
         {step === 1 && (
           <div className="space-y-6">
             {/* Toggle Chế độ */}
-            <div className="flex bg-slate-100 p-1 rounded-xl w-full max-w-md mx-auto mb-2 border border-slate-200">
+            <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl w-full max-w-md mx-auto mb-2 border border-slate-200 gap-1">
               <button
                 type="button"
-                className={`flex-1 py-2 rounded-lg font-semibold transition-all ${courseType === 'OTO' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
+                className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-sm font-semibold leading-snug transition-all cursor-pointer ${courseType === 'OTO' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
                 onClick={() => {
                   setCourseType('OTO');
                   if (formData.Hang === 'A' || formData.Hang === 'A1') {
@@ -236,7 +241,7 @@ export default function CreateCourseForm() {
               </button>
               <button
                 type="button"
-                className={`flex-1 py-2 rounded-lg font-semibold transition-all ${courseType === 'MOTO' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
+                className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-sm font-semibold leading-snug transition-all cursor-pointer ${courseType === 'MOTO' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
                 onClick={() => {
                   setCourseType('MOTO');
                   if (formData.Hang !== 'A' && formData.Hang !== 'A1') {
@@ -248,20 +253,20 @@ export default function CreateCourseForm() {
               </button>
             </div>
 
-            <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 flex items-center justify-between shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="bg-indigo-100 p-2 rounded-lg">
+            <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="bg-indigo-100 p-2 rounded-lg shrink-0">
                   <Activity className="h-5 w-5 text-indigo-600" />
                 </div>
-                <div>
-                  <div className="text-sm font-medium text-slate-500">
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-slate-600">
                     Lưu lượng tối đa ({courseType === 'OTO' ? 'Ô tô' : `Mô tô Hạng ${formData.Hang}`})
                   </div>
                   <div className="text-xl font-bold text-indigo-900">
                     {currentCapacity} <span className="text-sm font-normal text-slate-500">/ {maxCapacity} học viên / khóa</span>
                   </div>
                   {courseType === 'MOTO' && (
-                    <div className="text-xs text-indigo-600 font-medium mt-1">
+                    <div className="text-xs text-indigo-600 font-medium mt-1 leading-relaxed">
                       {formData.Hang === 'A1' 
                         ? "Sân Chi: 1 sân, 20 xe (Tối đa 400hv, khai giảng thực tế 200hv)" 
                         : "Sân Đành (2 sân) + Sân Chi (1 sân), 49 xe (Tối đa 326hv, khai giảng thực tế 300hv)"}
@@ -269,7 +274,7 @@ export default function CreateCourseForm() {
                   )}
                 </div>
               </div>
-              <div className="w-1/3">
+              <div className="w-full sm:w-1/3 shrink-0">
                 <div className="flex justify-between text-xs mb-1 font-medium text-indigo-700">
                   <span>Tiến độ</span>
                   <span>{Math.round((currentCapacity / maxCapacity) * 100)}%</span>
@@ -377,11 +382,11 @@ export default function CreateCourseForm() {
             
             <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="relative w-72">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
+                <div className="relative w-full sm:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
                     placeholder="Tìm biển số xe..."
-                    className="pl-9"
+                    className="pl-9 h-9 bg-white border-slate-200"
                     value={searchCar}
                     onChange={e => setSearchCar(e.target.value)}
                   />
@@ -400,7 +405,7 @@ export default function CreateCourseForm() {
                     const pool = availableCompatible.length >= requiredCount ? availableCompatible : fallbackCompatible;
                     setSelectedCars(pool.slice(0, requiredCount));
                   }}
-                  className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
+                  className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold h-9"
                 >
                   Chọn nhanh đủ {requiredCount} xe
                 </Button>
@@ -410,7 +415,7 @@ export default function CreateCourseForm() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setSelectedCars([])}
-                    className="text-slate-500 hover:text-rose-600"
+                    className="text-slate-500 hover:text-rose-600 h-9"
                   >
                     Bỏ chọn hết
                   </Button>
@@ -420,27 +425,37 @@ export default function CreateCourseForm() {
               {courseType === 'OTO' && formData.Hang !== 'B-TD' && (
                 <Dialog>
                   <DialogTrigger asChild>
-                    <Button variant="outline" className="border-indigo-200 text-indigo-700 bg-indigo-50 font-semibold hover:bg-indigo-100">
+                    <Button variant="outline" className="border-indigo-200 text-indigo-700 bg-indigo-50 font-semibold hover:bg-indigo-100 h-9">
                       Chọn thêm xe B-STD
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="max-w-3xl p-6 bg-white">
-                    <DialogHeader className="mb-2">
-                      <DialogTitle className="text-xl text-indigo-900">Chọn thêm xe B-STD cho khóa {formData.Hang}</DialogTitle>
-                    </DialogHeader>
-                    
-                    <div className="relative w-full mb-4">
-                      <Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
-                      <Input
-                        placeholder="Tìm kiếm biển số xe B-STD..."
-                        className="pl-10 py-5 bg-slate-50 border-slate-200 focus:bg-white"
-                        value={searchStdCar}
-                        onChange={e => setSearchStdCar(e.target.value)}
-                      />
+                  <DialogContent className="max-w-3xl max-h-[90vh] grid grid-rows-[auto_minmax(0,1fr)_auto] p-0 overflow-hidden rounded-xl border border-slate-200 shadow-2xl">
+                    <div className="bg-slate-50 border-b border-slate-200 px-6 py-4">
+                      <DialogHeader>
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                            <Truck className="w-5 h-5" />
+                          </div>
+                          <DialogTitle className="text-lg font-bold text-slate-800">
+                            Chọn thêm xe B-STD cho khóa {formData.Hang}
+                          </DialogTitle>
+                        </div>
+                      </DialogHeader>
                     </div>
                     
-                    <div className="overflow-y-auto max-h-[400px] pr-3 overscroll-contain">
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pb-4">
+                    <div className="p-6 bg-white overflow-y-auto min-h-0 space-y-4">
+                      <div className="relative w-full">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          placeholder="Tìm kiếm biển số xe B-STD..."
+                          className="w-full h-10 pl-9 pr-4 bg-white border border-slate-200 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          value={searchStdCar}
+                          onChange={e => setSearchStdCar(e.target.value)}
+                        />
+                      </div>
+                      
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         {resources.cars
                           .filter(car => car.HangXe === 'B (STD)')
                           .filter(car => searchStdCar.trim() === '' || car.BienSo.toLowerCase().includes(searchStdCar.toLowerCase().trim()))
@@ -457,20 +472,25 @@ export default function CreateCourseForm() {
                                 key={`std-${car.BienSo}`}
                                 onClick={() => toggleCar(car.BienSo)}
                                 className={`p-3 border rounded-xl flex items-start gap-3 transition-all ${
-                                  isSelected ? 'border-indigo-600 bg-indigo-50 shadow-sm' : 
-                                  'hover:border-slate-400 cursor-pointer'
+                                  isSelected
+                                    ? 'border-indigo-600 bg-indigo-50/70 shadow-2xs cursor-pointer'
+                                    : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/60 cursor-pointer'
                                 }`}
                               >
-                                <div className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}`}>
+                                <div className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300 bg-white'}`}>
                                   {isSelected && <Check className="w-3 h-3" />}
                                 </div>
-                                <div className="flex-1">
-                                  <div className="font-bold flex items-center gap-2 text-sm text-black">
-                                    <Truck className="w-4 h-4 text-black" />
-                                    {car.BienSo}
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-bold flex items-center gap-2 text-sm text-slate-900">
+                                    <Truck className="w-4 h-4 text-indigo-600 shrink-0" />
+                                    <span className="whitespace-nowrap">{car.BienSo}</span>
                                   </div>
-                                  <div className="text-xs text-black mt-1">Chủ xe: {car.ChuXe || 'Không rõ'}</div>
-                                  <div className="text-xs text-black mt-1">Hạn phí DAT: <strong className="text-black">{car.HanPhiDAT || '-'}</strong> | Hạn GPXTL: <strong className="text-black">{car.HanGPTL || '-'}</strong></div>
+                                  <div className="text-xs text-slate-600 mt-1 truncate">Chủ xe: {car.ChuXe || 'Không rõ'}</div>
+                                  <div className="text-xs text-slate-500 mt-1">
+                                    <span className="whitespace-nowrap">Hạn DAT: <strong className="text-slate-700 whitespace-nowrap">{car.HanPhiDAT || '-'}</strong></span>
+                                    {" | "}
+                                    <span className="whitespace-nowrap">GPXTL: <strong className="text-slate-700 whitespace-nowrap">{car.HanGPTL || '-'}</strong></span>
+                                  </div>
                                   {isBusy && <div className="text-xs font-semibold text-rose-600 mt-1">Đang bận: {car.ActiveCourseName}</div>}
                                 </div>
                               </div>
@@ -480,9 +500,9 @@ export default function CreateCourseForm() {
                       </div>
                     </div>
                     
-                    <div className="pt-4 border-t border-slate-100 flex justify-end">
+                    <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5">
                       <DialogClose asChild>
-                        <Button className="bg-indigo-600 hover:bg-indigo-700 text-white px-6">
+                        <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg px-6">
                           Xong
                         </Button>
                       </DialogClose>
@@ -492,9 +512,9 @@ export default function CreateCourseForm() {
               )}
             </div>
             
-            <div className="flex gap-6">
-              <div className="flex-1 max-h-[500px] overflow-y-auto pr-2">
-                <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col lg:flex-row gap-6">
+              <div className="flex-1 min-w-0">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {resources.cars
                     .filter(car => car.isCompatible || selectedCars.includes(car.BienSo)) // Show compatible OR explicitly selected ones (from popup)
                     .filter(car => searchCar.trim() === '' || car.BienSo.toLowerCase().includes(searchCar.toLowerCase().trim()))
@@ -514,22 +534,26 @@ export default function CreateCourseForm() {
                         key={car.BienSo}
                         onClick={() => canSelect && toggleCar(car.BienSo)}
                         className={`p-4 border rounded-xl flex items-start gap-3 transition-all ${
-                          !canSelect ? 'bg-slate-50 opacity-50 cursor-not-allowed' :
-                          isSelected ? 'border-indigo-600 bg-indigo-50 shadow-sm' : 
-                          'hover:border-slate-400 cursor-pointer'
+                          !canSelect ? 'bg-slate-50 border-slate-200 opacity-50 cursor-not-allowed' :
+                          isSelected ? 'border-indigo-600 bg-indigo-50/70 shadow-2xs cursor-pointer' : 
+                          'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/60 cursor-pointer'
                         }`}
                       >
-                        <div className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}`}>
+                        <div className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300 bg-white'}`}>
                           {isSelected && <Check className="w-3 h-3" />}
                         </div>
-                        <div className="flex-1">
-                          <div className="font-bold flex items-center gap-2">
-                            <Truck className="w-4 h-4 text-slate-500" />
-                            {car.BienSo} 
-                            <span className="text-xs bg-slate-200 px-2 py-0.5 rounded-full font-medium text-slate-700">{car.HangXe}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-bold flex flex-wrap items-center gap-2 text-slate-900">
+                            <Truck className="w-4 h-4 text-slate-500 shrink-0" />
+                            <span className="whitespace-nowrap">{car.BienSo}</span>
+                            <span className="text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md font-semibold text-slate-700 whitespace-nowrap">{car.HangXe}</span>
                           </div>
-                          <div className="text-sm text-slate-600 mt-1">Chủ xe: {car.ChuXe || 'Không rõ'}</div>
-                          <div className="text-xs text-slate-500 mt-1">Hạn phí DAT: <strong className="text-slate-700">{car.HanPhiDAT || '-'}</strong> | Hạn GPXTL: <strong className="text-slate-700">{car.HanGPTL || '-'}</strong></div>
+                          <div className="text-sm text-slate-600 mt-1 truncate">Chủ xe: {car.ChuXe || 'Không rõ'}</div>
+                          <div className="text-xs text-slate-500 mt-1">
+                            <span className="whitespace-nowrap">Hạn phí DAT: <strong className="text-slate-700 whitespace-nowrap">{car.HanPhiDAT || '-'}</strong></span>
+                            {" | "}
+                            <span className="whitespace-nowrap">Hạn GPXTL: <strong className="text-slate-700 whitespace-nowrap">{car.HanGPTL || '-'}</strong></span>
+                          </div>
                           {isBusy && <div className="text-xs font-semibold text-rose-500 mt-1">Đang bận: {car.ActiveCourseName}</div>}
                           {!canSelect && <div className="text-xs text-slate-500 italic mt-1">Không phù hợp với hạng {formData.Hang}</div>}
                         </div>
@@ -540,16 +564,16 @@ export default function CreateCourseForm() {
               </div>
               
               {/* Sidebar Quota */}
-              <div className="w-64 bg-slate-50 p-4 rounded-xl border border-slate-200 self-start">
+              <div className="w-full lg:w-64 bg-slate-50 p-4 rounded-xl border border-slate-200 self-start shrink-0">
                 <h4 className="font-bold text-slate-700 border-b border-slate-200 pb-2 mb-3">Chỉ tiêu Tuyển sinh</h4>
                 {Object.keys(chuXeQuota).length === 0 ? (
                   <p className="text-sm text-slate-500 italic">Chưa chọn xe nào.</p>
                 ) : (
-                  <ul className="space-y-3">
+                  <ul className="space-y-2.5">
                     {Object.entries(chuXeQuota).map(([chu, maxHv]) => (
-                      <li key={chu} className="flex justify-between items-center text-sm">
-                        <span className="font-medium text-slate-700">{chu}</span>
-                        <span className="bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded-md">
+                      <li key={chu} className="flex justify-between items-center gap-2 text-sm">
+                        <span className="font-medium text-slate-700 truncate">{chu}</span>
+                        <span className="bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded-md whitespace-nowrap text-xs">
                           {maxHv} HS
                         </span>
                       </li>
@@ -572,11 +596,11 @@ export default function CreateCourseForm() {
             </Alert>
             
             <div className="flex flex-wrap items-center gap-2 mb-4">
-              <div className="relative w-72">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-500" />
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   placeholder="Tìm tên giáo viên..."
-                  className="pl-9"
+                  className="pl-9 h-9 bg-white border-slate-200"
                   value={searchTeacher}
                   onChange={e => setSearchTeacher(e.target.value)}
                 />
@@ -594,7 +618,7 @@ export default function CreateCourseForm() {
                   const pool = freeEligible.length >= requiredCount ? freeEligible : allEligible;
                   setSelectedTeachers(pool.slice(0, requiredCount));
                 }}
-                className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold"
+                className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold h-9"
               >
                 Chọn nhanh đủ {requiredCount} GV
               </Button>
@@ -604,56 +628,60 @@ export default function CreateCourseForm() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setSelectedTeachers([])}
-                  className="text-slate-500 hover:text-rose-600"
+                  className="text-slate-500 hover:text-rose-600 h-9"
                 >
                   Bỏ chọn hết
                 </Button>
               )}
             </div>
             
-            <div className="max-h-[500px] overflow-y-auto pr-2">
-              <div className="grid grid-cols-3 gap-3">
-                {resources.teachers
-                  .filter(gv => !isMoto || gv.HangGPLX === 'A' || gv.HangGPLX === 'A1')
-                  .filter(gv => searchTeacher.trim() === '' || gv.HoTen.toLowerCase().includes(searchTeacher.toLowerCase().trim()))
-                  .sort((a, b) => {
-                    if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
-                    if (a.ActiveCourseName && !b.ActiveCourseName) return 1;
-                    return 0;
-                  })
-                  .map(gv => {
-                  const isSelected = selectedTeachers.includes(gv.Id);
-                  const isBusy = !!gv.ActiveCourseName;
-                  
-                  return (
-                    <div 
-                      key={gv.Id}
-                      onClick={() => toggleTeacher(gv.Id)}
-                      className={`p-4 border rounded-xl flex items-start gap-3 transition-all hover:border-slate-400 cursor-pointer ${
-                        isSelected ? 'border-indigo-600 bg-indigo-50 shadow-sm' : ''
-                      }`}
-                    >
-                      <div className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300'}`}>
-                        {isSelected && <Check className="w-3 h-3" />}
-                      </div>
-                      <div className="flex-1">
-                        <div className="font-bold flex items-center gap-2">
-                          <UserCircle2 className="w-4 h-4 text-slate-500" />
-                          {gv.HoTen} 
-                        </div>
-                        <div className="text-xs mt-1 text-slate-600">GPLX: <span className="font-semibold text-slate-800">{gv.HangGPLX || '?'}</span> | Hạn GPLX: <span className="font-semibold text-slate-800">{gv.HanGPLX || '-'}</span></div>
-                        {isBusy && <div className="text-xs font-semibold text-rose-500 mt-1">Đang bận: {gv.ActiveCourseName}</div>}
-                      </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {resources.teachers
+                .filter(gv => !isMoto || gv.HangGPLX === 'A' || gv.HangGPLX === 'A1')
+                .filter(gv => searchTeacher.trim() === '' || gv.HoTen.toLowerCase().includes(searchTeacher.toLowerCase().trim()))
+                .sort((a, b) => {
+                  if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
+                  if (a.ActiveCourseName && !b.ActiveCourseName) return 1;
+                  return 0;
+                })
+                .map(gv => {
+                const isSelected = selectedTeachers.includes(gv.Id);
+                const isBusy = !!gv.ActiveCourseName;
+                
+                return (
+                  <div 
+                    key={gv.Id}
+                    onClick={() => toggleTeacher(gv.Id)}
+                    className={`p-4 border rounded-xl flex items-start gap-3 transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-indigo-600 bg-indigo-50/70 shadow-2xs'
+                        : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50/60'
+                    }`}
+                  >
+                    <div className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300 bg-white'}`}>
+                      {isSelected && <Check className="w-3 h-3" />}
                     </div>
-                  )
-                })}
-              </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold flex items-center gap-2 text-slate-900">
+                        <UserCircle2 className="w-4 h-4 text-slate-500 shrink-0" />
+                        <span className="truncate">{gv.HoTen}</span>
+                      </div>
+                      <div className="text-xs mt-1 text-slate-600">
+                        <span className="whitespace-nowrap">GPLX: <span className="font-semibold text-slate-800 whitespace-nowrap">{gv.HangGPLX || '?'}</span></span>
+                        {" | "}
+                        <span className="whitespace-nowrap">Hạn GPLX: <span className="font-semibold text-slate-800 whitespace-nowrap">{gv.HanGPLX || '-'}</span></span>
+                      </div>
+                      {isBusy && <div className="text-xs font-semibold text-rose-500 mt-1">Đang bận: {gv.ActiveCourseName}</div>}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
         )}
       </CardContent>
 
-      <CardFooter className="bg-slate-50 border-t border-slate-100 p-4 rounded-b-xl flex justify-between">
+      <CardFooter className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-between gap-2.5">
         <Button variant="outline" onClick={() => {
           if (step === 3 && isMoto) setStep(1);
           else if (step > 1) setStep(step - 1);
@@ -663,20 +691,20 @@ export default function CreateCourseForm() {
         </Button>
         
         {step === 1 && (
-          <Button onClick={handleNextStep1} disabled={loading} className="bg-indigo-600 hover:bg-indigo-700">
+          <Button onClick={handleNextStep1} disabled={loading} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg">
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
             {isMoto ? "Tiếp tục (Chọn GV)" : "Tiếp tục (Chọn Xe)"}
           </Button>
         )}
         
         {step === 2 && (
-          <Button onClick={handleNextStep2} className="bg-indigo-600 hover:bg-indigo-700">
+          <Button onClick={handleNextStep2} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg">
             Tiếp tục (Chọn GV)
           </Button>
         )}
 
         {step === 3 && (
-          <Button onClick={handleSubmit} disabled={loading || selectedTeachers.length < requiredCount} className="bg-indigo-600 hover:bg-indigo-700">
+          <Button onClick={handleSubmit} disabled={loading || selectedTeachers.length < requiredCount} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg">
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
             Mở Khóa
           </Button>

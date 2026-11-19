@@ -75,15 +75,19 @@ export default function CarInspectionPage() {
     <div className="w-full min-w-0 space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Form thêm mới */}
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 h-fit">
-          <h2 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-            <Plus className="w-5 h-5 text-amber-600" />
-            Tạo Lịch Kiểm Tra Mới
-          </h2>
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden h-fit">
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70">
+            <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <Plus className="w-5 h-5" />
+              </div>
+              <span>Tạo Lịch Kiểm Tra Mới</span>
+            </h2>
+          </div>
           
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Loại lịch</label>
+          <form onSubmit={handleSubmit} className="p-5 space-y-4">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Loại lịch</label>
               <Input 
                 type="text" 
                 value="Kiểm tra xe"
@@ -92,8 +96,8 @@ export default function CarInspectionPage() {
               />
             </div>
             
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Ngày kiểm tra</label>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Ngày kiểm tra</label>
               <Input 
                 type="date" 
                 value={formData.exam_date}
@@ -101,8 +105,8 @@ export default function CarInspectionPage() {
               />
             </div>
             
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Tên đợt/Nội dung kiểm tra</label>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Tên đợt / Nội dung kiểm tra</label>
               <Input 
                 type="text" 
                 placeholder="VD: Kiểm tra định kỳ tháng 10"
@@ -111,7 +115,7 @@ export default function CarInspectionPage() {
               />
             </div>
             
-            <Button type="submit" disabled={isSubmitting} className="w-full bg-amber-600 hover:bg-amber-700 mt-2">
+            <Button type="submit" disabled={isSubmitting} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg mt-2">
               {isSubmitting ? "Đang lưu..." : "Tạo Lịch Kiểm Tra"}
             </Button>
           </form>
@@ -119,22 +123,24 @@ export default function CarInspectionPage() {
 
         {/* Danh sách */}
         <div className="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="p-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-amber-600" />
-              Danh Sách Lịch Kiểm Tra Xe
+          <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex justify-between items-center gap-2">
+            <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
+                <CalendarDays className="w-5 h-5" />
+              </div>
+              <span>Danh Sách Lịch Kiểm Tra Xe</span>
             </h2>
             <Button onClick={loadData} variant="outline" size="sm">Làm mới</Button>
           </div>
           
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-hidden bg-white">
             <table className="w-full text-sm text-left">
-              <thead className="text-xs text-slate-600 uppercase bg-slate-100">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3">Loại</th>
-                  <th className="px-4 py-3">Ngày kiểm tra</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Loại</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Ngày kiểm tra</th>
                   <th className="px-4 py-3">Nội dung</th>
-                  <th className="px-4 py-3 text-center">Thao tác</th>
+                  <th className="px-4 py-3 text-center whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -144,16 +150,16 @@ export default function CarInspectionPage() {
                   <tr><td colSpan={4} className="text-center py-8 text-slate-500">Chưa có lịch kiểm tra nào</td></tr>
                 ) : (
                   schedules.map((sc) => (
-                    <tr key={sc.id} className="hover:bg-slate-50/50">
-                      <td className="px-4 py-3 font-medium">
-                        <span className="px-2 py-1 rounded-md text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200">
+                    <tr key={sc.id} className="hover:bg-indigo-50/25 transition-colors">
+                      <td className="px-4 py-3 font-medium whitespace-nowrap">
+                        <span className="px-2 py-1 rounded-md text-xs font-bold bg-amber-100 text-amber-700 border border-amber-200 whitespace-nowrap">
                           Kiểm tra xe
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-semibold text-slate-800">{formatDate(sc.exam_date)}</td>
+                      <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">{formatDate(sc.exam_date)}</td>
                       <td className="px-4 py-3 text-slate-700">{sc.title}</td>
-                      <td className="px-4 py-3 text-center">
-                        <Button variant="ghost" size="sm" onClick={() => handleDelete(sc.id)} className="text-red-500 hover:text-red-700 hover:bg-red-50">
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
+                        <Button variant="ghost" size="sm" onClick={() => handleDelete(sc.id)} className="text-rose-600 hover:text-rose-700 hover:bg-rose-50">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </td>

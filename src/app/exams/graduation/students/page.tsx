@@ -2,10 +2,8 @@ import { GraduationStudentsTab } from "@/components/exams/graduation/GraduationS
 
 export default function GraduationStudentsPage() {
   return (
-    <div className="w-full min-w-0 space-y-6">
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <GraduationStudentsTab />
-      </div>
+    <div className="w-full min-w-0">
+      <GraduationStudentsTab />
     </div>
   );
 }

@@ -12,13 +12,18 @@ export async function getTestingStudents(scheduleId?: string) {
         s.cccd, s.stt, s.sbd, s.name, s.dob, s.school, s.hang, s.pet, s.exam_date,
         s.qr_lt, s.qr_hinh, s.qr_duong, s.qr_gplx,
         s.score_lt, s.score_hinh, s.score_duong, s.kq_final,
-        s.result_lt, s.result_hinh, s.result_duong,
-        s.gv, s.ndsh, s.ma_dk,
+        s.result_lt, s.result_hinh, s.result_duong, s.score_time,
+        s.gv, s.ndsh, s.ghep, s.note, s.ma_dk,
         s.is_health_check, s.is_profile_valid,
         g.exam_date as tn_exam_date,
         g.kq_final as tn_kq_final
       FROM students s
-      LEFT JOIN graduation_students g ON LTRIM(RTRIM(s.cccd)) = LTRIM(RTRIM(g.cccd))
+      OUTER APPLY (
+        SELECT TOP 1 g.exam_date, g.kq_final
+        FROM graduation_students g
+        WHERE LTRIM(RTRIM(g.cccd)) = LTRIM(RTRIM(s.cccd))
+        ORDER BY g.exam_date DESC
+      ) g
     `;
     
     let request = pool.request();
@@ -380,6 +385,108 @@ export async function updateTestingCheck(cccd: string, field: 'is_health_check' 
     return { success: true };
   } catch (error: any) {
     console.error(`Lỗi cập nhật ${field}:`, error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function importTestingExcelRows(rows: any[], defaultExamDate?: string) {
+  try {
+    const pool = await getDbConnection("DP_SH_System");
+    let inserted = 0;
+    let updated = 0;
+
+    const cleanCccd = (val: any) => {
+      if (val == null) return "";
+      let s = String(val).trim().replace(/^'/, "").replace(/\.0$/, "").replace(/\s+/g, "");
+      if (s && /^\d+$/.test(s) && (s.length === 9 || s.length === 11)) {
+        s = "0" + s;
+      }
+      return s;
+    };
+
+    for (const row of rows) {
+      const cccd = cleanCccd(row.cccd);
+      if (!cccd) continue;
+
+      const checkReq = pool.request();
+      checkReq.input("cccd", sql.VarChar, cccd);
+      const checkRes = await checkReq.query(`
+        SELECT TOP 1 cccd FROM students WHERE LTRIM(RTRIM(cccd)) = @cccd
+      `);
+
+      const stt = row.stt != null ? String(row.stt).trim() : "";
+      const sbd = row.sbd != null ? String(row.sbd).trim() : "";
+      const name = row.name != null ? String(row.name).trim() : "";
+      const dob = row.dob != null ? String(row.dob).trim() : "";
+      const school = row.school != null ? String(row.school).trim() : "";
+      const hang = row.hang != null ? String(row.hang).trim() : "";
+      const ndsh = row.ndsh != null ? String(row.ndsh).trim() : "";
+      const gv = row.gv != null ? String(row.gv).trim() : "";
+      const ghep = row.ghep != null ? String(row.ghep).trim() : "";
+      const pet = row.pet != null ? String(row.pet).trim() : "";
+      const note = row.note != null ? String(row.note).trim() : "";
+      const ma_dk = row.ma_dk != null ? String(row.ma_dk).trim() : "";
+      const exam_date = (row.exam_date != null ? String(row.exam_date).trim() : "") || defaultExamDate || "";
+
+      if (checkRes.recordset.length > 0) {
+        const req = pool.request();
+        req.input("cccd", sql.VarChar, cccd);
+        const sets: string[] = [];
+        const addField = (col: string, val: string, type: any) => {
+          if (val !== "") {
+            req.input(col, type, val);
+            sets.push(`${col} = @${col}`);
+          }
+        };
+        addField("stt", stt, sql.VarChar);
+        addField("sbd", sbd, sql.VarChar);
+        addField("name", name, sql.NVarChar);
+        addField("dob", dob, sql.VarChar);
+        addField("school", school, sql.NVarChar);
+        addField("hang", hang, sql.VarChar);
+        addField("ndsh", ndsh, sql.NVarChar);
+        addField("gv", gv, sql.NVarChar);
+        addField("ghep", ghep, sql.NVarChar);
+        addField("pet", pet, sql.VarChar);
+        addField("note", note, sql.NVarChar);
+        addField("ma_dk", ma_dk, sql.VarChar);
+        addField("exam_date", exam_date, sql.NVarChar);
+
+        if (sets.length > 0) {
+          await req.query(`UPDATE students SET ${sets.join(", ")} WHERE LTRIM(RTRIM(cccd)) = @cccd`);
+          updated++;
+        }
+      } else {
+        const req = pool.request();
+        req.input("cccd", sql.VarChar, cccd);
+        req.input("stt", sql.VarChar, stt);
+        req.input("sbd", sql.VarChar, sbd);
+        req.input("name", sql.NVarChar, name);
+        req.input("dob", sql.VarChar, dob);
+        req.input("school", sql.NVarChar, school);
+        req.input("hang", sql.VarChar, hang);
+        req.input("ndsh", sql.NVarChar, ndsh);
+        req.input("gv", sql.NVarChar, gv);
+        req.input("ghep", sql.NVarChar, ghep);
+        req.input("pet", sql.VarChar, pet);
+        req.input("note", sql.NVarChar, note);
+        req.input("ma_dk", sql.VarChar, ma_dk);
+        req.input("exam_date", sql.NVarChar, exam_date);
+
+        await req.query(`
+          INSERT INTO students (cccd, stt, sbd, name, dob, school, hang, ndsh, gv, ghep, pet, note, ma_dk, exam_date)
+          VALUES (@cccd, @stt, @sbd, @name, @dob, @school, @hang, @ndsh, @gv, @ghep, @pet, @note, @ma_dk, @exam_date)
+        `);
+        inserted++;
+      }
+    }
+
+    return {
+      success: true,
+      message: `Đã xử lý file Excel: thêm mới ${inserted}, cập nhật ${updated} học viên.`,
+    };
+  } catch (error: any) {
+    console.error("Lỗi import danh sách SBD/dự thi từ Excel:", error);
     return { success: false, error: error.message };
   }
 }
