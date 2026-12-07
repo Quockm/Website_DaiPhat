@@ -39,28 +39,9 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
   return (
     <div className="w-full">
       <Card className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <CardHeader className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200 flex flex-col xl:flex-row gap-3 items-start xl:items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
-              <GraduationCap className="h-4 w-4" />
-            </div>
-            <h2 className="text-lg font-extrabold text-slate-900">
-              Danh sách Khóa Chờ Nhập Hồ Sơ ({filtered.length})
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input 
-                type="text"
-                placeholder="Tìm theo mã khóa, tên khóa..." 
-                className="w-full h-9 pl-9 pr-4 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <div className="inline-flex flex-wrap gap-1 bg-slate-200/70 p-1 rounded-xl max-w-full">
+        <CardHeader className="p-3.5 sm:p-4 bg-white border-b border-slate-200/80 flex flex-col xl:flex-row gap-3 items-start xl:items-center justify-between">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
               {[
                 { key: "ALL", label: "Tất cả", count: initialCourses.length },
                 { key: "Đại Phát", label: "Đại Phát", count: initialCourses.filter(c => c.trungTam === "Đại Phát").length },
@@ -70,21 +51,37 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
                   key={tab.key}
                   type="button"
                   onClick={() => setTrungTamFilter(tab.key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer tabular-nums ${
                     trungTamFilter === tab.key
-                      ? "bg-indigo-600 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold leading-none ${trungTamFilter === tab.key ? "bg-indigo-500 text-white" : "bg-slate-300/60 text-slate-700"}`}>
+                  <span className={`text-[11px] font-bold ${trungTamFilter === tab.key ? "text-indigo-600" : "text-slate-400"}`}>
                     {tab.count}
                   </span>
                 </button>
               ))}
             </div>
+            <span className="text-xs text-slate-400 hidden sm:inline tabular-nums">
+              Hiển thị {filtered.length} khóa đang mở tuyển sinh
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto">
+            <div className="relative w-full sm:w-60">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Tìm mã hoặc tên khóa..."
+                className="w-full h-9 pl-9 pr-3 border border-slate-200/90 rounded-lg bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
             <Select value={hangFilter} onValueChange={setHangFilter}>
-              <SelectTrigger className="w-full sm:w-40 h-9 bg-white border-slate-200">
+              <SelectTrigger className="w-full sm:w-36 h-9 bg-white border-slate-200/90">
                 <SelectValue placeholder="Hạng xe" />
               </SelectTrigger>
               <SelectContent>
@@ -102,9 +99,9 @@ export default function AdmissionsListClient({ initialCourses }: { initialCourse
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto overflow-y-hidden bg-white">
+          <div className="max-h-[72dvh] overflow-auto bg-white">
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
                 <tr>
                   <th className="px-4 py-3 whitespace-nowrap">Mã Khóa</th>
                   <th className="px-4 py-3 whitespace-nowrap">Trung Tâm</th>

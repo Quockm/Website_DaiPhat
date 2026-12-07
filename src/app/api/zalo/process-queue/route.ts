@@ -1,35 +1,44 @@
-﻿import { NextResponse } from 'next/server';
-import sql from 'mssql';
-import { getDbConnection } from '@/lib/db';
+import { NextResponse } from "next/server";
+import crypto from "crypto";
+import sql from "mssql";
+import { getDbConnection } from "@/lib/db";
+import {
+  getValidZaloAccessToken,
+  refreshZaloToken,
+  buildSanitizedTemplateData,
+} from "@/actions/zalo";
 
 /**
  * GET /api/zalo/process-queue
  *
- * Xử lý hàng đợi ZNS đến hạn. Được gọi bởi zalo_worker.js mỗi phút.
- * - Tìm các item trong ZaloZNS_Queue có Status='Pending' và ScheduledTime <= NOW()
- * - Gửi tin nhắn ZNS qua Zalo API
+ * Xử lý hàng đợi ZNS đến hạn (dùng chung cho Ô tô GĐ2, Nhắc lịch thi TN/SH hẹn trước 1-3 ngày, Thông báo trúng tuyển hẹn giờ):
+ * - Tự động kiểm tra và làm mới Access Token bằng Refresh Token khi hết hạn 25 giờ
+ * - Đọc đúng TemplateID & PayloadJson (đầy đủ ngay_bat_dau, ngay_ket_thuc, cccd...)
  * - Cập nhật trạng thái Sent/Failed và ghi log vào ZaloZNS_History
  */
 export async function GET(request: Request) {
-  // Bảo mật: kiểm tra header secret từ worker
-  const authHeader = request.headers.get('x-worker-secret');
-  const workerSecret = process.env.WORKER_SECRET;
+  const authHeader = request.headers.get("x-worker-secret") || "";
+  const workerSecret = process.env.WORKER_SECRET || "";
 
-  if (!workerSecret || authHeader !== workerSecret) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const isValidSecret =
+    workerSecret.length > 0 &&
+    authHeader.length === workerSecret.length &&
+    crypto.timingSafeEqual(Buffer.from(authHeader), Buffer.from(workerSecret));
+
+  if (!isValidSecret) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   try {
-    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
 
-    // 1. Lấy danh sách item đến hạn
     const dueItemsResult = await pool.request().query(`
       SELECT
         ID, StudentName, CCCD, Phone, CourseName, CourseType, Stage,
-        ScheduledTime, Status, CreatedAt
+        ScheduledTime, Status, TemplateID, CampaignType, TeacherName, PayloadJson
       FROM ZaloZNS_Queue
       WHERE Status = 'Pending'
-        AND ScheduledTime <= DATEADD(hour, 7, GETUTCDATE())
+        AND ScheduledTime <= GETDATE()
       ORDER BY ScheduledTime ASC
     `);
 
@@ -38,121 +47,189 @@ export async function GET(request: Request) {
     if (dueItems.length === 0) {
       return NextResponse.json({
         success: true,
-        message: 'Không có tin nhắn nào trong hàng đợi cần gửi.',
+        message: "Không có tin nhắn nào trong hàng đợi cần gửi.",
         processed: 0,
       });
     }
 
-    // 2. Lấy cấu hình Zalo
     const configResult = await pool.request().query(`
-      SELECT TOP 1 AccessToken, TemplateID_Oto_Stage2
+      SELECT TOP 1 TemplateID_Oto_Stage2
       FROM ZaloZNS_Config
+      ORDER BY ID ASC
     `);
-
     const config = configResult.recordset[0];
 
-    if (!config || !config.AccessToken) {
-      return NextResponse.json({
-        success: false,
-        error: 'Chưa cấu hình Zalo Access Token.',
-        processed: 0,
-      }, { status: 500 });
+    const tokenState = await getValidZaloAccessToken();
+    if (!tokenState.token) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            tokenState.error ||
+            "Chưa cấu hình hoặc không thể làm mới Zalo Access Token.",
+          processed: 0,
+        },
+        { status: 500 }
+      );
     }
 
+    let activeToken = tokenState.token;
     const results = { sent: 0, failed: 0, errors: [] as string[] };
 
-    // 3. Xử lý từng item
     for (const item of dueItems) {
       try {
-        // Chuẩn hóa số điện thoại
-        let phone = (item.Phone || '').replace(/\D/g, '');
-        if (phone.startsWith('0')) {
-          phone = '84' + phone.substring(1);
+        let phone = (item.Phone || "").replace(/\D/g, "");
+        if (phone.startsWith("0")) {
+          phone = "84" + phone.substring(1);
         }
 
         if (!phone || phone.length < 10) {
           throw new Error(`Số điện thoại không hợp lệ: ${item.Phone}`);
         }
 
-        // Dữ liệu template giai đoạn 2 (OTO)
-        const templateData = {
-          student_name: item.StudentName || '',
-          course_name: item.CourseName || '',
-          course_type: item.CourseType || '',
+        const tplId = String(
+          item.TemplateID || config?.TemplateID_Oto_Stage2 || "591528"
+        ).trim();
+
+        let rawData: Record<string, any> = {
+          ten_hoc_vien: item.StudentName || "",
+          cccd: item.CCCD || "",
+          hang: item.CourseType || "",
+          ten_khoa_hoc: item.CourseName || "",
         };
 
-        // Gửi ZNS
-        const zaloRes = await fetch('https://business.openapi.zalo.me/message/template', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'access_token': config.AccessToken,
-          },
-          body: JSON.stringify({
-            phone,
-            template_id: config.TemplateID_Oto_Stage2,
-            template_data: templateData,
-          }),
-        });
+        if (item.PayloadJson) {
+          try {
+            const parsed = JSON.parse(item.PayloadJson);
+            rawData = { ...rawData, ...parsed };
+          } catch {
+            // giữ rawData cơ bản
+          }
+        }
 
-        const zaloData = await zaloRes.json();
+        const templateData = await buildSanitizedTemplateData(tplId, rawData);
+        const zaloBody = {
+          phone,
+          template_id: tplId,
+          template_data: templateData,
+        };
+
+        let zaloRes = await fetch(
+          "https://business.openapi.zalo.me/message/template",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              access_token: activeToken,
+            },
+            body: JSON.stringify(zaloBody),
+          }
+        );
+
+        let zaloData = await zaloRes.json();
+
+        if (zaloData.error === -216 || zaloData.error === -124) {
+          const refreshed = await refreshZaloToken();
+          if (refreshed.success && refreshed.accessToken) {
+            activeToken = refreshed.accessToken;
+            zaloRes = await fetch(
+              "https://business.openapi.zalo.me/message/template",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  access_token: activeToken,
+                },
+                body: JSON.stringify(zaloBody),
+              }
+            );
+            zaloData = await zaloRes.json();
+          }
+        }
+
         const isSuccess = zaloData.error === 0;
         const statusMsg = isSuccess
-          ? 'Sent'
-          : `Failed: ${zaloData.error} - ${zaloData.message || 'Unknown error'}`;
+          ? "Thành công"
+          : `Mã lỗi ${zaloData.error}: ${zaloData.message || "Không xác định"}`;
 
-        // 4. Cập nhật trạng thái trong hàng đợi
-        await pool.request()
-          .input('ID', sql.Int, item.ID)
-          .input('Status', sql.NVarChar, isSuccess ? 'Sent' : 'Failed')
+        await pool
+          .request()
+          .input("ID", sql.Int, item.ID)
+          .input("Status", sql.NVarChar(50), isSuccess ? "Sent" : "Failed")
+          .input("ErrorDetail", sql.NVarChar(sql.MAX), isSuccess ? null : statusMsg)
           .query(`
             UPDATE ZaloZNS_Queue
-            SET Status = @Status, UpdatedAt = DATEADD(hour, 7, GETUTCDATE())
+            SET Status = @Status,
+                ErrorDetail = @ErrorDetail,
+                UpdatedAt = GETDATE()
             WHERE ID = @ID
           `);
 
-        // 5. Ghi log vào lịch sử
-        await pool.request()
-          .input('CampaignType', sql.NVarChar, 'OTO')
-          .input('StudentName', sql.NVarChar, item.StudentName || '')
-          .input('CCCD', sql.NVarChar, item.CCCD || '')
-          .input('Phone', sql.NVarChar, item.Phone || '')
-          .input('CourseName', sql.NVarChar, item.CourseName || '')
-          .input('Status', sql.NVarChar, isSuccess ? 'Thành công' : 'Thất bại')
-          .input('ErrorDetail', sql.NVarChar, statusMsg)
-          .input('TemplateID', sql.NVarChar, config.TemplateID_Oto_Stage2 || '')
+        await pool
+          .request()
+          .input(
+            "CampaignType",
+            sql.NVarChar(50),
+            item.CampaignType || "OTO_GD2"
+          )
+          .input("StudentName", sql.NVarChar(255), item.StudentName || "")
+          .input("CCCD", sql.NVarChar(50), item.CCCD || "")
+          .input("Phone", sql.NVarChar(50), item.Phone || "")
+          .input("CourseName", sql.NVarChar(255), item.CourseName || "")
+          .input(
+            "Status",
+            sql.NVarChar(50),
+            isSuccess ? "Thành công" : "Thất bại"
+          )
+          .input("ErrorDetail", sql.NVarChar(sql.MAX), statusMsg)
+          .input("TemplateID", sql.NVarChar(50), tplId)
+          .input("TeacherName", sql.NVarChar(255), item.TeacherName || "")
+          .input(
+            "PayloadJson",
+            sql.NVarChar(sql.MAX),
+            JSON.stringify(zaloBody)
+          )
           .query(`
             INSERT INTO ZaloZNS_History
-            (CampaignType, StudentName, CCCD, Phone, CourseName, SentTime, Status, ErrorDetail, TemplateID, TeacherName)
-            VALUES (@CampaignType, @StudentName, @CCCD, @Phone, @CourseName, DATEADD(hour, 7, GETUTCDATE()), @Status, @ErrorDetail, @TemplateID, N'')
+            (CampaignType, StudentName, CCCD, Phone, CourseName, SentTime, Status, ErrorDetail, TemplateID, TeacherName, PayloadJson)
+            VALUES (@CampaignType, @StudentName, @CCCD, @Phone, @CourseName, GETDATE(), @Status, @ErrorDetail, @TemplateID, @TeacherName, @PayloadJson)
           `);
 
         if (isSuccess) {
           results.sent++;
         } else {
           results.failed++;
-          results.errors.push(`ID ${item.ID} (${item.StudentName}): ${statusMsg}`);
+          results.errors.push(
+            `ID ${item.ID} (${item.StudentName}): ${statusMsg}`
+          );
         }
-
       } catch (itemErr: any) {
-        console.error(`[ZaloWorker] Error processing queue item ID ${item.ID}:`, itemErr);
+        console.error(
+          `[ZaloWorker] Error processing queue item ID ${item.ID}:`,
+          itemErr
+        );
         results.failed++;
-        results.errors.push(`ID ${item.ID} (${item.StudentName}): ${itemErr.message}`);
+        results.errors.push(
+          `ID ${item.ID} (${item.StudentName}): ${itemErr.message}`
+        );
 
-        // Đánh dấu Failed
         try {
-          await pool.request()
-            .input('ID', sql.Int, item.ID)
+          await pool
+            .request()
+            .input("ID", sql.Int, item.ID)
+            .input("ErrorDetail", sql.NVarChar(sql.MAX), itemErr.message)
             .query(`
               UPDATE ZaloZNS_Queue
-              SET Status = 'Failed', UpdatedAt = DATEADD(hour, 7, GETUTCDATE())
+              SET Status = 'Failed',
+                  ErrorDetail = @ErrorDetail,
+                  UpdatedAt = GETDATE()
               WHERE ID = @ID
             `);
-        } catch (_) { /* bỏ qua */ }
+        } catch (_) {
+          /* bỏ qua */
+        }
       }
     }
-
-    console.log(`[ZaloWorker] Processed ${dueItems.length} items: ${results.sent} sent, ${results.failed} failed`);
 
     return NextResponse.json({
       success: true,
@@ -162,9 +239,11 @@ export async function GET(request: Request) {
       failed: results.failed,
       errors: results.errors.length > 0 ? results.errors : undefined,
     });
-
   } catch (err: any) {
-    console.error('[ZaloWorker] Fatal error in process-queue API:', err);
-    return NextResponse.json({ success: false, error: 'Lỗi xử lý hàng đợi ZNS.' }, { status: 500 });
+    console.error("[ZaloWorker] Fatal error in process-queue API:", err);
+    return NextResponse.json(
+      { success: false, error: "Lỗi xử lý hàng đợi ZNS." },
+      { status: 500 }
+    );
   }
 }

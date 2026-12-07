@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { CalendarDays, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Plus, Trash2, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getExamSchedules, addExamSchedule, deleteExamSchedule } from "@/actions/exam-schedules.actions";
@@ -9,7 +10,7 @@ import { getExamSchedules, addExamSchedule, deleteExamSchedule } from "@/actions
 export default function ExamSchedulePage() {
   const [schedules, setSchedules] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   const [formData, setFormData] = useState({
     type: "TN",
     exam_date: "",
@@ -21,7 +22,7 @@ export default function ExamSchedulePage() {
 
   const loadData = async () => {
     setLoading(true);
-    const res = await getExamSchedules();
+    const res = await getExamSchedules(["TN", "SH"]);
     if (res.success && res.data) {
       setSchedules(res.data);
     } else {
@@ -40,13 +41,13 @@ export default function ExamSchedulePage() {
       alert("Vui lòng nhập đủ Ngày thi và Tên kỳ thi");
       return;
     }
-    
+
     setIsSubmitting(true);
     const res = await addExamSchedule(
-      formData.type, 
-      formData.exam_date, 
-      formData.title, 
-      formData.location, 
+      formData.type,
+      formData.exam_date,
+      formData.title,
+      formData.location,
       formData.student_count ? parseInt(formData.student_count) : undefined
     );
     if (res.success) {
@@ -91,61 +92,61 @@ export default function ExamSchedulePage() {
               <span>Tạo Lịch Thi Mới</span>
             </h2>
           </div>
-          
+
           <form onSubmit={handleSubmit} className="p-5 space-y-4">
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Loại kỳ thi</label>
-              <select 
+              <select
                 className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 value={formData.type}
-                onChange={(e) => setFormData({...formData, type: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, type: e.target.value })}
               >
                 <option value="TN">Thi Tốt Nghiệp</option>
                 <option value="SH">Thi Sát Hạch</option>
               </select>
             </div>
-            
+
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Ngày thi <span className="text-rose-500">*</span></label>
-              <Input 
-                type="date" 
+              <Input
+                type="date"
                 value={formData.exam_date}
-                onChange={(e) => setFormData({...formData, exam_date: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, exam_date: e.target.value })}
                 required
               />
             </div>
-            
+
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Tên / Ghi chú kỳ thi <span className="text-rose-500">*</span></label>
-              <Input 
-                type="text" 
+              <Input
+                type="text"
                 placeholder="VD: Kỳ thi Sát hạch Oto Khóa 120"
                 value={formData.title}
-                onChange={(e) => setFormData({...formData, title: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 required
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Sân Thi</label>
-              <Input 
-                type="text" 
+              <Input
+                type="text"
                 placeholder="VD: Sân Đại Phát"
                 value={formData.location}
-                onChange={(e) => setFormData({...formData, location: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Số lượng học viên dự kiến</label>
-              <Input 
-                type="number" 
+              <Input
+                type="number"
                 placeholder="VD: 150"
                 value={formData.student_count}
-                onChange={(e) => setFormData({...formData, student_count: e.target.value})}
+                onChange={(e) => setFormData({ ...formData, student_count: e.target.value })}
               />
             </div>
-            
+
             <Button type="submit" disabled={isSubmitting} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg mt-2">
               {isSubmitting ? "Đang lưu..." : "Tạo Lịch Thi"}
             </Button>
@@ -161,12 +162,21 @@ export default function ExamSchedulePage() {
               </div>
               <span>Danh Sách Lịch Thi</span>
             </h2>
-            <Button onClick={loadData} variant="outline" size="sm">Làm mới</Button>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/zalo-oa/exam-reminder"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition-colors"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                Gửi nhắc lịch thi ZNS
+              </Link>
+              <Button onClick={loadData} variant="outline" size="sm">Làm mới</Button>
+            </div>
           </div>
-          
-          <div className="overflow-x-auto overflow-y-hidden bg-white">
+
+          <div className="max-h-[70dvh] overflow-auto bg-white">
             <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
                 <tr>
                   <th className="px-4 py-3 whitespace-nowrap">Loại</th>
                   <th className="px-4 py-3 whitespace-nowrap">Ngày thi</th>

@@ -2,7 +2,9 @@
 
 import sql from 'mssql';
 import { getDbConnection } from '@/lib/db';
+import { requireModulePermission } from '@/lib/auth';
 import { revalidatePath } from "next/cache";
+import { toDmyDash } from '@/lib/date-utils';
 
 export type TeacherData = {
   NoiDKKCB?: string;
@@ -290,14 +292,14 @@ export async function updateTeacher(id: number, data: Partial<TeacherData>) {
     
     let setClauses: string[] = [];
     if (data.HoTen !== undefined) { setClauses.push("HoTen = @HoTen"); request.input('HoTen', sql.NVarChar, data.HoTen); }
-    if (data.NgaySinh !== undefined) { setClauses.push("NgaySinh = @NgaySinh"); request.input('NgaySinh', sql.NVarChar, data.NgaySinh); }
+    if (data.NgaySinh !== undefined) { setClauses.push("NgaySinh = @NgaySinh"); request.input('NgaySinh', sql.NVarChar, data.NgaySinh ? toDmyDash(data.NgaySinh) : null); }
     if (data.CCCD !== undefined) { setClauses.push("CCCD = @CCCD"); request.input('CCCD', sql.NVarChar, data.CCCD); }
     if (data.TrinhDo !== undefined) { setClauses.push("TrinhDo = @TrinhDo"); request.input('TrinhDo', sql.NVarChar, data.TrinhDo); }
     if (data.HangGPLX !== undefined) { setClauses.push("HangGPLX = @HangGPLX"); request.input('HangGPLX', sql.NVarChar, data.HangGPLX); }
     if (data.HangGVTH !== undefined) { setClauses.push("HangGVTH = @HangGVTH"); request.input('HangGVTH', sql.NVarChar, data.HangGVTH); }
     if (data.SDT !== undefined) { setClauses.push("SDT = @SDT"); request.input('SDT', sql.NVarChar, data.SDT); }
     if (data.NguoiPhuTrach !== undefined) { setClauses.push("NguoiPhuTrach = @NguoiPhuTrach"); request.input('NguoiPhuTrach', sql.NVarChar, data.NguoiPhuTrach); }
-    if (data.HanGPLX !== undefined) { setClauses.push("HanGPLX = @HanGPLX"); request.input('HanGPLX', sql.NVarChar, data.HanGPLX); }
+    if (data.HanGPLX !== undefined) { setClauses.push("HanGPLX = @HanGPLX"); request.input('HanGPLX', sql.NVarChar, data.HanGPLX ? toDmyDash(data.HanGPLX) : null); }
     if (data.TrungTam !== undefined) { setClauses.push("TrungTam = @TrungTam"); request.input('TrungTam', sql.NVarChar, data.TrungTam); }
     if (data.BanGiaoCCCD !== undefined) { setClauses.push("BanGiaoCCCD = @BanGiaoCCCD"); request.input('BanGiaoCCCD', sql.Bit, data.BanGiaoCCCD); }
     if (data.BanGiaoGPLX !== undefined) { setClauses.push("BanGiaoGPLX = @BanGiaoGPLX"); request.input('BanGiaoGPLX', sql.Bit, data.BanGiaoGPLX); }
@@ -305,7 +307,7 @@ export async function updateTeacher(id: number, data: Partial<TeacherData>) {
     if (data.BanGiaoNVSP !== undefined) { setClauses.push("BanGiaoNVSP = @BanGiaoNVSP"); request.input('BanGiaoNVSP', sql.Bit, data.BanGiaoNVSP); }
     if (data.BanGiaoGVTH !== undefined) { setClauses.push("BanGiaoGVTH = @BanGiaoGVTH"); request.input('BanGiaoGVTH', sql.Bit, data.BanGiaoGVTH); }
     if (data.TrangThaiBanGiaoGV !== undefined) { setClauses.push("TrangThaiBanGiaoGV = @TrangThaiBanGiaoGV"); request.input('TrangThaiBanGiaoGV', sql.NVarChar, data.TrangThaiBanGiaoGV); }
-    if (data.NgayBanGiaoGV !== undefined) { setClauses.push("NgayBanGiaoGV = @NgayBanGiaoGV"); request.input('NgayBanGiaoGV', sql.NVarChar, data.NgayBanGiaoGV); }
+    if (data.NgayBanGiaoGV !== undefined) { setClauses.push("NgayBanGiaoGV = @NgayBanGiaoGV"); request.input('NgayBanGiaoGV', sql.NVarChar, data.NgayBanGiaoGV ? toDmyDash(data.NgayBanGiaoGV) : null); }
     if (data.NhanSuXacNhanGV !== undefined) { setClauses.push("NhanSuXacNhanGV = @NhanSuXacNhanGV"); request.input('NhanSuXacNhanGV', sql.Bit, data.NhanSuXacNhanGV); }
     
     if (data.DonXinViec_HR !== undefined) { setClauses.push("DonXinViec_HR = @DonXinViec_HR"); request.input('DonXinViec_HR', sql.Bit, data.DonXinViec_HR); }
@@ -316,21 +318,21 @@ export async function updateTeacher(id: number, data: Partial<TeacherData>) {
 
     // New HR & Training fields
     if (data.NhomGiaoVien !== undefined) { setClauses.push("NhomGiaoVien = @NhomGiaoVien"); request.input('NhomGiaoVien', sql.NVarChar, data.NhomGiaoVien); }
-    if (data.HanCCCD !== undefined) { setClauses.push("HanCCCD = @HanCCCD"); request.input('HanCCCD', sql.NVarChar, data.HanCCCD); }
+    if (data.HanCCCD !== undefined) { setClauses.push("HanCCCD = @HanCCCD"); request.input('HanCCCD', sql.NVarChar, data.HanCCCD ? toDmyDash(data.HanCCCD) : null); }
     if (data.TinhTrangHanCCCD !== undefined) { setClauses.push("TinhTrangHanCCCD = @TinhTrangHanCCCD"); request.input('TinhTrangHanCCCD', sql.NVarChar, data.TinhTrangHanCCCD); }
     if (data.HinhThucTuyenDung !== undefined) { setClauses.push("HinhThucTuyenDung = @HinhThucTuyenDung"); request.input('HinhThucTuyenDung', sql.NVarChar, data.HinhThucTuyenDung); }
     if (data.LoaiHopDong !== undefined) { setClauses.push("LoaiHopDong = @LoaiHopDong"); request.input('LoaiHopDong', sql.NVarChar, data.LoaiHopDong); }
     if (data.SoHopDong !== undefined) { setClauses.push("SoHopDong = @SoHopDong"); request.input('SoHopDong', sql.NVarChar, data.SoHopDong); }
-    if (data.NgayBaoTangBHXH !== undefined) { setClauses.push("NgayBaoTangBHXH = @NgayBaoTangBHXH"); request.input('NgayBaoTangBHXH', sql.NVarChar, data.NgayBaoTangBHXH); }
+    if (data.NgayBaoTangBHXH !== undefined) { setClauses.push("NgayBaoTangBHXH = @NgayBaoTangBHXH"); request.input('NgayBaoTangBHXH', sql.NVarChar, data.NgayBaoTangBHXH ? toDmyDash(data.NgayBaoTangBHXH) : null); }
     if (data.SoBHXH !== undefined) { setClauses.push("SoBHXH = @SoBHXH"); request.input('SoBHXH', sql.NVarChar, data.SoBHXH); }
     if (data.TrinhDoVanHoa !== undefined) { setClauses.push("TrinhDoVanHoa = @TrinhDoVanHoa"); request.input('TrinhDoVanHoa', sql.NVarChar, data.TrinhDoVanHoa); }
     if (data.TrinhDoChuyenMon !== undefined) { setClauses.push("TrinhDoChuyenMon = @TrinhDoChuyenMon"); request.input('TrinhDoChuyenMon', sql.NVarChar, data.TrinhDoChuyenMon); }
     if (data.TrinhDoSuPham !== undefined) { setClauses.push("TrinhDoSuPham = @TrinhDoSuPham"); request.input('TrinhDoSuPham', sql.NVarChar, data.TrinhDoSuPham); }
     if (data.BacNVSP !== undefined) { setClauses.push("BacNVSP = @BacNVSP"); request.input('BacNVSP', sql.NVarChar, data.BacNVSP); }
-    if (data.NgayTrungTuyenGPLX !== undefined) { setClauses.push("NgayTrungTuyenGPLX = @NgayTrungTuyenGPLX"); request.input('NgayTrungTuyenGPLX', sql.NVarChar, data.NgayTrungTuyenGPLX); }
+    if (data.NgayTrungTuyenGPLX !== undefined) { setClauses.push("NgayTrungTuyenGPLX = @NgayTrungTuyenGPLX"); request.input('NgayTrungTuyenGPLX', sql.NVarChar, data.NgayTrungTuyenGPLX ? toDmyDash(data.NgayTrungTuyenGPLX) : null); }
     if (data.TinhTrangHanGPLX !== undefined) { setClauses.push("TinhTrangHanGPLX = @TinhTrangHanGPLX"); request.input('TinhTrangHanGPLX', sql.NVarChar, data.TinhTrangHanGPLX); }
     if (data.HangGiaoVien !== undefined) { setClauses.push("HangGiaoVien = @HangGiaoVien"); request.input('HangGiaoVien', sql.NVarChar, data.HangGiaoVien); }
-    if (data.HanSucKhoe !== undefined) { setClauses.push("HanSucKhoe = @HanSucKhoe"); request.input('HanSucKhoe', sql.NVarChar, data.HanSucKhoe); }
+    if (data.HanSucKhoe !== undefined) { setClauses.push("HanSucKhoe = @HanSucKhoe"); request.input('HanSucKhoe', sql.NVarChar, data.HanSucKhoe ? toDmyDash(data.HanSucKhoe) : null); }
     if (data.TrangThaiBHXH !== undefined) { setClauses.push("TrangThaiBHXH = @TrangThaiBHXH"); request.input('TrangThaiBHXH', sql.NVarChar, data.TrangThaiBHXH); }
     if (data.NoiSinh !== undefined) { setClauses.push("NoiSinh = @NoiSinh"); request.input('NoiSinh', sql.NVarChar, data.NoiSinh); }
     if (data.DiaChiThuongTru !== undefined) { setClauses.push("DiaChiThuongTru = @DiaChiThuongTru"); request.input('DiaChiThuongTru', sql.NVarChar, data.DiaChiThuongTru); }
@@ -342,7 +344,8 @@ export async function updateTeacher(id: number, data: Partial<TeacherData>) {
     request.input('Id', sql.Int, id);
     await request.query(`UPDATE dp_system.dbo.App_GiaoVien SET ${setClauses.join(', ')} WHERE Id = @Id`);
     
-    // pool.close(); // Managed by db.ts
+    const { invalidateExpiryNotificationsCache } = await import('@/lib/system-notifications');
+    invalidateExpiryNotificationsCache();
     revalidatePath('/teachers');
     return { success: true };
   } catch (err: any) {
@@ -439,11 +442,13 @@ export async function getTeacherStats(trungTam = "Đại Phát") {
 
 export async function deleteTeacher(id: number) {
   try {
+    await requireModulePermission("giao_vien");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     request.input('Id', sql.Int, id);
     await request.query(`DELETE FROM dp_system.dbo.App_GiaoVien WHERE Id = @Id`);
-    // pool.close(); // Managed by db.ts
+    const { invalidateExpiryNotificationsCache } = await import('@/lib/system-notifications');
+    invalidateExpiryNotificationsCache();
     revalidatePath('/teachers');
     return { success: true };
   } catch (err: any) {
@@ -492,17 +497,21 @@ export async function addTeacher(data: Partial<TeacherData>) {
     values.push('@LoaiNhanSu');
     request.input('LoaiNhanSu', sql.NVarChar, 'Giáo viên');
 
+    const teacherDateFields = ['NgaySinh', 'HanGPLX', 'HanCCCD', 'NgayBaoTangBHXH', 'NgayTrungTuyenGPLX', 'HanSucKhoe'];
     for (const field of fields) {
       if ((data as any)[field] !== undefined) {
         columns.push(field);
         values.push('@' + field);
-        request.input(field, (data as any)[field]);
+        const rawVal = (data as any)[field];
+        request.input(field, teacherDateFields.includes(field) && rawVal ? toDmyDash(rawVal) : rawVal);
       }
     }
     
     const query = `INSERT INTO dp_system.dbo.App_GiaoVien (${columns.join(', ')}) VALUES (${values.join(', ')})`;
     await request.query(query);
     
+    const { invalidateExpiryNotificationsCache } = await import('@/lib/system-notifications');
+    invalidateExpiryNotificationsCache();
     revalidatePath('/teachers');
     return { success: true };
   } catch (err: any) {

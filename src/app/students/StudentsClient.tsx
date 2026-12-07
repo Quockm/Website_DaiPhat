@@ -3,7 +3,10 @@
 import { useState, useEffect, useRef, useTransition } from "react";
 import { StudentData, getStudents, updateStudentField, updateAllTrainingProgress } from "@/actions/students";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateInput } from "@/components/ui/date-input";
 import { Search, User, Filter, Check, X, Upload, Eye, FileUp, Loader2, Trash2, FolderOpen, FileCheck, CheckCircle2 } from "lucide-react";
+
+type CourseOption = string | { maKhoa: string; label: string; hang: string };
 
 type Props = {
   initialStudents: StudentData[];
@@ -11,7 +14,7 @@ type Props = {
   initialCompleted: number;
   initialIncomplete: number;
   initialPages: number;
-  courseList: string[];
+  courseList: CourseOption[];
 };
 
 const TextInputCell = ({ initialValue, onSave, placeholder, type = "text", wide = false }: any) => {
@@ -21,10 +24,29 @@ const TextInputCell = ({ initialValue, onSave, placeholder, type = "text", wide 
     setVal(initialValue || "");
   }, [initialValue]);
 
+  if (type === "date") {
+    return (
+      <div className={wide ? "w-full mt-1" : "w-[134px] mx-auto"}>
+        <DateInput
+          outputFormat="dmy-dash"
+          value={val}
+          placeholder="dd-mm-yyyy"
+          className="h-8 px-2 text-xs"
+          onValueChange={(nextVal) => {
+            setVal(nextVal);
+            if (nextVal !== (initialValue || "")) {
+              onSave(nextVal);
+            }
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <input 
       type={type}
-      className={`p-1.5 text-xs border border-slate-300 hover:border-indigo-400 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded bg-white transition-all outline-none ${wide ? "w-full mt-1" : type === "date" ? "w-[125px]" : "w-24"}`}
+      className={`p-1.5 text-xs border border-slate-300 hover:border-indigo-400 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 rounded bg-white transition-all outline-none ${wide ? "w-full mt-1" : "w-24"}`}
       placeholder={placeholder}
       value={val}
       onChange={(e) => setVal(e.target.value)}
@@ -66,12 +88,32 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
   const isFirstRender = useRef(true);
 
   // Derive course list for selected category
-  const filteredCourses = courseList.filter(c => {
-    if (category === 'B01') return c.includes('B01');
-    if (category === 'B') return c.includes('B') && !c.includes('B01');
-    if (category === 'C1') return c.includes('C1') || c.includes('C');
-    if (category === 'A1') return c.includes('A1');
-    if (category === 'A') return c.includes('A') && !c.includes('A1') && !c.includes('A2');
+  const normalizedCourseOptions = courseList.map((item) =>
+    typeof item === "string" ? { maKhoa: item, label: item, hang: "" } : item
+  );
+  const filteredCourses = normalizedCourseOptions.filter((item) => {
+    const h = item.hang;
+    const c = item.maKhoa.toUpperCase();
+    if (category === "B01") {
+      if (h) return ["B-TD", "BSTD", "B01", "B.01", "B1", "B11"].includes(h);
+      return c.includes("B01");
+    }
+    if (category === "B") {
+      if (h) return ["B-SS", "BSS", "B2", "B"].includes(h);
+      return c.includes("B") && !c.includes("B01");
+    }
+    if (category === "C1") {
+      if (h) return ["C1", "C", "D", "D2"].includes(h);
+      return c.includes("C1") || c.includes("C");
+    }
+    if (category === "A1") {
+      if (h) return h === "A1";
+      return c.includes("A1");
+    }
+    if (category === "A") {
+      if (h) return h === "A";
+      return c.includes("A") && !c.includes("A1") && !c.includes("A2");
+    }
     return true;
   });
 
@@ -340,7 +382,11 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 className="h-9 pl-9 pr-8 border border-slate-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white w-full font-semibold text-slate-700 sm:max-w-[200px]"
               >
                 <option value="all">Tất cả Khóa</option>
-                {filteredCourses.map(c => <option key={c} value={c}>{c}</option>)}
+                {filteredCourses.map((c) => (
+                  <option key={c.maKhoa} value={c.maKhoa}>
+                    {c.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="relative w-full sm:w-auto flex flex-col sm:flex-row items-center gap-2">
@@ -407,6 +453,15 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 <div className="text-xs text-slate-500">{student.NgaySinh} · {student.CCCD}</div>
                 <div className="text-xs text-slate-400 break-all">{student.MaDK}</div>
                 <div className="text-xs font-bold text-indigo-700">Khóa: {student.MaKhoa || "-"}</div>
+                <label className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+                  <span>Hoá đơn điện tử (HĐĐT)</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(student.DaXuatHDDT)}
+                    onChange={(e) => handleUpdate(student.MaDK, "DaXuatHDDT", e.target.checked ? 1 : 0)}
+                    className="w-4 h-4 text-emerald-600 rounded"
+                  />
+                </label>
 
                 {isAuto && (
                   <>
@@ -476,12 +531,13 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
             );
           })}
         </div>
-        <div className="hidden md:block overflow-x-auto overflow-y-hidden bg-white w-full relative">
+        <div className="hidden md:block max-h-[72dvh] overflow-auto bg-white w-full relative">
           <table className="w-full text-left text-sm text-slate-600 whitespace-nowrap">
-            <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
               <tr>
                 <th rowSpan={isAuto ? 2 : 1} className="px-4 py-3.5 min-w-[200px] border-r border-slate-200">Thông tin học viên</th>
                 <th rowSpan={isAuto ? 2 : 1} className="px-4 py-3.5 border-r border-slate-200">Khóa</th>
+                <th rowSpan={isAuto ? 2 : 1} className="px-3 py-3.5 text-center border-r border-slate-200" title="Trạng thái xuất Hoá đơn điện tử (Tự động tick theo CCCD hoặc tick tay)">HĐĐT</th>
                 
                 {isAuto && (
                   <>
@@ -520,7 +576,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
             <tbody className="divide-y divide-slate-100">
               {students.length === 0 ? (
                 <tr>
-                  <td colSpan={isAuto ? 12 : 7} className="px-4 py-8 text-center text-slate-500 font-medium">
+                  <td colSpan={isAuto ? 13 : 8} className="px-4 py-8 text-center text-slate-500 font-medium">
                     Không tìm thấy dữ liệu phù hợp.
                   </td>
                 </tr>
@@ -549,6 +605,17 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                       </td>
                       <td className="px-4 py-3 font-bold text-indigo-700 text-xs border-r border-slate-200 whitespace-nowrap">
                         {student.MaKhoa || '-'}
+                      </td>
+                      <td
+                        className="px-3 py-3 text-center border-r border-slate-200 whitespace-nowrap"
+                        title={student.HDDT_Info || "Chưa có Hoá đơn điện tử (Click để tick/bỏ tick)"}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(student.DaXuatHDDT)}
+                          onChange={(e) => handleUpdate(student.MaDK, 'DaXuatHDDT', e.target.checked ? 1 : 0)}
+                          className="w-4 h-4 accent-emerald-600 rounded cursor-pointer transition-transform hover:scale-110"
+                        />
                       </td>
                       
                       {isAuto && (
@@ -688,7 +755,15 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
               </button>
             </div>
             <div className="flex-1 bg-white p-4 overflow-hidden flex items-center justify-center">
-              {previewUrl.includes('drive.google.com') ? <iframe src={previewUrl.replace('/view?usp=drivesdk', '/preview').replace('/view?usp=sharing', '/preview')} className="w-full h-full border border-slate-200 rounded-lg" /> : previewUrl.toLowerCase().match(/\.(jpeg|jpg|gif|png|webp)$/) ? <img src={previewUrl} className="max-w-full max-h-full object-contain rounded-lg" alt="Preview" /> : <iframe src={`https://docs.google.com/viewer?url=${encodeURIComponent(previewUrl)}&embedded=true`} className="w-full h-full border border-slate-200 rounded-lg" />}
+              {previewUrl.includes('drive.google.com') ? (
+                <iframe src={previewUrl.replace('/view?usp=drivesdk', '/preview').replace('/view?usp=sharing', '/preview')} className="w-full h-full border border-slate-200 rounded-lg" />
+              ) : previewUrl.toLowerCase().match(/\.(jpeg|jpg|gif|png|webp|svg)$/) ? (
+                <img src={previewUrl} className="max-w-full max-h-full object-contain rounded-lg" alt="Preview" />
+              ) : previewUrl.toLowerCase().endsWith('.pdf') || previewUrl.startsWith('/api/files/') ? (
+                <iframe src={previewUrl} className="w-full h-full border border-slate-200 rounded-lg" />
+              ) : (
+                <iframe src={`https://docs.google.com/viewer?url=${encodeURIComponent(previewUrl)}&embedded=true`} className="w-full h-full border border-slate-200 rounded-lg" />
+              )}
             </div>
             <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5">
               <button
@@ -790,7 +865,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                   {TRAINING_ITEMS.map(item => {
                     const val = currentStudent[item.key as keyof StudentData] as string | null;
                     const isDone = Boolean(val && val !== '');
-                    const isUrl = val && (val.startsWith('http://') || val.startsWith('https://') || val.includes('drive.google.com'));
+                    const isUrl = val && (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/api/files/') || val.startsWith('/uploads/') || val.includes('drive.google.com'));
 
                     return (
                       <div

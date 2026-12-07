@@ -43,3 +43,17 @@ Project: Web_dao_tao_modern (HB SmartEdu / HB LMS)
   NAS_SFTP_USER=dev_backup
   NAS_SFTP_PRIVATE_KEY_PATH=/root/.ssh/id_ed25519
   NAS_SFTP_BASE_DIR=/Backup_Web_LMS
+
+
+---
+
+## 7. Cấu hình riêng cho Web Đào Tạo Đại Phát (`103.142.27.52`)
+- **VPS IP:** `103.142.27.52` (`/var/www/web_dao_tao`)
+- **SFTP Host & Port:** `hoabinhbackup.synology.me:22888` (dùng chung cổng SFTP hệ thống, cách ly hoàn toàn bằng User & Shared Folder riêng)
+- **Username:** `admindp`
+- **Public Key Identifier:** `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDFL6LfOmyUtJqNAL6qWnIYAVb78w1NXaOny3fux5NT3 web-daotao-vps`
+- **VPS Private Key Path:** `/root/.ssh/id_ed25519`
+- **Target Shared Folder Path (SFTP Root-relative):** `/Web_DaoTao_Files` (DSM path: `/volume1/Web_DaoTao_Files`)
+- **Authorized Key trên NAS:** `/var/services/homes/admindp/.ssh/authorized_keys`
+- **DSM Firewall Rule cần thêm:** ALLOW `103.142.27.52` -> TCP Port `22888`
+- **API Kiểm tra kết nối & Đồng bộ bù:** `GET /api/nas/status` và `POST /api/nas/status`

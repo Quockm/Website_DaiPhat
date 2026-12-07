@@ -6,6 +6,7 @@ import { getPracticeDays, getAllPracticeDays, PracticeDay } from "@/actions/test
 import { getExamCars, ExamCar } from "@/actions/testing/exam-resources.actions";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import {
   Car,
   ChevronLeft,
@@ -488,12 +489,16 @@ export default function SharePracticeView() {
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <input
-                type="date"
-                value={dateISO}
-                onChange={(e) => e.target.value && setSelectedDate(new Date(e.target.value + "T00:00:00"))}
-                className="h-10 flex-1 sm:w-40 min-w-0 px-2.5 border border-slate-200 rounded-xl font-bold text-slate-900 text-sm bg-slate-50"
-              />
+              <div className="flex-1 sm:w-40 min-w-[138px]">
+                <DateInput
+                  value={dateISO}
+                  onChange={(e) =>
+                    e.target.value &&
+                    setSelectedDate(new Date(e.target.value + "T00:00:00"))
+                  }
+                  className="h-10 rounded-xl font-bold text-slate-900 text-sm bg-slate-50"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() =>

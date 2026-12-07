@@ -70,6 +70,7 @@ function processSingleStudent(templateContent: any, student: any, extraData: any
 }
 
 import { getDbConnection } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 import sql from "mssql";
 
 function getDocumentType(templateName: string) {
@@ -84,44 +85,46 @@ async function hasPrinted(cccd: string, docType: string) {
   if (docType === "OTHER" || !cccd) return false;
   const pool = await getDbConnection("DP_SH_System");
   const result = await pool.request()
-    .input('cccd', sql.VarChar, cccd)
+    .input('cccd', sql.VarChar, cccd.trim())
     .input('docType', sql.VarChar, docType)
-    .query(`SELECT id FROM print_logs WHERE entity_type = 'STUDENT' AND entity_id = @cccd AND document_type = @docType`);
+    .query(`SELECT id FROM print_logs WHERE entity_type = 'STUDENT' AND LTRIM(RTRIM(entity_id)) = @cccd AND document_type = @docType`);
   return result.recordset.length > 0;
 }
 
-async function logPrint(cccd: string, docType: string, templateName: string) {
+async function logPrint(cccd: string, docType: string, templateName: string, actorName: string) {
   if (!cccd) return;
   const pool = await getDbConnection("DP_SH_System");
   await pool.request()
-    .input('cccd', sql.VarChar, cccd)
+    .input('cccd', sql.VarChar, cccd.trim())
     .input('docType', sql.VarChar, docType)
     .input('docName', sql.NVarChar, templateName)
+    .input('actor', sql.NVarChar(150), actorName)
     .query(`
       INSERT INTO print_logs (entity_type, entity_id, document_type, document_name, printed_by)
-      VALUES ('STUDENT', @cccd, @docType, @docName, 'System')
+      VALUES ('STUDENT', @cccd, @docType, @docName, @actor)
     `);
 }
 
 export async function POST(req: NextRequest) {
   try {
     const { template, student, students, bulk, courseName, hangXe } = await req.json();
+    const session = await getSession();
+    const actorName = session?.fullName || session?.username || "Quản trị viên";
     
     if (!template) {
-      return NextResponse.json({ error: "No template specified" }, { status: 400 });
+      return NextResponse.json({ error: "Chưa chọn biểu mẫu hợp đồng" }, { status: 400 });
     }
 
     const templatePath = path.join(process.cwd(), "public", "templates", "contracts", template);
     
     if (!fs.existsSync(templatePath)) {
-      return NextResponse.json({ error: `Template file not found: ${template}` }, { status: 404 });
+      return NextResponse.json({ error: `Không tìm thấy file biểu mẫu: ${template}` }, { status: 404 });
     }
     
     const content = fs.readFileSync(templatePath, "binary");
     const docType = getDocumentType(template);
 
     if (bulk && students && students.length > 0) {
-      // Bulk export
       const archive = new JSZip();
       let printedCount = 0;
       let skippedCount = 0;
@@ -135,19 +138,21 @@ export async function POST(req: NextRequest) {
 
         const extraData = { courseName, hangXe, stt: i + 1 };
         const docxBuffer = processSingleStudent(content, s, extraData);
-        // Clean filename to avoid special characters
-        const safeName = (s.HoTen || "HocVien").replace(/[^a-zA-Z0-9 ]/g, "").trim().replace(/\s+/g, "_");
-        const safeCCCD = s.CCCD || "unknown";
-        archive.file(`${safeName}_${safeCCCD}.docx`, docxBuffer);
+        const cleanName = (s.HoTen || "HocVien").replace(/[\\/:*?"<>|]/g, "_").trim();
+        const safeCCCD = (s.CCCD || String(i + 1)).replace(/[^a-zA-Z0-9]/g, "");
+        archive.file(`${String(i + 1).padStart(2, "0")}_${cleanName}_${safeCCCD}.docx`, docxBuffer);
         
         if (s.CCCD) {
-          await logPrint(s.CCCD, docType, template);
+          await logPrint(s.CCCD, docType, template, actorName);
         }
         printedCount++;
       }
       
       if (printedCount === 0) {
-        return NextResponse.json({ error: `Đã bỏ qua tất cả ${skippedCount} học viên vì đã in biểu mẫu này rồi.` }, { status: 400 });
+        return NextResponse.json(
+          { error: `Tất cả ${skippedCount} học viên của khóa đều đã được in biểu mẫu này trước đó. Mở mục Quản lý Sổ Sách nếu cần cấp phép in lại.` },
+          { status: 400 }
+        );
       }
 
       const zipBuffer = await archive.generateAsync({ type: "nodebuffer" });
@@ -163,21 +168,22 @@ export async function POST(req: NextRequest) {
       });
       
     } else if (student) {
-      // Single file export
       if (student.CCCD && await hasPrinted(student.CCCD, docType)) {
-        return NextResponse.json({ error: `Học viên này đã in biểu mẫu '${template}' rồi.` }, { status: 400 });
+        return NextResponse.json(
+          { error: `Học viên ${student.HoTen} đã được in biểu mẫu này rồi. Vào mục Quản lý Sổ Sách để cấp phép in lại nếu cần.` },
+          { status: 400 }
+        );
       }
 
       const extraData = { courseName, hangXe, stt: 1 };
       const docxBuffer = processSingleStudent(content, student, extraData);
       
       if (student.CCCD) {
-        await logPrint(student.CCCD, docType, template);
+        await logPrint(student.CCCD, docType, template, actorName);
       }
 
-      const safeName = (student.HoTen || "HocVien").replace(/[^a-zA-Z0-9 ]/g, "").trim().replace(/\s+/g, "_");
-      const safeTemplate = template.replace(/[^a-zA-Z0-9 .\-_]/g, "");
-      const encodedFilename = encodeURIComponent(`${safeName}_${safeTemplate}`);
+      const cleanName = (student.HoTen || "HocVien").replace(/[\\/:*?"<>|]/g, "_").trim();
+      const encodedFilename = encodeURIComponent(`${cleanName}_${template}`);
       
       return new NextResponse(new Uint8Array(docxBuffer), {
         status: 200,
@@ -187,7 +193,7 @@ export async function POST(req: NextRequest) {
         }
       });
     } else {
-      return NextResponse.json({ error: "No student data provided" }, { status: 400 });
+      return NextResponse.json({ error: "Thiếu dữ liệu học viên" }, { status: 400 });
     }
   } catch (error: any) {
     console.error("Export error:", error);

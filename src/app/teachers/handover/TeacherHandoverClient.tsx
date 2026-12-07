@@ -176,9 +176,9 @@ export default function TeacherHandoverClient({ initialTeachers, initialTotal, i
             </div>
           )}
           
-          <div className="overflow-x-auto overflow-y-hidden bg-white">
+          <div className="max-h-[72dvh] overflow-auto bg-white">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
                 <tr>
                   <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">STT</th>
                   <th className="px-4 py-3.5">Giáo viên</th>

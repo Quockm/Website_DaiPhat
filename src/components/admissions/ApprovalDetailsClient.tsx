@@ -3,10 +3,13 @@
 import { useState, useTransition } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, CheckCircle2, Car, Users, UserSquare2, Loader2, AlertCircle } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { CheckCircle2, Car, Users, UserSquare2, Loader2, AlertCircle } from "lucide-react";
 import { updateSubApproval, approveCourse } from "@/actions/admissions";
+
+function formatDisplayDate(val?: string | null) {
+  if (!val || val === '-') return '-';
+  return val;
+}
 
 export default function ApprovalDetailsClient({ 
   data, 
@@ -30,7 +33,7 @@ export default function ApprovalDetailsClient({
       if (!res.success) {
         setError(res.error || "Có lỗi xảy ra");
       } else {
-        const newData = { ...data };
+        const newData = { ...data, course: { ...data.course } };
         if (type === 'XE') newData.course.duyetXe = 1;
         if (type === 'GV') newData.course.duyetGV = 1;
         if (type === 'HOSO') newData.course.duyetHoSo = 1;
@@ -39,8 +42,13 @@ export default function ApprovalDetailsClient({
     });
   };
 
+  const hasStudents = (students?.length || 0) > 0;
+
   const handleApproveCourse = () => {
-    if (!confirm("Bạn có chắc chắn duyệt mở khóa này?")) return;
+    const msg = hasStudents
+      ? "Xác nhận phê duyệt hồ sơ và chuyển khóa sang trạng thái Đang đào tạo?"
+      : "Xác nhận duyệt mở khóa và chuyển sang trạng thái Đang tuyển sinh?";
+    if (!confirm(msg)) return;
     
     startTransition(async () => {
       setError("");
@@ -54,7 +62,7 @@ export default function ApprovalDetailsClient({
   };
 
   const isMoto = ['A', 'A1'].includes(course.hangXe);
-  const canApproveCourse = isMoto ? true : (course.duyetXe && course.duyetGV);
+  const canApproveCourse = isMoto ? true : Boolean(course.duyetXe && course.duyetGV);
 
   const getCardStyle = (isApproved: boolean) => {
     return isApproved 
@@ -70,7 +78,6 @@ export default function ApprovalDetailsClient({
 
   return (
     <div className="w-full flex flex-col max-h-[90vh] overflow-hidden bg-white">
-      {/* Standard Modal Header (pr-12 avoids colliding with DialogContent's built-in top-right X button) */}
       <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 pr-12 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
@@ -81,22 +88,23 @@ export default function ApprovalDetailsClient({
             <p className="text-slate-500 mt-0.5 text-xs sm:text-sm font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="whitespace-nowrap">Mã khóa: <strong className="text-slate-700">{course.id}</strong></span>
               <span>•</span>
+              <span className="whitespace-nowrap">Trung tâm: <strong className="text-slate-700">{course.trungTam || 'Đại Phát'}</strong></span>
+              <span>•</span>
               <span className="whitespace-nowrap">Hạng: <strong className="text-indigo-600">{course.hangXe}</strong></span>
               <span>•</span>
-              <span className="whitespace-nowrap">Khai giảng: <strong className="text-slate-700">{course.khaiGiang}</strong></span>
+              <span className="whitespace-nowrap">Khai giảng: <strong className="text-slate-700">{course.khaiGiang || '-'}</strong></span>
             </p>
           </div>
         </div>
       </div>
 
-      {/* Scrollable Modal Body */}
       <div className="p-6 bg-white overflow-y-auto flex-1 min-h-0 space-y-5">
         {!canApproveCourse && (
           <div className="p-3.5 bg-amber-50 text-amber-800 rounded-xl flex items-center justify-between gap-3 border border-amber-200 text-sm">
             <div className="flex items-center gap-2.5 font-medium">
               <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
               <span>
-                Vui lòng bấm <strong>&ldquo;Duyệt Xe&rdquo;</strong> và <strong>&ldquo;Duyệt GV&rdquo;</strong> ở 2 danh sách bên dưới trước khi bấm <strong>DUYỆT MỞ KHÓA</strong>.
+                Vui lòng bấm <strong>&ldquo;Duyệt Xe&rdquo;</strong> và <strong>&ldquo;Duyệt GV&rdquo;</strong> ở 2 danh sách bên dưới trước khi phê duyệt khóa.
               </span>
             </div>
           </div>
@@ -135,13 +143,16 @@ export default function ApprovalDetailsClient({
                   <ul className="space-y-2.5">
                     {cars.map((c: any, idx: number) => (
                       <li key={idx} className="p-3 bg-white border border-slate-200 rounded-lg shadow-2xs">
-                        <div className="font-bold text-slate-900 text-sm sm:text-base whitespace-nowrap">{c.bienSo}</div>
+                        <div className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 whitespace-nowrap">
+                          <span>{c.bienSo}</span>
+                          {c.nhanHieu && <span className="text-xs font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">{c.nhanHieu}</span>}
+                        </div>
                         <div className="text-xs text-slate-500 mt-1.5 grid grid-cols-2 gap-y-1.5 gap-x-2">
-                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Loại:</span> {c.loaiXe || c.hangXe}</div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạng ĐT:</span> {c.hangXe || c.loaiXe || '-'}</div>
                           <div className="truncate pr-2" title={c.chuXe}><span className="font-medium text-slate-600">Chủ xe:</span> {c.chuXe || '-'}</div>
-                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn ĐK:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{c.hanDangKiem ? new Date(c.hanDangKiem).toLocaleDateString('vi-VN') : '-'}</span></div>
-                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn GTL:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{c.hanGPTL ? new Date(c.hanGPTL).toLocaleDateString('vi-VN') : '-'}</span></div>
-                          <div className="col-span-2 whitespace-nowrap"><span className="font-medium text-slate-600">Hạn phí DAT:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{c.hanPhiDAT ? new Date(c.hanPhiDAT).toLocaleDateString('vi-VN') : '-'}</span></div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn ĐK:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{formatDisplayDate(c.hanDangKiem)}</span></div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn GTL:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{formatDisplayDate(c.hanGPTL)}</span></div>
+                          <div className="col-span-2 whitespace-nowrap"><span className="font-medium text-slate-600">Hạn phí DAT:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{formatDisplayDate(c.hanPhiDAT)}</span></div>
                         </div>
                       </li>
                     ))}
@@ -176,12 +187,12 @@ export default function ApprovalDetailsClient({
                       <li key={idx} className="p-3 bg-white border border-slate-200 rounded-lg shadow-2xs">
                         <div className="font-bold text-slate-900 text-sm sm:text-base">{t.hoTen}</div>
                         <div className="text-xs text-slate-500 mt-1.5 grid grid-cols-2 gap-y-1.5 gap-x-2">
-                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Ngày sinh:</span> {t.ngaySinh ? new Date(t.ngaySinh).toLocaleDateString('vi-VN') : '-'}</div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Ngày sinh:</span> {formatDisplayDate(t.ngaySinh)}</div>
                           <div className="whitespace-nowrap"><span className="font-medium text-slate-600">SĐT:</span> {t.sdt || '-'}</div>
                           <div className="whitespace-nowrap"><span className="font-medium text-slate-600">CCCD:</span> {t.cccd || '-'}</div>
                           <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạng GVTH:</span> {t.hangGVTH || '-'}</div>
                           <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạng GPLX:</span> {t.hangGPLX || '-'}</div>
-                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn GPLX:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{t.hanGPLX ? new Date(t.hanGPLX).toLocaleDateString('vi-VN') : '-'}</span></div>
+                          <div className="whitespace-nowrap"><span className="font-medium text-slate-600">Hạn GPLX:</span> <span className="font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded whitespace-nowrap">{formatDisplayDate(t.hanGPLX)}</span></div>
                         </div>
                       </li>
                     ))}
@@ -193,20 +204,31 @@ export default function ApprovalDetailsClient({
         )}
 
         {/* STUDENTS LIST */}
-        <Card className="rounded-xl shadow-sm border border-slate-200 bg-white overflow-hidden">
-          <CardHeader className="bg-slate-50/70 border-b border-slate-200 py-3.5 px-4">
-            <CardTitle className="text-base font-bold text-slate-800 flex items-center gap-2">
+        <Card className={`rounded-xl shadow-sm overflow-hidden border ${getCardStyle(Boolean(course.duyetHoSo && hasStudents))}`}>
+          <CardHeader className={`border-b py-3.5 px-4 flex flex-row flex-wrap items-center justify-between gap-3 ${getHeaderStyle(Boolean(course.duyetHoSo && hasStudents))}`}>
+            <CardTitle className="text-base font-bold flex items-center gap-2 m-0">
               <Users className="w-5 h-5 text-indigo-600 shrink-0" />
-              <span>Danh sách Học viên trong khóa ({students?.length || 0} HV)</span>
+              <span>Danh sách Học viên trong khóa ({students?.length || 0} / {course.luuLuong || 0} HV)</span>
             </CardTitle>
+            {hasStudents && (
+              course.duyetHoSo ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Đã duyệt Hồ sơ
+                </span>
+              ) : (
+                <Button size="sm" variant="outline" className="bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-bold whitespace-nowrap" onClick={() => handleSubApprove('HOSO')} disabled={isPending}>
+                  Duyệt Hồ sơ
+                </Button>
+              )
+            )}
           </CardHeader>
           <CardContent className="p-0">
             {!students || students.length === 0 ? (
-              <p className="p-4 text-sm text-slate-500 italic">Chưa có học viên nào được nhập trong khóa này.</p>
+              <p className="p-4 text-sm text-slate-500 italic">Khóa mới tạo chưa nhập học viên — bấm &ldquo;DUYỆT MỞ TUYỂN SINH&rdquo; bên dưới để mở khóa cho bộ phận tuyển sinh nhập hồ sơ.</p>
             ) : (
-              <div className="overflow-x-auto overflow-y-hidden bg-white">
+              <div className="max-h-[70dvh] overflow-auto bg-white">
                 <table className="w-full text-sm text-left">
-                  <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+                  <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
                     <tr>
                       <th className="px-4 py-2.5 whitespace-nowrap">STT</th>
                       <th className="px-4 py-2.5 whitespace-nowrap">Họ và Tên</th>
@@ -224,7 +246,7 @@ export default function ApprovalDetailsClient({
                         <td className="px-4 py-2.5 font-semibold text-slate-800 whitespace-nowrap">{s.hoTen}</td>
                         <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{s.ngaySinh || '-'}</td>
                         <td className="px-4 py-2.5 font-mono text-xs text-slate-600 whitespace-nowrap">{s.cccd || '-'}</td>
-                        <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{s.soDienThoai || '-'}</td>
+                        <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{s.soDienThoai || s.sdt || '-'}</td>
                         <td className="px-4 py-2.5 text-xs text-slate-600 whitespace-nowrap">{s.dauMoi || s.nguoiNop || '-'}</td>
                         <td className="px-4 py-2.5 text-xs text-indigo-700 font-medium whitespace-nowrap">{s.giaoVien || '-'}</td>
                       </tr>
@@ -237,7 +259,6 @@ export default function ApprovalDetailsClient({
         </Card>
       </div>
 
-      {/* Standard Modal Footer */}
       <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5 shrink-0">
         {onClose && (
           <Button variant="outline" onClick={onClose}>
@@ -250,7 +271,7 @@ export default function ApprovalDetailsClient({
           className={`gap-2 text-white font-bold shadow-xs rounded-lg ${canApproveCourse ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-slate-400 cursor-not-allowed'}`}
         >
           {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-          DUYỆT MỞ KHÓA
+          {hasStudents ? "DUYỆT VÀO ĐÀO TẠO" : "DUYỆT MỞ TUYỂN SINH"}
         </Button>
       </div>
     </div>

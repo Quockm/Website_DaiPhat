@@ -4,9 +4,11 @@ import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Search, Contact, ChevronLeft, ChevronRight, Edit, X, Save, Trash2, Users } from "lucide-react";
 import { getTeachers, updateTeacher, addTeacher, deleteTeacher, TeacherData } from "@/actions/teachers";
+import { DateInput } from "@/components/ui/date-input";
 import * as Tabs from "@radix-ui/react-tabs";
 import Link from "next/link";
 import ActiveCourseBadges from "@/components/ActiveCourseBadges";
+import { notifySystemNotificationsChanged } from "@/components/SystemNotificationBell";
 
 type Props = {
   initialTeachers: TeacherData[];
@@ -112,6 +114,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
     if (editingTeacher.Id === 0) {
       const res = await addTeacher(editForm);
       if (res.success) {
+        notifySystemNotificationsChanged();
         window.location.reload();
       } else {
         alert("Lỗi khi thêm: " + res.error);
@@ -119,6 +122,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
     } else {
       const res = await updateTeacher(editingTeacher.Id, editForm);
       if (res.success) {
+        notifySystemNotificationsChanged();
         setTeachers(teachers.map(t => t.Id === editingTeacher.Id ? { ...t, ...editForm } : t));
         setEditingTeacher(null);
       } else {
@@ -134,6 +138,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
       setDeleting(true);
       const res = await deleteTeacher(editingTeacher.Id);
       if (res.success) {
+        notifySystemNotificationsChanged();
         setTeachers(teachers.filter(t => t.Id !== editingTeacher.Id));
         setTotal(t => Math.max(0, t - 1));
         setEditingTeacher(null);
@@ -144,118 +149,150 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
     }
   };
   return (
-    <div className="space-y-5">
-      {/* Header Row moved from page.tsx */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex gap-2">
-          <Link href="/teachers?center=Đại Phát" className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
-            Đại Phát
-          </Link>
-          <Link href="/teachers?center=Tiến Thành" className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
-            Tiến Thành
-          </Link>
+    <div className="space-y-4">
+      {/* Khung quản trị hợp nhất (chuẩn Linear / Stripe: gộp Cơ sở + Tình trạng hạn + Lọc hạng + Tìm kiếm vào 1 bề mặt, bỏ select trùng lặp) */}
+      <div className="bg-white rounded-xl shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] border border-slate-200/85 overflow-hidden relative">
+        <div className="p-3.5 sm:p-4 border-b border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+              <Link
+                href="/teachers?center=Đại Phát"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                  selectedCenter === 'Đại Phát'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Đại Phát
+              </Link>
+              <Link
+                href="/teachers?center=Tiến Thành"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                  selectedCenter === 'Tiến Thành'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Tiến Thành
+              </Link>
+              <Link
+                href="/teachers?center=Đã thanh lý"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                  selectedCenter === 'Đã thanh lý'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Đã thanh lý
+              </Link>
+            </div>
+
+            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+
+            <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+              <button
+                onClick={() => { setExpiryStatus("all"); setPage(1); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  expiryStatus === 'all'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <span>Tất cả</span>
+                <span className={`font-bold ${expiryStatus === 'all' ? 'text-slate-200' : 'text-slate-900'}`}>{stats.total}</span>
+              </button>
+              <button
+                onClick={() => { setExpiryStatus("valid"); setPage(1); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  expiryStatus === 'valid'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-emerald-50/60'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${expiryStatus === 'valid' ? 'bg-white' : 'bg-emerald-500'}`} />
+                <span>Còn hạn</span>
+                <span className={`font-bold ${expiryStatus === 'valid' ? 'text-white' : 'text-emerald-700'}`}>{stats.validCount || 0}</span>
+              </button>
+              <button
+                onClick={() => { setExpiryStatus("expiringSoon"); setPage(1); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  expiryStatus === 'expiringSoon'
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-amber-50/60'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${expiryStatus === 'expiringSoon' ? 'bg-white' : 'bg-amber-500'}`} />
+                <span>Sắp hết hạn</span>
+                <span className={`font-bold ${expiryStatus === 'expiringSoon' ? 'text-white' : 'text-amber-700'}`}>{stats.expiringSoonCount || 0}</span>
+              </button>
+              <button
+                onClick={() => { setExpiryStatus("expired"); setPage(1); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  expiryStatus === 'expired'
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-rose-50/60'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${expiryStatus === 'expired' ? 'bg-white' : 'bg-rose-500'}`} />
+                <span>Hết hạn</span>
+                <span className={`font-bold ${expiryStatus === 'expired' ? 'text-white' : 'text-rose-700'}`}>{stats.expiredCount || 0}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full xl:w-auto">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Tìm tên, CCCD, SĐT..."
+                className="h-9 pl-9 pr-3 border border-slate-200/90 rounded-lg bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 w-full transition-all"
+              />
+            </div>
+
+            <button
+              onClick={() => {
+                setEditingTeacher({ Id: 0, HoTen: '', STT: 0, NgaySinh: '', CCCD: '', TrinhDo: '', HangGPLX: '', HangGVTH: '', SDT: '', NguoiPhuTrach: '', HanGPLX: '', Avatar: '', TrungTam: selectedCenter || 'Đại Phát' });
+                setEditForm({});
+              }}
+              className="w-full sm:w-auto h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs shrink-0 cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              Thêm giáo viên
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button 
-            onClick={() => { setExpiryStatus("all"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${expiryStatus === 'all' ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+        {/* Tầng 2 mỏng: Thanh tab lọc nhanh theo Hạng GPLX */}
+        <div className="px-3.5 sm:px-4 py-2 border-b border-slate-100 bg-slate-50/60 flex items-center gap-1.5 overflow-x-auto scrollbar-thin">
+          <button
+            type="button"
+            onClick={() => { setCategory("all"); setPage(1); }}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              category === 'all'
+                ? 'bg-indigo-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+            }`}
           >
-            <span className={`text-xs font-bold uppercase tracking-tight ${expiryStatus === 'all' ? 'text-slate-200' : 'text-slate-600'}`}>Tổng:</span>
-            <span className="text-sm font-black">{stats.total}</span>
+            Tất cả hạng ({total})
           </button>
-          <button 
-            onClick={() => { setExpiryStatus("valid"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${expiryStatus === 'valid' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'}`}
-          >
-            <span className={`text-xs font-bold uppercase tracking-tight ${expiryStatus === 'valid' ? 'text-emerald-100' : 'text-emerald-700'}`}>Còn hạn:</span>
-            <span className="text-sm font-black">{stats.validCount || 0}</span>
-          </button>
-          <button 
-            onClick={() => { setExpiryStatus("expiringSoon"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${expiryStatus === 'expiringSoon' ? 'bg-amber-600 text-white border-amber-600 shadow-xs' : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'}`}
-          >
-            <span className={`text-xs font-bold uppercase tracking-tight ${expiryStatus === 'expiringSoon' ? 'text-amber-100' : 'text-amber-700'}`}>Sắp hết hạn:</span>
-            <span className="text-sm font-black">{stats.expiringSoonCount || 0}</span>
-          </button>
-          <button 
-            onClick={() => { setExpiryStatus("expired"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${expiryStatus === 'expired' ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'}`}
-          >
-            <span className={`text-xs font-bold uppercase tracking-tight ${expiryStatus === 'expired' ? 'text-rose-100' : 'text-rose-700'}`}>Hết hạn:</span>
-            <span className="text-sm font-black">{stats.expiredCount || 0}</span>
-          </button>
-        </div>
-      </div>
-      <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-sm">
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-7 gap-2 sm:gap-2.5">
           {Object.entries(stats.details).map(([cat, count]) => (
             <button
               key={cat}
               type="button"
               onClick={() => { setCategory(category === cat ? "all" : cat); setPage(1); }}
-              className={`flex items-center justify-between gap-1 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                 category === cat
-                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-indigo-600 text-white font-semibold shadow-2xs'
+                  : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
               }`}
             >
-              <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-tight ${category === cat ? 'text-indigo-100' : 'text-slate-500'}`}>
-                {cat === 'Chưa nhập' ? cat : `Hạng ${cat}`}
-              </span>
-              <span className={`text-sm sm:text-base font-black ${category === cat ? 'text-white' : 'text-indigo-600'}`}>{count}</span>
+              <span>{cat === 'Chưa nhập' ? cat : `Hạng ${cat}`}</span>
+              <span className={`text-[11px] font-bold ${category === cat ? 'text-indigo-100' : 'text-slate-400'}`}>{count}</span>
             </button>
           ))}
-        </div>
-      </div>
-
-      {/* Main Table Card */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
-                <Contact className="h-5 w-5" />
-              </div>
-              <h2 className="text-lg font-extrabold text-slate-900">
-                Danh sách Giáo viên ({total})
-              </h2>
-            </div>
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
-              <select 
-                value={category}
-                onChange={(e) => { setCategory(e.target.value); setPage(1); }}
-                className="w-full sm:w-auto h-9 px-3 border border-slate-200 rounded-lg text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium bg-white text-slate-700"
-              >
-                <option value="all">Tất cả hạng</option>
-                {Object.keys(stats.details).map(cat => (
-                  <option key={cat} value={cat}>Hạng {cat}</option>
-                ))}
-              </select>
-
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input 
-                  type="text" 
-                  value={search}
-                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                  placeholder="Tìm Tên, CCCD, SĐT..." 
-                  className="h-9 pl-9 pr-4 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
-                />
-              </div>
-
-              <button
-                onClick={() => {
-                  setEditingTeacher({ Id: 0, HoTen: '', STT: 0, NgaySinh: '', CCCD: '', TrinhDo: '', HangGPLX: '', HangGVTH: '', SDT: '', NguoiPhuTrach: '', HanGPLX: '', Avatar: '', TrungTam: selectedCenter || 'Đại Phát' });
-                  setEditForm({});
-                }}
-                className="w-full sm:w-auto h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-xs shrink-0"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                Thêm mới
-              </button>
-            </div>
-          </div>
         </div>
         
         <div className="p-0 relative">
@@ -289,9 +326,9 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
             ))}
           </div>
 
-          <div className="hidden md:block overflow-x-auto overflow-y-hidden bg-white">
+          <div className="hidden md:block max-h-[72dvh] overflow-auto bg-white">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
                 <tr>
                   <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">STT</th>
                   <th className="px-4 py-3.5 min-w-[200px]">Giáo viên</th>
@@ -321,7 +358,10 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-bold text-slate-900">{teacher.HoTen}</div>
-                        <div className="text-slate-500 text-xs mt-0.5 whitespace-nowrap">{teacher.NgaySinh} | {teacher.CCCD}</div>
+                        <div className="text-slate-500 text-xs mt-0.5 whitespace-nowrap">{(teacher.NgaySinh || '').replace(/\/+/g, '-')} | {teacher.CCCD}</div>
+                        {teacher.TrungTam === 'Đã thanh lý' && teacher.NhomGiaoVien && (
+                          <div className="text-[11px] font-medium text-slate-500 mt-0.5">{teacher.NhomGiaoVien}</div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <ActiveCourseBadges value={teacher.KhoaDangDaoTao} />
@@ -338,7 +378,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                         {teacher.HangGPLX || '-'}
                       </td>
                       <td className="px-4 py-3 text-center font-semibold text-rose-600 whitespace-nowrap">
-                        {teacher.HanGPLX || '-'}
+                        {teacher.HanGPLX ? teacher.HanGPLX.replace(/\/+/g, '-') : '-'}
                       </td>
                       <td className="px-4 py-3 text-center font-bold text-emerald-700 whitespace-nowrap">
                         {teacher.HangGVTH || '-'}
@@ -441,8 +481,8 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                           <input type="text" value={editForm.SDT || ""} onChange={e => setEditForm({...editForm, SDT: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                         </div>
                         <div>
-                          <label className="block text-sm font-semibold text-slate-700 mb-1">Năm sinh</label>
-                          <input type="text" value={editForm.NgaySinh || ""} onChange={e => setEditForm({...editForm, NgaySinh: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="VD: 1990" />
+                          <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày sinh</label>
+                          <DateInput outputFormat="dmy-dash" value={editForm.NgaySinh || ""} onValueChange={v => setEditForm({...editForm, NgaySinh: v})} placeholder="dd-mm-yyyy (hoặc năm sinh)" />
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Số CCCD</label>
@@ -450,7 +490,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Hạn CCCD</label>
-                          <input type="text" value={editForm.HanCCCD || ""} onChange={e => setEditForm({...editForm, HanCCCD: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                          <DateInput outputFormat="dmy-dash" value={editForm.HanCCCD || ""} onValueChange={v => setEditForm({...editForm, HanCCCD: v})} placeholder="dd-mm-yyyy" />
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Tình trạng hạn CCCD</label>
@@ -478,6 +518,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                           <select value={editForm.TrungTam || "Đại Phát"} onChange={e => setEditForm({...editForm, TrungTam: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
                             <option value="Đại Phát">Đại Phát</option>
                             <option value="Tiến Thành">Tiến Thành</option>
+                            <option value="Đã thanh lý">Đã thanh lý</option>
                           </select>
                         </div>
                         <div>
@@ -540,11 +581,11 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày trúng tuyển (Cấp phép)</label>
-                          <input type="text" value={editForm.NgayTrungTuyenGPLX || ""} onChange={e => setEditForm({...editForm, NgayTrungTuyenGPLX: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                          <DateInput outputFormat="dmy-dash" value={editForm.NgayTrungTuyenGPLX || ""} onValueChange={v => setEditForm({...editForm, NgayTrungTuyenGPLX: v})} placeholder="dd-mm-yyyy" />
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày hết hạn GPLX</label>
-                          <input type="text" value={editForm.HanGPLX || ""} onChange={e => setEditForm({...editForm, HanGPLX: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                          <DateInput outputFormat="dmy-dash" value={editForm.HanGPLX || ""} onValueChange={v => setEditForm({...editForm, HanGPLX: v})} placeholder="dd-mm-yyyy" />
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Tình trạng hạn GPLX</label>

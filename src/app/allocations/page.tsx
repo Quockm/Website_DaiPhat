@@ -7,8 +7,8 @@ export const dynamic = 'force-dynamic';
 export default async function AllocationsPage() {
   const allCourses = await getCourses();
   
-  // Filter active courses
-  const courses = allCourses.filter(c => c.status !== 'Đã bế giảng' && c.status !== 'Chưa khai giảng');
+  // Keep upcoming ('Chưa khai giảng') and active courses so newly created courses can be allocated
+  const courses = allCourses.filter(c => c.status !== 'Đã bế giảng' && c.status !== 'Đã sát hạch');
   
   return (
     <div className="w-full min-w-0">

@@ -1,10 +1,22 @@
 import LessonPlansClient from "./LessonPlansClient";
 import { getCoursesWithCategory } from "@/actions/students";
 
-export const revalidate = 0;
+export const dynamic = "force-dynamic";
 
-export default async function OtoLessonPlansPage() {
-  const courses = await getCoursesWithCategory();
+export default async function OtoLessonPlansPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ course?: string }>;
+}) {
+  const [courses, sp] = await Promise.all([
+    getCoursesWithCategory(),
+    searchParams,
+  ]);
 
-  return <LessonPlansClient courses={courses} />;
+  return (
+    <LessonPlansClient
+      courses={courses}
+      initialCourse={sp?.course || ""}
+    />
+  );
 }

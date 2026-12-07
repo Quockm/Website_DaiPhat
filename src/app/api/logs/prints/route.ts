@@ -1,24 +1,43 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getDbConnection } from "@/lib/db";
 
-export async function GET(req: NextRequest) {
+export const dynamic = "force-dynamic";
+
+export async function GET() {
   try {
     const pool = await getDbConnection("DP_SH_System");
-    
-    // We fetch logs, optionally joining with App_HocVien_V2 to get student names if entity_type='STUDENT'
+    const defaultDb = process.env.SQL_DATABASE || "dp_system";
+
     const result = await pool.request().query(`
       SELECT 
-        l.id, l.entity_type, l.entity_id, l.document_type, l.document_name, 
-        l.printed_by, l.printed_at,
-        ISNULL(s.HoTen, l.entity_id) as entity_name
+        l.id,
+        l.entity_type,
+        l.entity_id,
+        l.document_type,
+        l.document_name,
+        l.printed_by,
+        l.printed_at,
+        ISNULL(hv.HoTen, l.entity_id) AS entity_name,
+        CASE
+          WHEN l.entity_type = 'COURSE' THEN l.entity_id
+          ELSE ISNULL(hv.MaKhoa, N'')
+        END AS course_code
       FROM DP_SH_System.dbo.print_logs l
-      LEFT JOIN dp_system.dbo.App_HocVien_V2 s ON l.entity_type = 'STUDENT' AND l.entity_id = s.CCCD
-      ORDER BY l.printed_at DESC
+      OUTER APPLY (
+        SELECT TOP 1 s.HoTen, s.MaKhoa
+        FROM ${defaultDb}.dbo.App_HocVien_V2 s
+        WHERE l.entity_type = 'STUDENT' AND LTRIM(RTRIM(s.CCCD)) = LTRIM(RTRIM(l.entity_id))
+        ORDER BY s.NgayNhap DESC
+      ) hv
+      ORDER BY l.printed_at DESC, l.id DESC
     `);
 
     return NextResponse.json({ success: true, data: result.recordset });
   } catch (error: any) {
     console.error("Fetch print logs error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: error.message },
+      { status: 500 }
+    );
   }
 }

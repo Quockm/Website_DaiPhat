@@ -124,3 +124,91 @@ export async function notifyNewPracticeBookingTelegram(params: {
     console.error("Không thể gửi thông báo Telegram (đã bỏ qua để không ảnh hưởng đăng ký):", err);
   }
 }
+
+export async function notifyYardPracticeTelegram(params: {
+  event_type: "booking" | "checkin" | "checkout" | "auto_close";
+  registrant_type: "teacher" | "agent";
+  registrant_id: number;
+  registrant_name: string;
+  booking_source?: string;
+  practice_date: string;
+  start_hour: number;
+  duration_hours: number;
+  check_in_hm?: string | null;
+  check_out_hm?: string | null;
+  actual_minutes?: number | null;
+  billed_hours?: number | null;
+  so_xe?: string | null;
+  bien_so?: string | null;
+  hang_xe?: string | null;
+  ten_san?: string | null;
+}) {
+  try {
+    const pool = await getDbConnection("DP_SH_System");
+    await ensureTelegramSettingsTable(pool);
+
+    const cfgRes = await pool
+      .request()
+      .query(`SELECT TOP 1 enabled, bot_token, chat_id, only_share_link FROM practice_telegram_settings WHERE id = 1`);
+
+    if (cfgRes.recordset.length === 0) return;
+    const cfg = cfgRes.recordset[0];
+    if (!cfg.enabled || !cfg.bot_token || !cfg.chat_id) return;
+
+    const isExternalAction =
+      params.event_type === "checkin" ||
+      params.event_type === "checkout" ||
+      params.event_type === "auto_close" ||
+      params.registrant_id === -1 ||
+      params.booking_source === "share_link" ||
+      params.booking_source === "qr_walkin";
+    if (cfg.only_share_link && !isExternalAction) return;
+
+    const endHour = params.start_hour + params.duration_hours;
+    const pad2 = (n: number) => String(n).padStart(2, "0");
+    const carInfo = [
+      params.so_xe ? `Số ${escapeHtml(params.so_xe)}` : "",
+      params.bien_so ? escapeHtml(params.bien_so) : "",
+      params.hang_xe ? `Hạng ${escapeHtml(params.hang_xe)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" • ");
+
+    let header = `🚙 <b>ĐĂNG KÝ THUÊ XE TẬP TRONG SÂN</b>`;
+    if (params.event_type === "checkin") {
+      header = `🟢 <b>BẮT ĐẦU TẬP XE SÂN (CHECK-IN QR)</b>`;
+    } else if (params.event_type === "checkout") {
+      header = `🏁 <b>KẾT THÚC TẬP XE SÂN (CHECK-OUT QR)</b>`;
+    } else if (params.event_type === "auto_close") {
+      header = `⚠️ <b>TỰ ĐỘNG CHỐT CA CŨ KHI NHẬN XE MỚI</b>`;
+    }
+
+    const lines = [
+      header,
+      `━━━━━━━━━━━━━━━━━━`,
+      `👤 <b>Giáo viên / Đầu mối:</b> ${escapeHtml(params.registrant_name)}`,
+      `📅 <b>Ngày tập:</b> ${escapeHtml(formatDateVNFromISO(params.practice_date))}`,
+      `⏰ <b>Khung lịch:</b> ${pad2(params.start_hour)}:00 - ${pad2(endHour)}:00 <b>(${params.duration_hours} giờ)</b>`,
+    ];
+
+    if (params.check_in_hm || params.check_out_hm) {
+      lines.push(
+        `⏱️ <b>Giờ quét QR:</b> ${escapeHtml(params.check_in_hm || "—")} → ${escapeHtml(params.check_out_hm || "Đang tập...")}`
+      );
+    }
+    if (params.actual_minutes != null) {
+      const h = Math.floor(params.actual_minutes / 60);
+      const m = params.actual_minutes % 60;
+      const durStr = h > 0 ? `${h} giờ ${m} phút` : `${m} phút`;
+      const billStr = params.billed_hours != null ? ` (Tính tiền: <b>${params.billed_hours}h</b>)` : "";
+      lines.push(`📊 <b>Thực tập:</b> ${durStr}${billStr}`);
+    }
+
+    lines.push(`🚘 <b>Xe tập sân:</b> ${carInfo || "—"}`);
+    lines.push(`📍 <b>Sân tập:</b> ${escapeHtml(params.ten_san || "—")}`);
+
+    await sendTelegramHtmlMessage(cfg.bot_token, cfg.chat_id, lines.join("\n"));
+  } catch (err) {
+    console.error("Không thể gửi thông báo Telegram sân tập:", err);
+  }
+}

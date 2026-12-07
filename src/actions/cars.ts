@@ -2,7 +2,9 @@
 
 import sql from 'mssql';
 import { getDbConnection } from '@/lib/db';
+import { requireModulePermission } from '@/lib/auth';
 import { revalidatePath } from "next/cache";
+import { toDmyDash } from '@/lib/date-utils';
 
 export type CarData = {
   Id: number;
@@ -80,9 +82,12 @@ export type DatData = {
 const checkDate = (dateStr: string | null) => {
   if (!dateStr || dateStr.toLowerCase().includes('không')) return "valid";
   try {
-    const parts = dateStr.split('/');
+    const parts = dateStr.trim().split(/[-/]/);
     if (parts.length === 3) {
-      const d = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+      const d = parts[0].length === 4
+        ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+        : new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+      if (isNaN(d.getTime())) return "valid";
       const now = new Date();
       const diffTime = d.getTime() - now.getTime();
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -258,14 +263,14 @@ export async function addCar(data: Partial<CarData>) {
     request.input('BienSo', data.BienSo || null);
     request.input('IMEI', data.IMEI || null);
     request.input('HangXe', data.HangXe || null);
-    request.input('HanGPTL', data.HanGPTL || null);
-    request.input('HanPhiDAT', data.HanPhiDAT || null);
+    request.input('HanGPTL', data.HanGPTL ? toDmyDash(data.HanGPTL) : null);
+    request.input('HanPhiDAT', data.HanPhiDAT ? toDmyDash(data.HanPhiDAT) : null);
     request.input('ChuXe', data.ChuXe || null);
     request.input('TrungTam', data.TrungTam || 'Đại Phát');
     
     // Handover & status
     request.input('TrangThaiBanGiao', data.TrangThaiBanGiao || null);
-    request.input('NgayBanGiao', data.NgayBanGiao || null);
+    request.input('NgayBanGiao', data.NgayBanGiao ? toDmyDash(data.NgayBanGiao) : null);
     request.input('GiaoVienId', sql.Int, data.GiaoVienId || null);
     
     // Bools
@@ -291,22 +296,22 @@ export async function addCar(data: Partial<CarData>) {
     request.input('HangDaoTao', data.HangDaoTao || null);
     request.input('LuuLuongKhoa', data.LuuLuongKhoa || null);
     request.input('SoGPTL', data.SoGPTL || null);
-    request.input('NgayBatDauGPTL', data.NgayBatDauGPTL || null);
-    request.input('NgayKetThucGPTL', data.NgayKetThucGPTL || null);
-    request.input('HanGPLX_GPTL', data.HanGPLX_GPTL || null);
-    request.input('NgayBatDauDAT', data.NgayBatDauDAT || null);
-    request.input('NgayKetThucDAT', data.NgayKetThucDAT || null);
-    request.input('HanGPLX_DAT', data.HanGPLX_DAT || null);
+    request.input('NgayBatDauGPTL', data.NgayBatDauGPTL ? toDmyDash(data.NgayBatDauGPTL) : null);
+    request.input('NgayKetThucGPTL', data.NgayKetThucGPTL ? toDmyDash(data.NgayKetThucGPTL) : null);
+    request.input('HanGPLX_GPTL', data.HanGPLX_GPTL ? toDmyDash(data.HanGPLX_GPTL) : null);
+    request.input('NgayBatDauDAT', data.NgayBatDauDAT ? toDmyDash(data.NgayBatDauDAT) : null);
+    request.input('NgayKetThucDAT', data.NgayKetThucDAT ? toDmyDash(data.NgayKetThucDAT) : null);
+    request.input('HanGPLX_DAT', data.HanGPLX_DAT ? toDmyDash(data.HanGPLX_DAT) : null);
     
     // Owner details
-    request.input('NgaySinhChuXe', data.NgaySinhChuXe || null);
+    request.input('NgaySinhChuXe', data.NgaySinhChuXe ? toDmyDash(data.NgaySinhChuXe) : null);
     request.input('QuocTich', data.QuocTich || null);
     request.input('SoCCCDChuXe', data.SoCCCDChuXe || null);
-    request.input('CapNgayCCCD', data.CapNgayCCCD || null);
+    request.input('CapNgayCCCD', data.CapNgayCCCD ? toDmyDash(data.CapNgayCCCD) : null);
     request.input('NoiCapCCCD', data.NoiCapCCCD || null);
     request.input('MSTChuXe', data.MSTChuXe || null);
     request.input('DiaChiChuXe', data.DiaChiChuXe || null);
-    request.input('NgayKyHopDongXe', data.NgayKyHopDongXe || null);
+    request.input('NgayKyHopDongXe', data.NgayKyHopDongXe ? toDmyDash(data.NgayKyHopDongXe) : null);
     request.input('SoHopDongXe', data.SoHopDongXe || null);
     request.input('KetQuaDangKyThue', data.KetQuaDangKyThue || null);
     request.input('ToKeKhai', data.ToKeKhai || null);
@@ -337,6 +342,8 @@ export async function addCar(data: Partial<CarData>) {
     `;
 
     await request.query(query);
+    const { invalidateExpiryNotificationsCache } = await import('@/lib/system-notifications');
+    invalidateExpiryNotificationsCache();
     revalidatePath('/cars');
     return { success: true };
   } catch (err: any) {
@@ -354,8 +361,8 @@ export async function updateCar(id: number, data: Partial<CarData>) {
     if (data.BienSo !== undefined) { setClauses.push("BienSo = @BienSo"); request.input('BienSo', sql.NVarChar, data.BienSo); }
     if (data.IMEI !== undefined) { setClauses.push("IMEI = @IMEI"); request.input('IMEI', sql.NVarChar, data.IMEI); }
     if (data.HangXe !== undefined) { setClauses.push("HangXe = @HangXe"); request.input('HangXe', sql.NVarChar, data.HangXe); }
-    if (data.HanGPTL !== undefined) { setClauses.push("HanGPTL = @HanGPTL"); request.input('HanGPTL', sql.NVarChar, data.HanGPTL); }
-    if (data.HanPhiDAT !== undefined) { setClauses.push("HanPhiDAT = @HanPhiDAT"); request.input('HanPhiDAT', sql.NVarChar, data.HanPhiDAT); }
+    if (data.HanGPTL !== undefined) { setClauses.push("HanGPTL = @HanGPTL"); request.input('HanGPTL', sql.NVarChar, data.HanGPTL ? toDmyDash(data.HanGPTL) : null); }
+    if (data.HanPhiDAT !== undefined) { setClauses.push("HanPhiDAT = @HanPhiDAT"); request.input('HanPhiDAT', sql.NVarChar, data.HanPhiDAT ? toDmyDash(data.HanPhiDAT) : null); }
     if (data.ChuXe !== undefined) { setClauses.push("ChuXe = @ChuXe"); request.input('ChuXe', sql.NVarChar, data.ChuXe); }
     if (data.TrungTam !== undefined) { setClauses.push("TrungTam = @TrungTam"); request.input('TrungTam', sql.NVarChar, data.TrungTam); }
     if (data.BanGiaoDangKy !== undefined) { setClauses.push("BanGiaoDangKy = @BanGiaoDangKy"); request.input('BanGiaoDangKy', sql.Bit, data.BanGiaoDangKy); }
@@ -369,7 +376,7 @@ export async function updateCar(id: number, data: Partial<CarData>) {
     if (data.BanGiaoNganHang !== undefined) { setClauses.push("BanGiaoNganHang = @BanGiaoNganHang"); request.input('BanGiaoNganHang', sql.Bit, data.BanGiaoNganHang); }
     if (data.TrangThaiBanGiao !== undefined) { setClauses.push("TrangThaiBanGiao = @TrangThaiBanGiao"); request.input('TrangThaiBanGiao', sql.NVarChar, data.TrangThaiBanGiao); }
     if (data.DangKyMST !== undefined) { setClauses.push("DangKyMST = @DangKyMST"); request.input('DangKyMST', sql.Bit, data.DangKyMST); }
-    if (data.NgayBanGiao !== undefined) { setClauses.push("NgayBanGiao = @NgayBanGiao"); request.input('NgayBanGiao', sql.NVarChar, data.NgayBanGiao); }
+    if (data.NgayBanGiao !== undefined) { setClauses.push("NgayBanGiao = @NgayBanGiao"); request.input('NgayBanGiao', sql.NVarChar, data.NgayBanGiao ? toDmyDash(data.NgayBanGiao) : null); }
     if (data.GiaoVienId !== undefined) { setClauses.push("GiaoVienId = @GiaoVienId"); request.input('GiaoVienId', sql.Int, data.GiaoVienId); }
     
     // New HR & Training fields for cars
@@ -384,22 +391,22 @@ export async function updateCar(id: number, data: Partial<CarData>) {
     if (data.LuuLuongKhoa !== undefined) { setClauses.push("LuuLuongKhoa = @LuuLuongKhoa"); request.input('LuuLuongKhoa', sql.NVarChar, data.LuuLuongKhoa); }
     
     if (data.SoGPTL !== undefined) { setClauses.push("SoGPTL = @SoGPTL"); request.input('SoGPTL', sql.NVarChar, data.SoGPTL); }
-    if (data.NgayBatDauGPTL !== undefined) { setClauses.push("NgayBatDauGPTL = @NgayBatDauGPTL"); request.input('NgayBatDauGPTL', sql.NVarChar, data.NgayBatDauGPTL); }
-    if (data.NgayKetThucGPTL !== undefined) { setClauses.push("NgayKetThucGPTL = @NgayKetThucGPTL"); request.input('NgayKetThucGPTL', sql.NVarChar, data.NgayKetThucGPTL); }
-    if (data.HanGPLX_GPTL !== undefined) { setClauses.push("HanGPLX_GPTL = @HanGPLX_GPTL"); request.input('HanGPLX_GPTL', sql.NVarChar, data.HanGPLX_GPTL); }
-    if (data.NgayBatDauDAT !== undefined) { setClauses.push("NgayBatDauDAT = @NgayBatDauDAT"); request.input('NgayBatDauDAT', sql.NVarChar, data.NgayBatDauDAT); }
-    if (data.NgayKetThucDAT !== undefined) { setClauses.push("NgayKetThucDAT = @NgayKetThucDAT"); request.input('NgayKetThucDAT', sql.NVarChar, data.NgayKetThucDAT); }
-    if (data.HanGPLX_DAT !== undefined) { setClauses.push("HanGPLX_DAT = @HanGPLX_DAT"); request.input('HanGPLX_DAT', sql.NVarChar, data.HanGPLX_DAT); }
+    if (data.NgayBatDauGPTL !== undefined) { setClauses.push("NgayBatDauGPTL = @NgayBatDauGPTL"); request.input('NgayBatDauGPTL', sql.NVarChar, data.NgayBatDauGPTL ? toDmyDash(data.NgayBatDauGPTL) : null); }
+    if (data.NgayKetThucGPTL !== undefined) { setClauses.push("NgayKetThucGPTL = @NgayKetThucGPTL"); request.input('NgayKetThucGPTL', sql.NVarChar, data.NgayKetThucGPTL ? toDmyDash(data.NgayKetThucGPTL) : null); }
+    if (data.HanGPLX_GPTL !== undefined) { setClauses.push("HanGPLX_GPTL = @HanGPLX_GPTL"); request.input('HanGPLX_GPTL', sql.NVarChar, data.HanGPLX_GPTL ? toDmyDash(data.HanGPLX_GPTL) : null); }
+    if (data.NgayBatDauDAT !== undefined) { setClauses.push("NgayBatDauDAT = @NgayBatDauDAT"); request.input('NgayBatDauDAT', sql.NVarChar, data.NgayBatDauDAT ? toDmyDash(data.NgayBatDauDAT) : null); }
+    if (data.NgayKetThucDAT !== undefined) { setClauses.push("NgayKetThucDAT = @NgayKetThucDAT"); request.input('NgayKetThucDAT', sql.NVarChar, data.NgayKetThucDAT ? toDmyDash(data.NgayKetThucDAT) : null); }
+    if (data.HanGPLX_DAT !== undefined) { setClauses.push("HanGPLX_DAT = @HanGPLX_DAT"); request.input('HanGPLX_DAT', sql.NVarChar, data.HanGPLX_DAT ? toDmyDash(data.HanGPLX_DAT) : null); }
     
-    if (data.NgaySinhChuXe !== undefined) { setClauses.push("NgaySinhChuXe = @NgaySinhChuXe"); request.input('NgaySinhChuXe', sql.NVarChar, data.NgaySinhChuXe); }
+    if (data.NgaySinhChuXe !== undefined) { setClauses.push("NgaySinhChuXe = @NgaySinhChuXe"); request.input('NgaySinhChuXe', sql.NVarChar, data.NgaySinhChuXe ? toDmyDash(data.NgaySinhChuXe) : null); }
     if (data.QuocTich !== undefined) { setClauses.push("QuocTich = @QuocTich"); request.input('QuocTich', sql.NVarChar, data.QuocTich); }
     if (data.SoCCCDChuXe !== undefined) { setClauses.push("SoCCCDChuXe = @SoCCCDChuXe"); request.input('SoCCCDChuXe', sql.NVarChar, data.SoCCCDChuXe); }
-    if (data.CapNgayCCCD !== undefined) { setClauses.push("CapNgayCCCD = @CapNgayCCCD"); request.input('CapNgayCCCD', sql.NVarChar, data.CapNgayCCCD); }
+    if (data.CapNgayCCCD !== undefined) { setClauses.push("CapNgayCCCD = @CapNgayCCCD"); request.input('CapNgayCCCD', sql.NVarChar, data.CapNgayCCCD ? toDmyDash(data.CapNgayCCCD) : null); }
     if (data.NoiCapCCCD !== undefined) { setClauses.push("NoiCapCCCD = @NoiCapCCCD"); request.input('NoiCapCCCD', sql.NVarChar, data.NoiCapCCCD); }
     if (data.MSTChuXe !== undefined) { setClauses.push("MSTChuXe = @MSTChuXe"); request.input('MSTChuXe', sql.NVarChar, data.MSTChuXe); }
     if (data.DiaChiChuXe !== undefined) { setClauses.push("DiaChiChuXe = @DiaChiChuXe"); request.input('DiaChiChuXe', sql.NVarChar, data.DiaChiChuXe); }
     
-    if (data.NgayKyHopDongXe !== undefined) { setClauses.push("NgayKyHopDongXe = @NgayKyHopDongXe"); request.input('NgayKyHopDongXe', sql.NVarChar, data.NgayKyHopDongXe); }
+    if (data.NgayKyHopDongXe !== undefined) { setClauses.push("NgayKyHopDongXe = @NgayKyHopDongXe"); request.input('NgayKyHopDongXe', sql.NVarChar, data.NgayKyHopDongXe ? toDmyDash(data.NgayKyHopDongXe) : null); }
     if (data.SoHopDongXe !== undefined) { setClauses.push("SoHopDongXe = @SoHopDongXe"); request.input('SoHopDongXe', sql.NVarChar, data.SoHopDongXe); }
     if (data.KetQuaDangKyThue !== undefined) { setClauses.push("KetQuaDangKyThue = @KetQuaDangKyThue"); request.input('KetQuaDangKyThue', sql.NVarChar, data.KetQuaDangKyThue); }
     if (data.ToKeKhai !== undefined) { setClauses.push("ToKeKhai = @ToKeKhai"); request.input('ToKeKhai', sql.NVarChar, data.ToKeKhai); }
@@ -410,7 +417,8 @@ export async function updateCar(id: number, data: Partial<CarData>) {
     request.input('Id', sql.Int, id);
     await request.query(`UPDATE dp_system.dbo.App_PhuongTien SET ${setClauses.join(', ')} WHERE Id = @Id`);
     
-    // pool.close(); // Managed by db.ts
+    const { invalidateExpiryNotificationsCache } = await import('@/lib/system-notifications');
+    invalidateExpiryNotificationsCache();
     revalidatePath('/cars');
     return { success: true };
   } catch (err: any) {
@@ -479,11 +487,13 @@ export async function getCarStats(trungTam = "Đại Phát") {
 
 export async function deleteCar(id: number) {
   try {
+    await requireModulePermission("phuong_tien");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     request.input('Id', sql.Int, id);
     await request.query(`DELETE FROM dp_system.dbo.App_PhuongTien WHERE Id = @Id`);
-    // pool.close(); // Managed by db.ts
+    const { invalidateExpiryNotificationsCache } = await import('@/lib/system-notifications');
+    invalidateExpiryNotificationsCache();
     revalidatePath('/cars');
     return { success: true };
   } catch (err: any) {
@@ -539,7 +549,7 @@ export async function addDat(data: Partial<DatData>) {
     const request = pool.request();
     
     request.input('SoLuong', sql.Int, data.SoLuong || 0);
-    request.input('NgayNhan', sql.NVarChar, data.NgayNhan || null);
+    request.input('NgayNhan', sql.NVarChar, data.NgayNhan ? toDmyDash(data.NgayNhan) : null);
     request.input('NguoiNhan', sql.NVarChar, data.NguoiNhan || null);
     request.input('GhiChu', sql.NVarChar, data.GhiChu || null);
     
@@ -563,7 +573,7 @@ export async function updateDat(id: number, data: Partial<DatData>) {
     
     let setClauses: string[] = [];
     if (data.SoLuong !== undefined) { setClauses.push("SoLuong = @SoLuong"); request.input('SoLuong', sql.Int, data.SoLuong); }
-    if (data.NgayNhan !== undefined) { setClauses.push("NgayNhan = @NgayNhan"); request.input('NgayNhan', sql.NVarChar, data.NgayNhan); }
+    if (data.NgayNhan !== undefined) { setClauses.push("NgayNhan = @NgayNhan"); request.input('NgayNhan', sql.NVarChar, data.NgayNhan ? toDmyDash(data.NgayNhan) : null); }
     if (data.NguoiNhan !== undefined) { setClauses.push("NguoiNhan = @NguoiNhan"); request.input('NguoiNhan', sql.NVarChar, data.NguoiNhan); }
     if (data.GhiChu !== undefined) { setClauses.push("GhiChu = @GhiChu"); request.input('GhiChu', sql.NVarChar, data.GhiChu); }
     

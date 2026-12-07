@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
+import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -44,6 +44,7 @@ export default function CreateCourseForm() {
   // Step 2 & 3 data
   const [selectedCars, setSelectedCars] = useState<string[]>([]);
   const [selectedTeachers, setSelectedTeachers] = useState<number[]>([]);
+  const [showAllCars, setShowAllCars] = useState(false);
   
   const [searchCar, setSearchCar] = useState('');
   const [searchStdCar, setSearchStdCar] = useState('');
@@ -51,11 +52,10 @@ export default function CreateCourseForm() {
   
   const [currentCapacity, setCurrentCapacity] = useState(0);
   
-  // Max capacity logic based on user formula
   const maxCapacity = useMemo(() => {
     if (formData.Hang === 'A1') return 200;
     if (formData.Hang === 'A') return 300;
-    return 1000; // Default for Oto
+    return 1000;
   }, [formData.Hang]);
   
   useEffect(() => {
@@ -64,16 +64,23 @@ export default function CreateCourseForm() {
 
   useEffect(() => {
     getCurrentCapacity(formData.TrungTam, formData.Hang).then(setCurrentCapacity);
+    // Reset selections when switching center or license class so cross-center resources never mix
+    setSelectedCars([]);
+    setSelectedTeachers([]);
+    setShowAllCars(false);
   }, [formData.TrungTam, formData.Hang]);
+
+  const isMoto = formData.Hang === 'A1' || formData.Hang === 'A';
 
   const requiredCount = useMemo(() => {
     if (formData.LuuLuong <= 0) return 0;
-    // Map HangKhoa to rates
-    let rate = rates[formData.Hang] || 5; 
+    const rate = rates[formData.Hang] || (['C1', 'C', 'D2', 'D'].includes(formData.Hang) ? 8 : 5);
     return Math.ceil(formData.LuuLuong / rate);
   }, [formData.LuuLuong, formData.Hang, rates]);
 
-  const isMoto = formData.Hang === 'A1' || formData.Hang === 'A';
+  // Khóa Mô tô không bắt buộc gán đủ LuuLuong/5 giáo viên như Ô tô
+  const requiredCarCount = isMoto ? 0 : requiredCount;
+  const requiredTeacherCount = isMoto ? 0 : requiredCount;
 
   const loadResources = async () => {
     setLoading(true);
@@ -83,7 +90,7 @@ export default function CreateCourseForm() {
   };
 
   const handleNextStep1 = async () => {
-    if (!formData.TenKhoa || !formData.MaKhoa || formData.LuuLuong <= 0) {
+    if (!formData.TenKhoa.trim() || !formData.MaKhoa.trim() || formData.LuuLuong <= 0) {
       alert("Vui lòng điền đủ Tên Khóa, Mã Khóa và Lưu lượng > 0.");
       return;
     }
@@ -91,33 +98,54 @@ export default function CreateCourseForm() {
     setStep(isMoto ? 3 : 2);
   };
 
+  const compatibleCarCount = useMemo(
+    () => resources.cars.filter(c => c.isCompatible).length,
+    [resources.cars]
+  );
+
   const handleNextStep2 = () => {
-    if (selectedCars.length < requiredCount) {
-      alert(`Bạn cần chọn ít nhất ${requiredCount} xe (đã chọn ${selectedCars.length}).`);
-      return;
+    if (selectedCars.length < requiredCarCount) {
+      if (compatibleCarCount < requiredCarCount && resources.cars.length > 0) {
+        const ok = window.confirm(
+          `Trung tâm ${formData.TrungTam} hiện có ${compatibleCarCount} xe hạng ${formData.Hang} (đã chọn ${selectedCars.length}/${requiredCarCount} xe). Bạn vẫn muốn tiếp tục sang bước chọn Giáo viên?`
+        );
+        if (!ok) return;
+      } else {
+        alert(`Bạn cần chọn ít nhất ${requiredCarCount} xe (đã chọn ${selectedCars.length}).`);
+        return;
+      }
     }
     setStep(3);
   };
 
   const handleSubmit = async () => {
-    if (selectedTeachers.length < requiredCount) {
-      alert(`Bạn cần chọn ít nhất ${requiredCount} giáo viên (đã chọn ${selectedTeachers.length}).`);
-      return;
+    if (!isMoto && selectedTeachers.length < requiredTeacherCount) {
+      if (resources.teachers.length < requiredTeacherCount && resources.teachers.length > 0) {
+        const ok = window.confirm(
+          `Trung tâm ${formData.TrungTam} hiện có ${resources.teachers.length} giáo viên (đã chọn ${selectedTeachers.length}/${requiredTeacherCount}). Bạn vẫn muốn mở khóa?`
+        );
+        if (!ok) return;
+      } else {
+        alert(`Bạn cần chọn ít nhất ${requiredTeacherCount} giáo viên (đã chọn ${selectedTeachers.length}).`);
+        return;
+      }
     }
-    if (!isMoto && selectedCars.length < requiredCount) {
-      alert(`Bạn cần chọn ít nhất ${requiredCount} xe (đã chọn ${selectedCars.length}).`);
+    if (!isMoto && selectedCars.length < requiredCarCount && compatibleCarCount >= requiredCarCount) {
+      alert(`Bạn cần chọn ít nhất ${requiredCarCount} xe (đã chọn ${selectedCars.length}).`);
       return;
     }
     setLoading(true);
     const res = await createCourse({
       ...formData,
-      cars: selectedCars,
+      MaKhoa: formData.MaKhoa.trim(),
+      TenKhoa: formData.TenKhoa.trim(),
+      cars: isMoto ? [] : selectedCars,
       teachers: selectedTeachers
     });
     setLoading(false);
     if (res.success) {
-      alert("Khởi tạo khóa học thành công! Khóa học đang ở trạng thái chờ duyệt. Vui lòng chờ duyệt trước khi tuyển sinh.");
-      router.push('/courses');
+      alert("Khởi tạo khóa học thành công! Khóa học đang ở trạng thái chờ duyệt. Vui lòng vào Danh Sách Chờ Duyệt để mở tuyển sinh.");
+      router.push('/courses/approval');
     } else {
       alert("Lỗi: " + res.error);
     }
@@ -126,8 +154,8 @@ export default function CreateCourseForm() {
   const toggleCar = (bienSo: string) => {
     setSelectedCars(prev => {
       if (prev.includes(bienSo)) return prev.filter(c => c !== bienSo);
-      if (prev.length >= requiredCount) {
-        if (!window.confirm(`Bạn đã chọn đủ ${requiredCount} xe. Bạn có chắc chắn muốn chọn thêm không?`)) {
+      if (requiredCarCount > 0 && prev.length >= requiredCarCount) {
+        if (!window.confirm(`Bạn đã chọn đủ ${requiredCarCount} xe. Bạn có chắc chắn muốn chọn thêm không?`)) {
           return prev;
         }
       }
@@ -138,8 +166,8 @@ export default function CreateCourseForm() {
   const toggleTeacher = (id: number) => {
     setSelectedTeachers(prev => {
       if (prev.includes(id)) return prev.filter(t => t !== id);
-      if (prev.length >= requiredCount) {
-        if (!window.confirm(`Bạn đã chọn đủ ${requiredCount} giáo viên. Bạn có chắc chắn muốn chọn thêm không?`)) {
+      if (!isMoto && requiredTeacherCount > 0 && prev.length >= requiredTeacherCount) {
+        if (!window.confirm(`Bạn đã chọn đủ ${requiredTeacherCount} giáo viên. Bạn có chắc chắn muốn chọn thêm không?`)) {
           return prev;
         }
       }
@@ -147,10 +175,9 @@ export default function CreateCourseForm() {
     });
   };
 
-  // Group cars by ChuXe to show quota
   const chuXeQuota = useMemo(() => {
     const quota: Record<string, number> = {};
-    const rate = rates[formData.Hang] || 5;
+    const rate = rates[formData.Hang] || (['C1', 'C', 'D2', 'D'].includes(formData.Hang) ? 8 : 5);
     selectedCars.forEach(bienSo => {
       const car = resources.cars.find(c => c.BienSo === bienSo);
       if (car && car.ChuXe) {
@@ -170,8 +197,8 @@ export default function CreateCourseForm() {
             </div>
             <h2 className="text-lg font-extrabold text-slate-900">
               {step === 1 && "Bước 1: Thông tin Khóa Đào tạo"}
-              {step === 2 && "Bước 2: Phân bổ Phương tiện (Xe)"}
-              {step === 3 && "Bước 3: Phân bổ Giáo viên"}
+              {step === 2 && `Bước 2: Phân bổ Phương tiện — ${formData.TrungTam}`}
+              {step === 3 && `Bước 3: Phân bổ Giáo viên — ${formData.TrungTam}`}
             </h2>
           </div>
           
@@ -193,9 +220,9 @@ export default function CreateCourseForm() {
         {/* Thanh tiến trình 3 bước */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[
-            { num: 1, label: "1. Thông tin khóa", hidden: false },
-            { num: 2, label: isMoto ? "2. Xe (Bỏ qua cho Mô tô)" : `2. Chọn Xe (${selectedCars.length}/${requiredCount})`, hidden: false },
-            { num: 3, label: `3. Chọn Giáo viên (${selectedTeachers.length}/${requiredCount})`, hidden: false },
+            { num: 1, label: "1. Thông tin khóa" },
+            { num: 2, label: isMoto ? "2. Xe (Bỏ qua cho Mô tô)" : `2. Chọn Xe (${selectedCars.length}/${requiredCarCount})` },
+            { num: 3, label: isMoto ? `3. Giáo viên (Tùy chọn: ${selectedTeachers.length})` : `3. Chọn Giáo viên (${selectedTeachers.length}/${requiredTeacherCount})` },
           ].map((s) => {
             const isCurrent = step === s.num;
             const isDone = step > s.num || (s.num === 2 && isMoto && step === 3);
@@ -260,10 +287,10 @@ export default function CreateCourseForm() {
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-slate-600">
-                    Lưu lượng tối đa ({courseType === 'OTO' ? 'Ô tô' : `Mô tô Hạng ${formData.Hang}`})
+                    Lưu lượng đang đào tạo — {formData.TrungTam} ({courseType === 'OTO' ? 'Ô tô' : `Mô tô Hạng ${formData.Hang}`})
                   </div>
                   <div className="text-xl font-bold text-indigo-900">
-                    {currentCapacity} <span className="text-sm font-normal text-slate-500">/ {maxCapacity} học viên / khóa</span>
+                    {currentCapacity} <span className="text-sm font-normal text-slate-500">/ {maxCapacity} học viên</span>
                   </div>
                   {courseType === 'MOTO' && (
                     <div className="text-xs text-indigo-600 font-medium mt-1 leading-relaxed">
@@ -287,7 +314,6 @@ export default function CreateCourseForm() {
                 </div>
               </div>
             </div>
-
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="space-y-2">
@@ -327,7 +353,13 @@ export default function CreateCourseForm() {
               <div className="space-y-2">
                 <Label>Lưu lượng (Số HV) <span className="text-red-500">*</span></Label>
                 <Input type="number" value={formData.LuuLuong || ''} onChange={e => setFormData({...formData, LuuLuong: parseInt(e.target.value) || 0})} />
-                <p className="text-sm text-slate-500 font-medium mt-1">Yêu cầu chọn: <strong className="text-indigo-600">{isMoto ? `${requiredCount} GV` : `${requiredCount} Xe & ${requiredCount} GV`}</strong></p>
+                <p className="text-sm text-slate-500 font-medium mt-1">
+                  {isMoto ? (
+                    <>Phân công GV: <strong className="text-emerald-600">Tùy chọn (Không bắt buộc)</strong></>
+                  ) : (
+                    <>Yêu cầu chọn: <strong className="text-indigo-600">{requiredCarCount} Xe &amp; {requiredTeacherCount} GV</strong></>
+                  )}
+                </p>
               </div>
               <div className="space-y-2">
                 <Label>Ngày Khai giảng</Label>
@@ -358,7 +390,7 @@ export default function CreateCourseForm() {
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-               <div className="space-y-2">
+              <div className="space-y-2">
                 <Label>Ngày Tốt nghiệp dự kiến</Label>
                 <Input type="date" value={formData.NgayTotNghiep} onChange={e => setFormData({...formData, NgayTotNghiep: e.target.value})} />
               </div>
@@ -375,8 +407,7 @@ export default function CreateCourseForm() {
             <Alert className="bg-indigo-50 border-indigo-200">
               <Info className="h-4 w-4 text-indigo-600" />
               <AlertDescription className="text-indigo-800">
-                Lưu lượng khóa: <strong>{formData.LuuLuong}</strong>. Cần chọn ít nhất <strong>{requiredCount}</strong> xe.
-                Bạn đã chọn: <strong>{selectedCars.length}</strong>/{requiredCount}.
+                Trung tâm <strong>{formData.TrungTam}</strong> • Lưu lượng khóa: <strong>{formData.LuuLuong}</strong> • Cần chọn ít nhất <strong>{requiredCarCount}</strong> xe (đã chọn: <strong>{selectedCars.length}</strong>/{requiredCarCount} • có <strong>{compatibleCarCount}</strong> xe hạng {formData.Hang}).
               </AlertDescription>
             </Alert>
             
@@ -385,7 +416,7 @@ export default function CreateCourseForm() {
                 <div className="relative w-full sm:w-72">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
-                    placeholder="Tìm biển số xe..."
+                    placeholder="Tìm biển số, chủ xe..."
                     className="pl-9 h-9 bg-white border-slate-200"
                     value={searchCar}
                     onChange={e => setSearchCar(e.target.value)}
@@ -396,18 +427,24 @@ export default function CreateCourseForm() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const availableCompatible = resources.cars
-                      .filter(c => c.isCompatible && !c.ActiveCourseName)
-                      .map(c => c.BienSo);
-                    const fallbackCompatible = resources.cars
-                      .filter(c => c.isCompatible)
-                      .map(c => c.BienSo);
-                    const pool = availableCompatible.length >= requiredCount ? availableCompatible : fallbackCompatible;
-                    setSelectedCars(pool.slice(0, requiredCount));
+                    const baseList = showAllCars ? resources.cars : resources.cars.filter(c => c.isCompatible);
+                    const availablePool = baseList.filter(c => !c.ActiveCourseName).map(c => c.BienSo);
+                    const fallbackPool = baseList.map(c => c.BienSo);
+                    const pool = availablePool.length >= requiredCarCount ? availablePool : fallbackPool;
+                    setSelectedCars(pool.slice(0, requiredCarCount));
                   }}
                   className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold h-9"
                 >
-                  Chọn nhanh đủ {requiredCount} xe
+                  Chọn nhanh đủ {requiredCarCount} xe
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAllCars(prev => !prev)}
+                  className={`h-9 font-semibold ${showAllCars ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-slate-200 text-slate-600'}`}
+                >
+                  {showAllCars ? 'Chỉ hiện xe đúng hạng' : `Hiện tất cả xe (${resources.cars.length})`}
                 </Button>
                 {selectedCars.length > 0 && (
                   <Button
@@ -437,7 +474,7 @@ export default function CreateCourseForm() {
                             <Truck className="w-5 h-5" />
                           </div>
                           <DialogTitle className="text-lg font-bold text-slate-800">
-                            Chọn thêm xe B-STD cho khóa {formData.Hang}
+                            Chọn thêm xe B-STD ({formData.TrungTam}) cho khóa {formData.Hang}
                           </DialogTitle>
                         </div>
                       </DialogHeader>
@@ -457,7 +494,7 @@ export default function CreateCourseForm() {
                       
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                         {resources.cars
-                          .filter(car => car.HangXe === 'B (STD)')
+                          .filter(car => car.isStd || car.HangDaoTao === 'B-TD' || car.HangXe === 'B (STD)')
                           .filter(car => searchStdCar.trim() === '' || car.BienSo.toLowerCase().includes(searchStdCar.toLowerCase().trim()))
                           .sort((a, b) => {
                             if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
@@ -516,10 +553,13 @@ export default function CreateCourseForm() {
               <div className="flex-1 min-w-0">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {resources.cars
-                    .filter(car => car.isCompatible || selectedCars.includes(car.BienSo)) // Show compatible OR explicitly selected ones (from popup)
-                    .filter(car => searchCar.trim() === '' || car.BienSo.toLowerCase().includes(searchCar.toLowerCase().trim()))
+                    .filter(car => showAllCars || car.isCompatible || selectedCars.includes(car.BienSo))
+                    .filter(car => {
+                      if (searchCar.trim() === '') return true;
+                      const q = searchCar.toLowerCase().trim();
+                      return car.BienSo.toLowerCase().includes(q) || (car.ChuXe || '').toLowerCase().includes(q);
+                    })
                     .sort((a, b) => {
-                      // Sort available cars to the top (those without an ActiveCourseName)
                       if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
                       if (a.ActiveCourseName && !b.ActiveCourseName) return 1;
                       return 0;
@@ -527,7 +567,7 @@ export default function CreateCourseForm() {
                     .map(car => {
                     const isSelected = selectedCars.includes(car.BienSo);
                     const isBusy = !!car.ActiveCourseName;
-                    const canSelect = car.isCompatible;
+                    const canSelect = showAllCars || car.isCompatible || isSelected;
                     
                     return (
                       <div 
@@ -546,7 +586,14 @@ export default function CreateCourseForm() {
                           <div className="font-bold flex flex-wrap items-center gap-2 text-slate-900">
                             <Truck className="w-4 h-4 text-slate-500 shrink-0" />
                             <span className="whitespace-nowrap">{car.BienSo}</span>
-                            <span className="text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md font-semibold text-slate-700 whitespace-nowrap">{car.HangXe}</span>
+                            <span className="text-xs bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md font-semibold text-indigo-700 whitespace-nowrap">
+                              {car.HangDaoTao || car.HangXe || '-'}
+                            </span>
+                            {car.NhanHieu && (
+                              <span className="text-xs bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md font-medium text-slate-600 whitespace-nowrap">
+                                {car.NhanHieu}
+                              </span>
+                            )}
                           </div>
                           <div className="text-sm text-slate-600 mt-1 truncate">Chủ xe: {car.ChuXe || 'Không rõ'}</div>
                           <div className="text-xs text-slate-500 mt-1">
@@ -555,12 +602,17 @@ export default function CreateCourseForm() {
                             <span className="whitespace-nowrap">Hạn GPXTL: <strong className="text-slate-700 whitespace-nowrap">{car.HanGPTL || '-'}</strong></span>
                           </div>
                           {isBusy && <div className="text-xs font-semibold text-rose-500 mt-1">Đang bận: {car.ActiveCourseName}</div>}
-                          {!canSelect && <div className="text-xs text-slate-500 italic mt-1">Không phù hợp với hạng {formData.Hang}</div>}
+                          {!car.isCompatible && <div className="text-xs text-amber-600 italic mt-1">Khác hạng ({car.HangDaoTao || car.HangXe})</div>}
                         </div>
                       </div>
-                    )
+                    );
                   })}
                 </div>
+                {compatibleCarCount === 0 && !showAllCars && (
+                  <div className="p-6 text-center bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm font-medium">
+                    Trung tâm <strong>{formData.TrungTam}</strong> hiện chưa có xe mang hạng <strong>{formData.Hang}</strong>. Bạn có thể bấm <strong>&ldquo;Hiện tất cả xe&rdquo;</strong> ở trên hoặc bấm Tiếp tục để qua bước chọn Giáo viên.
+                  </div>
+                )}
               </div>
               
               {/* Sidebar Quota */}
@@ -590,8 +642,17 @@ export default function CreateCourseForm() {
             <Alert className="bg-indigo-50 border-indigo-200">
               <Info className="h-4 w-4 text-indigo-600" />
               <AlertDescription className="text-indigo-800">
-                Lưu lượng khóa: <strong>{formData.LuuLuong}</strong>. Cần chọn ít nhất <strong>{requiredCount}</strong> giáo viên.
-                Bạn đã chọn: <strong>{selectedTeachers.length}</strong>/{requiredCount}.
+                {isMoto ? (
+                  <>
+                    Khóa Mô tô Hạng <strong>{formData.Hang}</strong> ({formData.TrungTam}) • Lưu lượng: <strong>{formData.LuuLuong}</strong> HV.
+                    Phân công giáo viên là <strong>tùy chọn</strong> (đã chọn: <strong>{selectedTeachers.length}</strong> GV) — bạn có thể bấm <strong>Mở Khóa</strong> ngay hoặc chọn GV phụ trách bên dưới.
+                  </>
+                ) : (
+                  <>
+                    Trung tâm <strong>{formData.TrungTam}</strong> • Lưu lượng khóa: <strong>{formData.LuuLuong}</strong>. Cần chọn ít nhất <strong>{requiredTeacherCount}</strong> giáo viên.
+                    Bạn đã chọn: <strong>{selectedTeachers.length}</strong>/{requiredTeacherCount}.
+                  </>
+                )}
               </AlertDescription>
             </Alert>
             
@@ -605,23 +666,22 @@ export default function CreateCourseForm() {
                   onChange={e => setSearchTeacher(e.target.value)}
                 />
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const eligible = resources.teachers.filter(
-                    gv => !isMoto || gv.HangGPLX === 'A' || gv.HangGPLX === 'A1'
-                  );
-                  const freeEligible = eligible.filter(gv => !gv.ActiveCourseName).map(gv => gv.Id);
-                  const allEligible = eligible.map(gv => gv.Id);
-                  const pool = freeEligible.length >= requiredCount ? freeEligible : allEligible;
-                  setSelectedTeachers(pool.slice(0, requiredCount));
-                }}
-                className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold h-9"
-              >
-                Chọn nhanh đủ {requiredCount} GV
-              </Button>
+              {!isMoto && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const freeEligible = resources.teachers.filter(gv => !gv.ActiveCourseName).map(gv => gv.Id);
+                    const allEligible = resources.teachers.map(gv => gv.Id);
+                    const pool = freeEligible.length >= requiredTeacherCount ? freeEligible : allEligible;
+                    setSelectedTeachers(pool.slice(0, requiredTeacherCount));
+                  }}
+                  className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold h-9"
+                >
+                  Chọn nhanh đủ {requiredTeacherCount} GV
+                </Button>
+              )}
               {selectedTeachers.length > 0 && (
                 <Button
                   type="button"
@@ -637,7 +697,6 @@ export default function CreateCourseForm() {
             
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {resources.teachers
-                .filter(gv => !isMoto || gv.HangGPLX === 'A' || gv.HangGPLX === 'A1')
                 .filter(gv => searchTeacher.trim() === '' || gv.HoTen.toLowerCase().includes(searchTeacher.toLowerCase().trim()))
                 .sort((a, b) => {
                   if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
@@ -667,14 +726,14 @@ export default function CreateCourseForm() {
                         <span className="truncate">{gv.HoTen}</span>
                       </div>
                       <div className="text-xs mt-1 text-slate-600">
-                        <span className="whitespace-nowrap">GPLX: <span className="font-semibold text-slate-800 whitespace-nowrap">{gv.HangGPLX || '?'}</span></span>
+                        <span className="whitespace-nowrap">GPLX: <span className="font-semibold text-slate-800 whitespace-nowrap">{gv.HangGPLX || gv.HangGVTH || '-'}</span></span>
                         {" | "}
                         <span className="whitespace-nowrap">Hạn GPLX: <span className="font-semibold text-slate-800 whitespace-nowrap">{gv.HanGPLX || '-'}</span></span>
                       </div>
                       {isBusy && <div className="text-xs font-semibold text-rose-500 mt-1">Đang bận: {gv.ActiveCourseName}</div>}
                     </div>
                   </div>
-                )
+                );
               })}
             </div>
           </div>
@@ -693,7 +752,7 @@ export default function CreateCourseForm() {
         {step === 1 && (
           <Button onClick={handleNextStep1} disabled={loading} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg">
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-            {isMoto ? "Tiếp tục (Chọn GV)" : "Tiếp tục (Chọn Xe)"}
+            {isMoto ? "Tiếp tục (Bước GV / Mở khóa)" : "Tiếp tục (Chọn Xe)"}
           </Button>
         )}
         
@@ -704,7 +763,11 @@ export default function CreateCourseForm() {
         )}
 
         {step === 3 && (
-          <Button onClick={handleSubmit} disabled={loading || selectedTeachers.length < requiredCount} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg">
+          <Button
+            onClick={handleSubmit}
+            disabled={loading || (!isMoto && resources.teachers.length >= requiredTeacherCount && selectedTeachers.length < requiredTeacherCount)}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg"
+          >
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
             Mở Khóa
           </Button>

@@ -1,119 +1,192 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { FileText, Download, CheckCircle2, Filter, Upload, Trash2, ExternalLink, Loader2, Search } from "lucide-react";
-
-type Props = {
-  courses: string[];
-};
+import { useState, useEffect, useMemo, useRef } from "react";
+import {
+  FileText,
+  Download,
+  CheckCircle2,
+  Upload,
+  Trash2,
+  ExternalLink,
+  Loader2,
+  Search,
+  Archive,
+  RefreshCw,
+} from "lucide-react";
+import type { DecisionCourseOption } from "@/actions/records";
 
 type DriveFile = {
   id: string;
   name: string;
   webViewLink: string;
+  createdTime?: string;
+  size?: number;
 };
 
 const STAGES = [
   {
     id: "stage-1",
-    title: "Giai đoạn 1: Chuẩn bị Khai Giảng (Mở khóa)",
-    description: "Các biểu mẫu báo cáo và thông báo mở khóa đào tạo gửi Sở GTVT.",
+    shortLabel: "1. Mở khóa",
     documents: [
       { id: "Bao_Cao_Mo_Khoa", name: "Báo cáo mở khóa đào tạo", template: "Bao_Cao_Mo_Khoa.docx" },
       { id: "Quyet_Dinh_Mo_Khoa", name: "Quyết định mở khóa", template: "Quyet_Dinh_Mo_Khoa.docx" },
       { id: "Thong_Bao_Chieu_Sinh", name: "Thông báo chiêu sinh", template: "Thong_Bao_Chieu_Sinh.docx" },
-    ]
+    ],
   },
   {
     id: "stage-2",
-    title: "Giai đoạn 2: Tổ chức Kỳ thi (Kiểm tra HTKH)",
-    description: "Hồ sơ chuẩn bị cho kỳ thi hoàn thành khóa học tại Trung tâm.",
+    shortLabel: "2. Tổ chức thi",
     documents: [
       { id: "11_0_Bia_Quyet_Dinh", name: "11.0 Bìa Quyết định", template: "11_0_Bia_Quyet_Dinh.docx" },
       { id: "11_1_QD_Thanh_Lap_Hoi_Dong", name: "11.1 Quyết định thành lập Hội đồng xét HTKH", template: "11_1_QD_Thanh_Lap_Hoi_Dong.docx" },
       { id: "11_2_QD_Ban_Chuc_Nang", name: "11.2 Quyết định Ban chức năng, phân công", template: "11_2_QD_Ban_Chuc_Nang.docx" },
       { id: "11_4_QD_Cong_Nhan_Du_DK", name: "11.4 Quyết định công nhận đủ điều kiện thi", template: "11_4_QD_Cong_Nhan_Du_DK.docx" },
       { id: "11_5_TB_Ky_Tot_Nghiep", name: "11.5 Thông báo kỳ tốt nghiệp", template: "11_5_TB_Ky_Tot_Nghiep.docx" },
-    ]
+    ],
   },
   {
     id: "stage-3",
-    title: "Giai đoạn 3: Kết quả thi & Xét tốt nghiệp",
-    description: "Biên bản và quyết định công nhận kết quả sau kỳ thi.",
+    shortLabel: "3. Xét tốt nghiệp",
     documents: [
       { id: "11_3_BB_Hop_Hoi_Dong_Lan_1", name: "11.3 Biên bản họp Hội đồng lần 1", template: "11_3_BB_Hop_Hoi_Dong_Lan_1.docx" },
       { id: "11_6_BB_Hop_Hoi_Dong_Lan_2", name: "11.6 Biên bản họp Hội đồng lần 2", template: "11_6_BB_Hop_Hoi_Dong_Lan_2.docx" },
       { id: "11_7_BB_Tong_Hop_Ket_Qua", name: "11.7 Biên bản tổng hợp kết quả", template: "11_7_BB_Tong_Hop_Ket_Qua.docx" },
       { id: "11_9_QD_Cong_Nhan_Va_Cap_Giay", name: "11.8/11.9 Quyết định công nhận kết quả & cấp giấy", template: "11_9_QD_Cong_Nhan_Va_Cap_Giay.docx" },
-    ]
-  }
+    ],
+  },
 ];
 
-export default function DecisionsClient({ courses }: Props) {
-  const [selectedCourse, setSelectedCourse] = useState<string>("");
+function matchCourseHang(c: DecisionCourseOption, cat: string): boolean {
+  if (!cat) return true;
+  const h = (c.hang || "").toUpperCase();
+  const code = c.maKhoa.toUpperCase();
+  if (cat === "B-TD") {
+    return h.includes("TD") || h.includes("B1") || code.includes("B01") || code.includes("TD");
+  }
+  if (cat === "B-SS") {
+    return (
+      h === "B" ||
+      h.includes("SS") ||
+      h.includes("B2") ||
+      (code.includes("B") && !code.includes("B01") && !code.includes("TD"))
+    );
+  }
+  if (cat === "C1") return h.includes("C") || code.includes("C");
+  if (cat === "A1") return h.includes("A1") || code.includes("A1");
+  if (cat === "A") {
+    return (h === "A" || code.includes("A")) && !h.includes("A1") && !code.includes("A1");
+  }
+  return true;
+}
+
+export default function DecisionsClient({
+  courses,
+  initialCourse = "",
+}: {
+  courses: DecisionCourseOption[];
+  initialCourse?: string;
+}) {
+  const [selectedCourse, setSelectedCourse] = useState<string>(
+    initialCourse || courses[0]?.maKhoa || ""
+  );
   const [category, setCategory] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [activeStage, setActiveStage] = useState<string>("ALL");
+
   const [files, setFiles] = useState<DriveFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [currentDocId, setCurrentDocId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const filteredCourses = courses.filter(c => {
-    let matchCategory = true;
-    if (category === 'B01') matchCategory = c.includes('B01');
-    else if (category === 'B') matchCategory = c.includes('B') && !c.includes('B01');
-    else if (category === 'C1') matchCategory = c.includes('C1') || c.includes('C');
-    else if (category === 'A1') matchCategory = c.includes('A1');
-    else if (category === 'A') matchCategory = c.includes('A') && !c.includes('A1') && !c.includes('A2');
-    
-    const matchSearch = c.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchCategory && matchSearch;
-  });
+  const filteredCourses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return courses.filter((c) => {
+      if (!matchCourseHang(c, category)) return false;
+      if (q) {
+        return (
+          c.maKhoa.toLowerCase().includes(q) ||
+          c.tenKhoa.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [courses, category, searchQuery]);
 
-  const totalDocs = STAGES.reduce((acc, stage) => acc + stage.documents.length, 0);
-  const uploadedDocsCount = STAGES.reduce((acc, stage) => {
-    return acc + stage.documents.filter(doc => files.some(f => f.name.startsWith(doc.id + "."))).length;
-  }, 0);
-  const progressPercent = totalDocs === 0 ? 0 : Math.round((uploadedDocsCount / totalDocs) * 100);
+  const currentCourseMeta = useMemo(
+    () => courses.find((c) => c.maKhoa === selectedCourse) || null,
+    [courses, selectedCourse]
+  );
 
   const fetchFiles = async (courseId: string) => {
+    if (!courseId) {
+      setFiles([]);
+      return;
+    }
     setLoading(true);
     try {
-      const res = await fetch(`/api/decisions/files?courseId=${encodeURIComponent(courseId)}`);
+      const res = await fetch(
+        `/api/decisions/files?courseId=${encodeURIComponent(courseId)}`
+      );
       const data = await res.json();
-      if (data.files) {
-        setFiles(data.files);
-      } else {
-        setFiles([]);
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Lỗi: Không thể tải danh sách file");
+      setFiles(data.files || []);
+    } catch {
+      setFiles([]);
     }
     setLoading(false);
   };
 
   useEffect(() => {
-    if (selectedCourse) {
-      fetchFiles(selectedCourse);
-    } else {
-      setFiles([]);
-    }
+    fetchFiles(selectedCourse);
   }, [selectedCourse]);
 
+  const getUploadedFile = (docId: string) =>
+    files.find((f) => f.name.startsWith(docId + "."));
+
+  const allDocs = useMemo(
+    () =>
+      STAGES.flatMap((st) =>
+        st.documents.map((d) => ({
+          ...d,
+          stageId: st.id,
+          stageLabel: st.shortLabel,
+        }))
+      ),
+    []
+  );
+
+  const uploadedCount = useMemo(
+    () => allDocs.filter((d) => Boolean(getUploadedFile(d.id))).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allDocs, files]
+  );
+  const totalDocs = allDocs.length;
+  const progressPercent =
+    totalDocs === 0 ? 0 : Math.round((uploadedCount / totalDocs) * 100);
+
+  const visibleDocs = useMemo(
+    () =>
+      activeStage === "ALL"
+        ? allDocs
+        : allDocs.filter((d) => d.stageId === activeStage),
+    [allDocs, activeStage]
+  );
+
   const handleUploadClick = (docId: string) => {
+    if (!selectedCourse) {
+      alert("Vui lòng chọn khóa đào tạo trước.");
+      return;
+    }
     setCurrentDocId(docId);
     fileInputRef.current?.click();
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0 || !currentDocId || !selectedCourse) return;
-    
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !currentDocId || !selectedCourse) return;
+
     setUploadingDocId(currentDocId);
-    
     const formData = new FormData();
     formData.append("file", file);
     formData.append("courseId", selectedCourse);
@@ -127,216 +200,317 @@ export default function DecisionsClient({ courses }: Props) {
       });
       const data = await res.json();
       if (data.success) {
-        alert("Đã tải file lên Google Drive thành công");
-        fetchFiles(selectedCourse);
+        await fetchFiles(selectedCourse);
       } else {
-        alert("Lỗi: " + (data.error || "Tải lên thất bại"));
+        alert("Lỗi tải lên: " + (data.error || "Không xác định"));
       }
-    } catch (err) {
-      alert("Lỗi kết nối khi tải lên");
+    } catch {
+      alert("Lỗi kết nối khi tải lên.");
     }
-    
+
     setUploadingDocId(null);
     setCurrentDocId(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleDelete = async (fileId: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa file này khỏi Google Drive không?")) return;
-    
+    if (!confirm("Xóa hồ sơ quyết định này khỏi kho lưu trữ?")) return;
     try {
-      const res = await fetch(`/api/decisions/delete?fileId=${fileId}`, { method: "DELETE" });
+      const res = await fetch(
+        `/api/decisions/delete?fileId=${encodeURIComponent(fileId)}`,
+        { method: "DELETE" }
+      );
       const data = await res.json();
       if (data.success) {
-        alert("File đã được xóa thành công");
-        setFiles(files.filter(f => f.id !== fileId));
+        setFiles((prev) => prev.filter((f) => f.id !== fileId));
       } else {
-        alert("Lỗi: " + (data.error || "Xóa thất bại"));
+        alert("Lỗi xóa: " + (data.error || "Không xác định"));
       }
-    } catch (err) {
-      alert("Lỗi kết nối khi xóa");
+    } catch {
+      alert("Lỗi kết nối khi xóa.");
     }
   };
 
-  const getUploadedFile = (docId: string) => {
-    return files.find(f => f.name.startsWith(docId + "."));
-  };
-
   return (
-    <div className="space-y-5 w-full min-w-0">
-      <input type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.doc,.docx,.xls,.xlsx" />
-      
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 space-y-4">
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
-            <h2 className="text-lg font-extrabold text-slate-900">Hồ sơ Quyết định theo Khóa</h2>
-          </div>
+    <div className="space-y-4 w-full min-w-0">
+      <input
+        type="file"
+        className="hidden"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+        accept=".pdf,.doc,.docx,.xls,.xlsx"
+      />
 
-          <div className="flex flex-col sm:flex-row gap-3 items-end">
-            <div className="w-full sm:w-44">
-              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wider">Lọc Hạng</label>
-              <select
-                value={category}
-                onChange={(e) => { setCategory(e.target.value); setSelectedCourse(""); }}
-                className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm font-medium text-slate-700"
-              >
-                <option value="">Tất cả hạng</option>
-                <option value="B">Hạng B</option>
-                <option value="B01">Hạng B01</option>
-                <option value="C1">Hạng C1</option>
-                <option value="A1">Hạng A1</option>
-                <option value="A">Hạng A</option>
-              </select>
-            </div>
+      {/* KHỐI ĐIỀU KHIỂN TRÊN */}
+      <div className="bg-white rounded-xl shadow-2xs border border-slate-200/85 overflow-hidden">
+        <div className="p-4 bg-slate-50/70 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700"
+            >
+              <option value="">Tất cả hạng</option>
+              <option value="B-TD">Hạng B-TD (STĐ)</option>
+              <option value="B-SS">Hạng B-SS (Số sàn)</option>
+              <option value="C1">Hạng C1 / C</option>
+              <option value="A1">Hạng A1</option>
+              <option value="A">Hạng A</option>
+            </select>
 
-            <div className="w-full sm:w-56">
-              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wider">Tìm Kiếm</label>
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Nhập mã khóa..."
-                  value={searchQuery}
-                  onChange={(e) => { setSearchQuery(e.target.value); setSelectedCourse(""); }}
-                  className="w-full h-9 pl-9 pr-3 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm font-medium"
-                />
-              </div>
+            <div className="relative w-44 sm:w-52">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Lọc nhanh mã khóa..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full h-9 pl-8 pr-2.5 bg-white border border-slate-200 rounded-lg text-xs font-medium"
+              />
             </div>
 
-            <div className="flex-1 w-full sm:w-auto">
-              <label className="block text-xs font-bold text-slate-600 mb-1 uppercase tracking-wider">Chọn Khóa Đào Tạo ({filteredCourses.length})</label>
-              <select
-                value={selectedCourse}
-                onChange={(e) => setSelectedCourse(e.target.value)}
-                className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm font-semibold text-slate-800"
-              >
-                <option value="">-- Vui lòng chọn Khóa --</option>
-                {filteredCourses.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          
-          {selectedCourse && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-slate-200">
-              <div className="flex items-center gap-2 px-3.5 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg border border-indigo-100 w-full sm:w-auto">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span className="text-sm font-bold truncate">Đang quản lý: {selectedCourse}</span>
-              </div>
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <div className="text-sm font-medium text-slate-600 whitespace-nowrap">
-                  Tiến độ: <span className="font-bold text-slate-800">{uploadedDocsCount}/{totalDocs}</span> tài liệu
-                </div>
-                <div className="w-full sm:w-48 h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                  <div 
-                    className={`h-full transition-all duration-500 ${progressPercent === 100 ? 'bg-emerald-500' : 'bg-indigo-600'}`} 
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                </div>
-                <div className={`text-xs font-bold w-9 text-right whitespace-nowrap ${progressPercent === 100 ? 'text-emerald-600' : 'text-indigo-600'}`}>
-                  {progressPercent}%
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="p-4 sm:p-6 bg-white">
-          {!selectedCourse ? (
-            <div className="flex flex-col items-center justify-center p-12 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
-              <FileText className="w-10 h-10 text-slate-300 mb-3" />
-              <h3 className="text-base font-bold text-slate-700">Chưa chọn Khóa đào tạo</h3>
-              <p className="text-sm text-slate-500 max-w-md mt-1.5">Vui lòng chọn một khóa học ở thanh công cụ phía trên để hiển thị hoặc tải lên hồ sơ Quyết định.</p>
-            </div>
-          ) : loading ? (
-            <div className="flex justify-center p-12">
-              <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-              {STAGES.map((stage, index) => (
-                <div key={stage.id} className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
-                  <div className="p-4 border-b border-slate-200 bg-slate-50/70 flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
-                      {index + 1}
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-sm text-slate-900 leading-tight">{stage.title.split(': ')[1]}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">{stage.description}</p>
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 flex flex-col gap-2.5 bg-white">
-                    {stage.documents.map(doc => {
-                      const uploadedFile = getUploadedFile(doc.id);
-                      const isUploading = uploadingDocId === doc.id;
-                      
-                      return (
-                        <div key={doc.id} className={`group rounded-xl border p-3.5 transition-all duration-200 overflow-hidden cursor-default ${uploadedFile ? 'bg-emerald-50/40 border-emerald-200' : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/20'}`}>
-                          <div className="flex items-start gap-3">
-                            <div className={`p-2 rounded-lg transition-colors mt-0.5 shrink-0 ${uploadedFile ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-500 group-hover:bg-indigo-50 group-hover:text-indigo-600'}`}>
-                              {uploadedFile ? <CheckCircle2 className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <h4 className="text-sm font-bold text-slate-800 leading-snug">
-                                {doc.name}
-                              </h4>
-                              <div className="flex items-center gap-2 mt-2.5">
-                                {uploadedFile ? (
-                                  <div className="flex items-center gap-2 w-full">
-                                    <a 
-                                      href={uploadedFile.webViewLink} 
-                                      target="_blank" 
-                                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-white border border-slate-200 text-slate-700 rounded-lg shadow-xs hover:bg-slate-50 hover:text-indigo-600 transition-colors whitespace-nowrap"
-                                    >
-                                      <ExternalLink className="w-3.5 h-3.5" /> Xem file
-                                    </a>
-                                    <button 
-                                      onClick={() => handleDelete(uploadedFile.id)}
-                                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                                      title="Xóa file"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center justify-between gap-2 w-full">
-                                    <button 
-                                      onClick={() => handleUploadClick(doc.id)}
-                                      disabled={isUploading}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg shadow-xs transition-colors disabled:opacity-50 whitespace-nowrap"
-                                    >
-                                      {isUploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                                      {isUploading ? "Đang tải lên..." : "Tải lên bản chính"}
-                                    </button>
-                                    <a 
-                                      href={`/templates/decisions/${doc.template}`}
-                                      download={`${selectedCourse}_${doc.template}`}
-                                      className="text-xs font-semibold text-slate-500 hover:text-indigo-600 flex items-center gap-1 underline underline-offset-2 whitespace-nowrap"
-                                      title="Tải biểu mẫu trống"
-                                    >
-                                      <Download className="w-3 h-3" /> Mẫu
-                                    </a>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+            <select
+              value={selectedCourse}
+              onChange={(e) => setSelectedCourse(e.target.value)}
+              className="h-9 px-3 bg-white border border-indigo-200 rounded-lg text-xs sm:text-sm font-semibold text-slate-900 min-w-[200px] max-w-[300px]"
+            >
+              <option value="">-- Chọn khóa đào tạo ({filteredCourses.length}) --</option>
+              {filteredCourses.map((c) => (
+                <option key={c.maKhoa} value={c.maKhoa}>
+                  {c.maKhoa} {c.hang ? `(${c.hang})` : ""} — {c.siSo} HV
+                </option>
               ))}
-            </div>
-          )}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {selectedCourse && (
+              <>
+                <span
+                  className={`text-xs font-semibold px-2.5 py-1 rounded-lg border tabular-nums whitespace-nowrap ${
+                    progressPercent === 100
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                  }`}
+                >
+                  Đã tải: {uploadedCount}/{totalDocs} ({progressPercent}%)
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => fetchFiles(selectedCourse)}
+                  className="h-9 px-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      loading ? "animate-spin" : ""
+                    }`}
+                  />
+                  Làm mới
+                </button>
+
+                {uploadedCount > 0 && (
+                  <a
+                    href={`/api/decisions/zip?courseId=${encodeURIComponent(
+                      selectedCourse
+                    )}`}
+                    className="h-9 px-3.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs whitespace-nowrap shrink-0"
+                  >
+                    <Archive className="w-3.5 h-3.5 shrink-0" />
+                    Tải trọn bộ (.ZIP)
+                  </a>
+                )}
+              </>
+            )}
+          </div>
         </div>
+
+        {/* Hàng tóm tắt khóa + Tab giai đoạn */}
+        {selectedCourse && (
+          <div className="px-4 py-2.5 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="inline-flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setActiveStage("ALL")}
+                className={`h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  activeStage === "ALL"
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Tất cả ({totalDocs})
+              </button>
+              {STAGES.map((st) => {
+                const stUploaded = st.documents.filter((d) =>
+                  Boolean(getUploadedFile(d.id))
+                ).length;
+                const active = activeStage === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setActiveStage(st.id)}
+                    className={`h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                      active
+                        ? "bg-white text-slate-900 shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {st.shortLabel} ({stUploaded}/{st.documents.length})
+                  </button>
+                );
+              })}
+            </div>
+
+            {currentCourseMeta && (
+              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 tabular-nums">
+                <span>
+                  Hạng: <b className="text-slate-900">{currentCourseMeta.hang || "—"}</b>
+                </span>
+                <span>
+                  Sĩ số: <b className="text-slate-900">{currentCourseMeta.siSo} HV</b>
+                </span>
+                <span>
+                  KG: <b className="text-slate-900">{currentCourseMeta.khaiGiang || "—"}</b>
+                </span>
+                <span>
+                  BG: <b className="text-slate-900">{currentCourseMeta.beGiang || "—"}</b>
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* BẢNG HỒ SƠ QUYẾT ĐỊNH */}
+        {!selectedCourse ? (
+          <div className="p-12 text-center text-slate-400 text-sm">
+            Chọn khóa đào tạo ở thanh phía trên để quản lý hồ sơ quyết định.
+          </div>
+        ) : loading ? (
+          <div className="p-12 flex justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+          </div>
+        ) : (
+          <div className="max-h-[70dvh] overflow-auto bg-white">
+            <table className="w-full text-xs sm:text-sm text-left text-slate-600">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
+                <tr>
+                  <th className="px-4 py-2.5 w-36 whitespace-nowrap">Giai đoạn</th>
+                  <th className="px-4 py-2.5">Tên hồ sơ quyết định</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Trạng thái</th>
+                  <th className="px-4 py-2.5 text-right whitespace-nowrap">
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleDocs.map((doc) => {
+                  const uploadedFile = getUploadedFile(doc.id);
+                  const isUploading = uploadingDocId === doc.id;
+
+                  return (
+                    <tr
+                      key={doc.id}
+                      className={`hover:bg-slate-50/80 transition-colors ${
+                        uploadedFile ? "bg-emerald-50/20" : "bg-white"
+                      }`}
+                    >
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <span className="inline-flex px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium">
+                          {doc.stageLabel}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-2.5">
+                        <div className="flex items-center gap-2">
+                          {uploadedFile ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          ) : (
+                            <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                          )}
+                          <span className="font-semibold text-slate-900">
+                            {doc.name}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        {uploadedFile ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Đã lưu ({uploadedFile.name})
+                          </span>
+                        ) : (
+                          <span className="text-xs font-medium text-slate-400">
+                            Chưa tải lên
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <a
+                            href={`/api/decisions/export-template?courseId=${encodeURIComponent(
+                              selectedCourse
+                            )}&template=${encodeURIComponent(doc.template)}`}
+                            className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                            title="Tải biểu mẫu Word đã điền sẵn thông tin khóa"
+                          >
+                            <Download className="w-3 h-3 shrink-0" />
+                            Tải mẫu
+                          </a>
+
+                          <button
+                            type="button"
+                            onClick={() => handleUploadClick(doc.id)}
+                            disabled={isUploading}
+                            className={`inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                              uploadedFile
+                                ? "bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200"
+                                : "bg-indigo-600 text-white hover:bg-indigo-700"
+                            }`}
+                          >
+                            {isUploading ? (
+                              <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                            ) : (
+                              <Upload className="w-3 h-3 shrink-0" />
+                            )}
+                            {isUploading
+                              ? "Đang tải..."
+                              : uploadedFile
+                                ? "Thay file"
+                                : "Tải lên"}
+                          </button>
+
+                          {uploadedFile && (
+                            <>
+                              <a
+                                href={uploadedFile.webViewLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 whitespace-nowrap"
+                              >
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                                Mở xem
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(uploadedFile.id)}
+                                className="inline-flex items-center justify-center h-7 w-7 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
+                                title="Xóa file"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
 }
-

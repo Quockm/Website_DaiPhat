@@ -23,7 +23,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className
     )}
     {...props}
@@ -51,11 +51,11 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          "fixed left-[50%] top-[50%] z-50 w-[calc(100%-1.5rem)] translate-x-[-50%] translate-y-[-50%] border border-slate-200 bg-white shadow-2xl duration-200 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+          "fixed left-[50%] top-[50%] z-50 w-[calc(100%-1.5rem)] translate-x-[-50%] translate-y-[-50%] border border-slate-200/90 bg-white shadow-[0_24px_60px_-12px_rgba(15,23,42,0.28)] duration-200 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
           !hasCustomLayout && "grid gap-4",
           !hasCustomMaxWidth && "max-w-lg",
-          !hasCustomPadding && "p-6",
-          !hasCustomRadius && "rounded-xl",
+          !hasCustomPadding && "p-5 sm:p-6",
+          !hasCustomRadius && "rounded-2xl",
           className
         )}
         {...props}
@@ -64,9 +64,9 @@ const DialogContent = React.forwardRef<
         {!hideCloseButton && (
           <DialogPrimitive.Close
             aria-label="Đóng"
-            className="absolute right-4 top-4 z-20 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:pointer-events-none cursor-pointer"
+            className="absolute right-3.5 top-3.5 z-20 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 disabled:pointer-events-none cursor-pointer"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Content>
@@ -110,7 +110,7 @@ const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "text-lg font-bold leading-snug tracking-tight text-slate-800",
+      "text-base sm:text-lg font-semibold leading-snug tracking-tight text-slate-900",
       className
     )}
     {...props}

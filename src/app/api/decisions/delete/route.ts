@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDriveService } from "@/lib/drive";
+import { deleteStorageFile } from "@/lib/storage";
 
 export async function DELETE(req: NextRequest) {
   try {
@@ -10,13 +10,10 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Missing fileId" }, { status: 400 });
     }
 
-    const drive = getDriveService();
-    
-    await drive.files.delete({ fileId });
-
+    await deleteStorageFile(fileId);
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    console.error("Delete error:", error);
+    console.error("Delete decision error:", error);
     return NextResponse.json({ error: "Xóa file thất bại." }, { status: 500 });
   }
 }

@@ -63,3 +63,5 @@ __pycache__/
 
 # scratch/debug output
 tar_error.txt
+/*.zip
+/BC1_da_doi_MaDK/

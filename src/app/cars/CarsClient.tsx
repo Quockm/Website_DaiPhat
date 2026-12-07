@@ -4,11 +4,13 @@ import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Search, Car, ChevronLeft, ChevronRight, AlertTriangle, Edit, X, Save, Trash2, Truck } from "lucide-react";
 import { getCars, updateCar, deleteCar, CarData, addCar } from "@/actions/cars";
+import { DateInput } from "@/components/ui/date-input";
 import { getTeachers } from "@/actions/teachers";
 import * as Tabs from "@radix-ui/react-tabs";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import ActiveCourseBadges from "@/components/ActiveCourseBadges";
+import { notifySystemNotificationsChanged } from "@/components/SystemNotificationBell";
 
 type Props = {
   initialCars: CarData[];
@@ -27,9 +29,12 @@ type Props = {
 function getStatus(dateStr: string | null) {
   if (!dateStr || dateStr.toLowerCase().includes('không')) return "normal";
   try {
-    const parts = dateStr.split('/');
+    const parts = dateStr.trim().split(/[-/]/);
     if (parts.length === 3) {
-      const d = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+      const d = parts[0].length === 4
+        ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+        : new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+      if (isNaN(d.getTime())) return "normal";
       const now = new Date();
       const diffTime = d.getTime() - now.getTime();
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -127,6 +132,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
     if (isAddMode) {
       const res = await addCar(editForm);
       if (res.success) {
+        notifySystemNotificationsChanged();
         setPage(1);
         const refresh = await getCars(1, 50, search, category, statusFilter, "", selectedCenter);
         setCars(refresh.data);
@@ -138,6 +144,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
     } else {
       const res = await updateCar(editingCar.Id, editForm);
       if (res.success) {
+        notifySystemNotificationsChanged();
         setCars(cars.map(c => c.Id === editingCar.Id ? { ...c, ...editForm } : c));
         setEditingCar(null);
       } else {
@@ -153,6 +160,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
       setDeleting(true);
       const res = await deleteCar(editingCar.Id);
       if (res.success) {
+        notifySystemNotificationsChanged();
         setCars(cars.filter(c => c.Id !== editingCar.Id));
         setTotal(t => Math.max(0, t - 1));
         setEditingCar(null);
@@ -164,106 +172,147 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header Row moved from page.tsx */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200 pb-4">
-        <div className="flex gap-2">
-          <Link href="/cars?center=Đại Phát" className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors border ${selectedCenter === 'Đại Phát' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
-            Đại Phát
-          </Link>
-          <Link href="/cars?center=Tiến Thành" className={`px-4 py-2 text-sm font-bold rounded-lg transition-colors border ${selectedCenter === 'Tiến Thành' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
-            Tiến Thành
-          </Link>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button 
-            onClick={() => { setStatusFilter("all"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${statusFilter === 'all' ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-          >
-            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'all' ? 'text-slate-200' : 'text-slate-600'}`}>Tổng:</span>
-            <span className="text-sm font-black">{stats.total}</span>
-          </button>
-          <button 
-            onClick={() => { setStatusFilter("valid"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${statusFilter === 'valid' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'}`}
-          >
-            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'valid' ? 'text-emerald-100' : 'text-emerald-700'}`}>Còn hạn:</span>
-            <span className="text-sm font-black">{stats.validCount || 0}</span>
-          </button>
-          <button 
-            onClick={() => { setStatusFilter("warning"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${statusFilter === 'warning' ? 'bg-amber-600 text-white border-amber-600 shadow-xs' : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'}`}
-          >
-            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'warning' ? 'text-amber-100' : 'text-amber-700'}`}>Sắp hết hạn:</span>
-            <span className="text-sm font-black">{stats.warning || 0}</span>
-          </button>
-          <button 
-            onClick={() => { setStatusFilter("expired"); setPage(1); }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${statusFilter === 'expired' ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'}`}
-          >
-            <span className={`text-xs font-bold uppercase tracking-tight ${statusFilter === 'expired' ? 'text-rose-100' : 'text-rose-700'}`}>Hết hạn:</span>
-            <span className="text-sm font-black">{stats.expired || 0}</span>
-          </button>
-        </div>
-      </div>
-      
-      <div className="bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-sm">
-        <div className="flex flex-wrap gap-2 sm:gap-2.5">
-          <button 
-            onClick={() => { setCategory("all"); setPage(1); }}
-            className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${category === 'all' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
-          >
-            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">Tất cả hạng</span>
-          </button>
-          {Object.entries(stats.details).map(([cat, count]) => (
-            <button 
-              key={cat} 
-              onClick={() => { setCategory(cat); setPage(1); }}
-              className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${category === cat ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
-            >
-              <span className="text-[11px] sm:text-xs font-bold uppercase tracking-tight">
-                {cat === 'Khác' ? cat : `Hạng ${cat}`}
-              </span>
-              <span className={`text-sm font-black ${category === cat ? 'text-white' : 'text-indigo-600'}`}>{count}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative">
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
-                <Car className="h-5 w-5" />
-              </div>
-              <h2 className="text-lg font-extrabold text-slate-900">
-                Danh sách Xe ({total})
-              </h2>
+    <div className="space-y-4">
+      {/* Khung quản trị hợp nhất (chuẩn Linear / Stripe: gộp Cơ sở + Tình trạng hạn + Lọc hạng + Tìm kiếm vào 1 bề mặt duy nhất) */}
+      <div className="bg-white rounded-xl shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] border border-slate-200/85 overflow-hidden relative">
+        {/* Tầng 1: Chuyển cơ sở + Bộ lọc tình trạng hạn + Tìm kiếm + Thêm mới */}
+        <div className="p-3.5 sm:p-4 border-b border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+              <Link
+                href="/cars?center=Đại Phát"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                  selectedCenter === 'Đại Phát'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Đại Phát
+              </Link>
+              <Link
+                href="/cars?center=Tiến Thành"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                  selectedCenter === 'Tiến Thành'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Tiến Thành
+              </Link>
+              <Link
+                href="/cars?center=Đã thanh lý"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                  selectedCenter === 'Đã thanh lý'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Đã thanh lý
+              </Link>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input 
-                  type="text" 
-                  value={search}
-                  onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                  placeholder="Biển số, Chủ xe, IMEI..." 
-                  className="h-9 pl-9 pr-4 border border-slate-200 rounded-lg bg-white text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full"
-                />
-              </div>
+            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
 
-              <button 
-                onClick={handleAddClick}
-                className="w-full sm:w-auto h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-xs shrink-0"
+            {/* Các chip lọc hạn gọn gàng với chấm màu trạng thái */}
+            <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+              <button
+                onClick={() => { setStatusFilter("all"); setPage(1); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  statusFilter === 'all'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                Thêm mới
+                <span>Tất cả</span>
+                <span className={`font-bold ${statusFilter === 'all' ? 'text-slate-200' : 'text-slate-900'}`}>{stats.total}</span>
+              </button>
+              <button
+                onClick={() => { setStatusFilter("valid"); setPage(1); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  statusFilter === 'valid'
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-emerald-50/60'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${statusFilter === 'valid' ? 'bg-white' : 'bg-emerald-500'}`} />
+                <span>Còn hạn</span>
+                <span className={`font-bold ${statusFilter === 'valid' ? 'text-white' : 'text-emerald-700'}`}>{stats.validCount || 0}</span>
+              </button>
+              <button
+                onClick={() => { setStatusFilter("warning"); setPage(1); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  statusFilter === 'warning'
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-amber-50/60'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${statusFilter === 'warning' ? 'bg-white' : 'bg-amber-500'}`} />
+                <span>Sắp hết hạn</span>
+                <span className={`font-bold ${statusFilter === 'warning' ? 'text-white' : 'text-amber-700'}`}>{stats.warning || 0}</span>
+              </button>
+              <button
+                onClick={() => { setStatusFilter("expired"); setPage(1); }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  statusFilter === 'expired'
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-rose-50/60'
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${statusFilter === 'expired' ? 'bg-white' : 'bg-rose-500'}`} />
+                <span>Hết hạn</span>
+                <span className={`font-bold ${statusFilter === 'expired' ? 'text-white' : 'text-rose-700'}`}>{stats.expired || 0}</span>
               </button>
             </div>
           </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full xl:w-auto">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Tìm biển số, chủ xe, IMEI..."
+                className="h-9 pl-9 pr-3 border border-slate-200/90 rounded-lg bg-white text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 w-full transition-all"
+              />
+            </div>
+
+            <button
+              onClick={handleAddClick}
+              className="w-full sm:w-auto h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs shrink-0 cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              Thêm xe
+            </button>
+          </div>
+        </div>
+
+        {/* Tầng 2 mỏng: Thanh tab lọc nhanh theo Hạng xe */}
+        <div className="px-3.5 sm:px-4 py-2 border-b border-slate-100 bg-slate-50/60 flex items-center gap-1.5 overflow-x-auto scrollbar-thin">
+          <button
+            onClick={() => { setCategory("all"); setPage(1); }}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+              category === 'all'
+                ? 'bg-indigo-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+            }`}
+          >
+            Tất cả hạng ({total})
+          </button>
+          {Object.entries(stats.details).map(([cat, count]) => (
+            <button
+              key={cat}
+              onClick={() => { setCategory(category === cat ? "all" : cat); setPage(1); }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer tabular-nums ${
+                category === cat
+                  ? 'bg-indigo-600 text-white font-semibold shadow-2xs'
+                  : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900'
+              }`}
+            >
+              <span>{cat === 'Khác' ? cat : `Hạng ${cat}`}</span>
+              <span className={`text-[11px] font-bold ${category === cat ? 'text-indigo-100' : 'text-slate-400'}`}>{count}</span>
+            </button>
+          ))}
         </div>
         
         <div className="p-0 relative">
@@ -300,16 +349,16 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
             ))}
           </div>
 
-          <div className="hidden md:block overflow-x-auto overflow-y-hidden bg-white">
+          <div className="hidden md:block max-h-[72dvh] overflow-auto bg-white">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
                 <tr>
                   <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">STT</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Biển số</th>
                   <th className="px-4 py-3.5 min-w-[160px]">Khóa đang đào tạo</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Trung tâm</th>
                   <th className="px-4 py-3.5">Chủ xe</th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">Hãng xe</th>
+                  <th className="px-4 py-3.5 text-center whitespace-nowrap">Hạng / Hiệu xe</th>
                   <th className="px-4 py-3.5 text-center whitespace-nowrap">Giấy PTL</th>
                   <th className="px-4 py-3.5 text-center whitespace-nowrap">Phí ĐAT</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Thiết bị</th>
@@ -335,12 +384,19 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="font-bold text-slate-900">{car.BienSo}</div>
+                          {car.TrungTam === 'Đã thanh lý' && car.SoSeri && (
+                            <div className="text-[11px] font-medium text-slate-500 mt-0.5">{car.SoSeri}</div>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <ActiveCourseBadges value={car.KhoaDangDaoTao} />
                         </td>
                         <td className="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">
-                          <span className="font-bold text-slate-700">
+                          <span className={`inline-flex px-2 py-0.5 rounded text-xs font-bold border whitespace-nowrap ${
+                            car.TrungTam === 'Đã thanh lý'
+                              ? 'bg-slate-100 text-slate-600 border-slate-300'
+                              : 'bg-slate-50 text-slate-700 border-slate-200'
+                          }`}>
                             {car.TrungTam || 'Đại Phát'}
                           </span>
                         </td>
@@ -358,7 +414,8 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                           )}
                         </td>
                         <td className="px-4 py-3 text-center font-bold text-indigo-700 whitespace-nowrap">
-                          {car.HangXe || '-'}
+                          <div>{car.HangXe || car.HangDaoTao || '-'}</div>
+                          {car.NhanHieu && <div className="text-[11px] font-medium text-slate-500">{car.NhanHieu}</div>}
                         </td>
                         <td className="px-4 py-3 text-center whitespace-nowrap">
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${
@@ -367,7 +424,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                             car.HanGPTL ? 'bg-emerald-100 text-emerald-700' : 'text-slate-400'
                           }`}>
                             {(statusGPTL === 'expired' || statusGPTL === 'warning') && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
-                            {car.HanGPTL || '-'}
+                            {car.HanGPTL ? car.HanGPTL.replace(/\/+/g, '-') : '-'}
                           </span>
                         </td>
 
@@ -378,7 +435,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                             car.HanPhiDAT ? 'bg-emerald-100 text-emerald-700' : 'text-slate-400'
                           }`}>
                             {(statusDAT === 'expired' || statusDAT === 'warning') && <AlertTriangle className="w-3.5 h-3.5 shrink-0" />}
-                            {car.HanPhiDAT || '-'}
+                            {car.HanPhiDAT ? car.HanPhiDAT.replace(/\/+/g, '-') : '-'}
                           </span>
                         </td>
                         <td className="px-4 py-3 font-medium text-slate-600 whitespace-nowrap">
@@ -473,14 +530,15 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                           <input type="text" value={editForm.BienSo || ''} onChange={(e) => setEditForm({...editForm, BienSo: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                         </div>
                         <div>
-                          <label className="block text-sm font-semibold text-slate-700 mb-1">Hãng xe</label>
-                          <input type="text" value={editForm.HangXe || ''} onChange={(e) => setEditForm({...editForm, HangXe: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
+                          <label className="block text-sm font-semibold text-slate-700 mb-1">Hạng xe hiển thị</label>
+                          <input type="text" value={editForm.HangXe || ''} onChange={(e) => setEditForm({...editForm, HangXe: e.target.value})} placeholder="VD: B (SS), B (STD), C1, C, D2..." className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Trung tâm</label>
                           <select value={editForm.TrungTam || 'Đại Phát'} onChange={(e) => setEditForm({...editForm, TrungTam: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
                             <option value="Đại Phát">Đại Phát</option>
                             <option value="Tiến Thành">Tiến Thành</option>
+                            <option value="Đã thanh lý">Đã thanh lý</option>
                           </select>
                         </div>
                       </div>
@@ -587,11 +645,11 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Hạn GPTL</label>
-                              <input type="text" value={editForm.HanGPTL || ''} onChange={(e) => setEditForm({...editForm, HanGPTL: e.target.value})} placeholder="dd/mm/yyyy" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
+                              <DateInput outputFormat="dmy-dash" value={editForm.HanGPTL || ''} onValueChange={(v) => setEditForm({...editForm, HanGPTL: v})} placeholder="dd-mm-yyyy" />
                             </div>
                             <div>
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Hạn phí DAT</label>
-                              <input type="text" value={editForm.HanPhiDAT || ''} onChange={(e) => setEditForm({...editForm, HanPhiDAT: e.target.value})} placeholder="dd/mm/yyyy" className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" />
+                              <DateInput outputFormat="dmy-dash" value={editForm.HanPhiDAT || ''} onValueChange={(v) => setEditForm({...editForm, HanPhiDAT: v})} placeholder="dd-mm-yyyy" />
                             </div>
                           </div>
                           <div>
@@ -601,21 +659,21 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">Ngày BĐ GPTL</label>
-                              <input type="text" value={editForm.NgayBatDauGPTL || ''} onChange={(e) => setEditForm({...editForm, NgayBatDauGPTL: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                              <DateInput outputFormat="dmy-dash" value={editForm.NgayBatDauGPTL || ''} onValueChange={(v) => setEditForm({...editForm, NgayBatDauGPTL: v})} placeholder="dd-mm-yyyy" />
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">Ngày KT GPTL</label>
-                              <input type="text" value={editForm.NgayKetThucGPTL || ''} onChange={(e) => setEditForm({...editForm, NgayKetThucGPTL: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                              <DateInput outputFormat="dmy-dash" value={editForm.NgayKetThucGPTL || ''} onValueChange={(v) => setEditForm({...editForm, NgayKetThucGPTL: v})} placeholder="dd-mm-yyyy" />
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">Ngày BĐ DAT</label>
-                              <input type="text" value={editForm.NgayBatDauDAT || ''} onChange={(e) => setEditForm({...editForm, NgayBatDauDAT: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                              <DateInput outputFormat="dmy-dash" value={editForm.NgayBatDauDAT || ''} onValueChange={(v) => setEditForm({...editForm, NgayBatDauDAT: v})} placeholder="dd-mm-yyyy" />
                             </div>
                             <div>
                               <label className="block text-xs font-semibold text-slate-700 mb-1">Ngày KT DAT</label>
-                              <input type="text" value={editForm.NgayKetThucDAT || ''} onChange={(e) => setEditForm({...editForm, NgayKetThucDAT: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm" placeholder="dd/mm/yyyy" />
+                              <DateInput outputFormat="dmy-dash" value={editForm.NgayKetThucDAT || ''} onValueChange={(v) => setEditForm({...editForm, NgayKetThucDAT: v})} placeholder="dd-mm-yyyy" />
                             </div>
                           </div>
                         </div>

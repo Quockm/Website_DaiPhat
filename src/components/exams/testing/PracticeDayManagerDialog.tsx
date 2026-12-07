@@ -376,51 +376,51 @@ export default function PracticeDayManagerDialog({
 
         {/* Nội dung cuộn */}
         <div className="flex flex-col overflow-y-auto min-h-0 p-5 sm:p-6 bg-slate-50/40 gap-5">
-          {/* 4 thẻ KPI tổng quan */}
+          {/* 4 thẻ KPI tổng quan (Tối giản, ít màu) */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3 min-w-0">
-              <div className="p-2.5 rounded-lg bg-indigo-50 text-indigo-600 shrink-0">
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200/85 shadow-2xs flex items-center gap-3 min-w-0">
+              <div className="p-2 rounded-lg bg-slate-100 text-slate-600 shrink-0">
                 <Users className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="text-xs text-slate-500 font-medium">Người đăng ký</div>
-                <div className="text-base sm:text-lg font-extrabold text-slate-800">
+                <div className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">
                   {filteredSummary.length} người <span className="text-xs font-medium text-slate-400">({kpis.bookings} ca)</span>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3 min-w-0">
-              <div className="p-2.5 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200/85 shadow-2xs flex items-center gap-3 min-w-0">
+              <div className="p-2 rounded-lg bg-slate-100 text-slate-600 shrink-0">
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="text-xs text-slate-500 font-medium">Tổng giờ đăng ký</div>
-                <div className="text-base sm:text-lg font-extrabold text-blue-700">{kpis.totalHours} giờ</div>
-                <div className="text-[11px] text-slate-500 truncate">
-                  Đã tập: <strong className="text-emerald-600">{kpis.doneHours}H</strong> · Chờ: <strong>{kpis.pendingHours}H</strong>
+                <div className="text-base sm:text-lg font-bold text-slate-900 tabular-nums">{kpis.totalHours} giờ</div>
+                <div className="text-[11px] text-slate-400 truncate tabular-nums">
+                  Đã tập: <strong>{kpis.doneHours}H</strong> · Chờ: <strong>{kpis.pendingHours}H</strong>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3 min-w-0">
-              <div className="p-2.5 rounded-lg bg-amber-50 text-amber-600 shrink-0">
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200/85 shadow-2xs flex items-center gap-3 min-w-0">
+              <div className="p-2 rounded-lg bg-slate-100 text-slate-600 shrink-0">
                 <Wallet className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="text-xs text-slate-500 font-medium">Tổng tiền dự thu</div>
-                <div className="text-base sm:text-lg font-extrabold text-slate-800 truncate">{formatMoney(kpis.totalFee)}</div>
+                <div className="text-base sm:text-lg font-bold text-slate-900 truncate tabular-nums">{formatMoney(kpis.totalFee)}</div>
                 <div className="text-[11px] text-slate-400">Tính toàn bộ ca hợp lệ</div>
               </div>
             </div>
 
-            <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs flex items-center gap-3 min-w-0">
-              <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+            <div className="bg-white p-3.5 rounded-xl border border-slate-200/85 shadow-2xs flex items-center gap-3 min-w-0">
+              <div className="p-2 rounded-lg bg-slate-100 text-slate-600 shrink-0">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="text-xs text-slate-500 font-medium">Thực thu (Đã tập)</div>
-                <div className="text-base sm:text-lg font-extrabold text-emerald-700 truncate">{formatMoney(kpis.collectedFee)}</div>
+                <div className="text-base sm:text-lg font-bold text-slate-900 truncate tabular-nums">{formatMoney(kpis.collectedFee)}</div>
                 <div className="text-[11px] text-slate-400">Các ca đánh dấu &ldquo;Đã tập&rdquo;</div>
               </div>
             </div>

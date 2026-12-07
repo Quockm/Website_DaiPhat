@@ -1,17 +1,38 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Users, FileSpreadsheet, Trash2, CheckCircle2, Search } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
+import {
+  Users,
+  FileSpreadsheet,
+  Trash2,
+  CheckCircle2,
+  Search,
+  RefreshCw,
+  BellRing,
+  Edit3,
+  AlertCircle,
+} from "lucide-react";
+import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
-import { getGraduationStudents, unassignExamDate } from "@/actions/graduation/graduation.actions";
+import {
+  getGraduationStudents,
+  bulkUnassignExamDates,
+} from "@/actions/graduation/graduation.actions";
+import { toDmyDash } from "@/lib/date-utils";
+import { evaluateGraduationEligibility } from "@/lib/graduation-logic";
+import { useToast } from "@/components/ui/toast";
+import { GraduationWorkflowBar } from "./GraduationWorkflowBar";
 
 export function GraduationStudentsTab() {
+  const { toast } = useToast();
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterDate, setFilterDate] = useState<string>("");
-
   const [searchTerm, setSearchTerm] = useState("");
   const [filterHang, setFilterHang] = useState("");
+  const [selectedCccds, setSelectedCccds] = useState<Set<string>>(new Set());
+  const [unassigning, setUnassigning] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -19,171 +40,418 @@ export function GraduationStudentsTab() {
     if (res.success) {
       setStudents(res.data || []);
     } else {
-      alert("Lỗi: " + res.error);
+      toast({
+        type: "error",
+        title: "Không thể tải danh sách dự thi",
+        description: res.error,
+      });
     }
+    setSelectedCccds(new Set());
     setLoading(false);
-  };
-
-  const handleUnassign = async (cccd: string) => {
-    if (!confirm("Bạn có chắc muốn hủy lịch thi của học viên này? Học viên sẽ được đưa về Phòng chờ Xét duyệt.")) return;
-    
-    const res = await unassignExamDate(cccd);
-    if (res.success) {
-      alert("Đã hủy lịch thi thành công!");
-      loadData();
-    } else {
-      alert("Lỗi khi hủy lịch: " + res.error);
-    }
   };
 
   useEffect(() => {
     loadData();
   }, []);
 
-  // Only consider students that have an exam_date
-  const assignedStudents = students.filter(st => st.exam_date);
-  
-  // Extract unique exam dates for filter
-  const examDates = Array.from(new Set(assignedStudents.map(s => s.exam_date)));
-  
-  // Default to first exam date if not set and dates exist
+  const assignedStudents = useMemo(
+    () => students.filter((st) => Boolean(st.exam_date && String(st.exam_date).trim())),
+    [students]
+  );
+
+  const examDates = useMemo(
+    () =>
+      Array.from(new Set(assignedStudents.map((s) => s.exam_date))).sort((a, b) =>
+        String(b).localeCompare(String(a))
+      ),
+    [assignedStudents]
+  );
+
+  const hangOptions = useMemo(() => {
+    const defaults = ["A1", "A", "B01", "B-TD", "B", "B-SS", "C1", "C"];
+    const dynamic = assignedStudents
+      .filter((s) => s.hang)
+      .map((s) => String(s.hang).trim());
+    return Array.from(new Set([...defaults, ...dynamic]));
+  }, [assignedStudents]);
+
   useEffect(() => {
     if (!filterDate && examDates.length > 0) {
       setFilterDate(examDates[0]);
     }
   }, [examDates, filterDate]);
 
-  const filteredStudents = assignedStudents.filter(s => {
-    if (filterDate && s.exam_date !== filterDate) return false;
-    if (filterHang && s.hang !== filterHang) return false;
-    if (searchTerm) {
-      const lower = searchTerm.toLowerCase();
-      if (!s.name?.toLowerCase().includes(lower) && !s.cccd?.toLowerCase().includes(lower)) return false;
+  const filteredStudents = useMemo(() => {
+    const lower = searchTerm.trim().toLowerCase();
+    return assignedStudents.filter((s) => {
+      if (filterDate && s.exam_date !== filterDate) return false;
+      if (filterHang && s.hang !== filterHang) return false;
+      if (lower) {
+        if (
+          !s.name?.toLowerCase().includes(lower) &&
+          !s.cccd?.toLowerCase().includes(lower) &&
+          !s.sbd?.toLowerCase().includes(lower) &&
+          !s.khoa?.toLowerCase().includes(lower) &&
+          !s.ten_khoa?.toLowerCase().includes(lower)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [assignedStudents, filterDate, filterHang, searchTerm]);
+
+  const handleUnassignMany = async (cccds: string[]) => {
+    if (cccds.length === 0) return;
+    if (
+      !confirm(
+        `Hủy lịch thi của ${cccds.length} học viên và đưa trở lại Phòng chờ Xét điều kiện?`
+      )
+    ) {
+      return;
     }
-    return true;
-  });
+
+    setUnassigning(true);
+    const res = await bulkUnassignExamDates(cccds);
+    setUnassigning(false);
+
+    if (res.success) {
+      toast({
+        type: "success",
+        title: `Đã trả ${cccds.length} học viên về Phòng chờ Xét điều kiện`,
+      });
+      loadData();
+    } else {
+      toast({
+        type: "error",
+        title: "Lỗi khi hủy lịch thi",
+        description: res.error,
+      });
+    }
+  };
+
+  const toggleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.checked) {
+      setSelectedCccds(new Set(filteredStudents.map((s) => s.cccd)));
+    } else {
+      setSelectedCccds(new Set());
+    }
+  };
+
+  const toggleSelect = (cccd: string) => {
+    const next = new Set(selectedCccds);
+    if (next.has(cccd)) next.delete(cccd);
+    else next.add(cccd);
+    setSelectedCccds(next);
+  };
+
+  const handleExportExcel = () => {
+    if (filteredStudents.length === 0) return;
+    const rows = filteredStudents.map((st, idx) => {
+      const check = evaluateGraduationEligibility(st);
+      return {
+        STT: idx + 1,
+        SBD: st.sbd || "",
+        CCCD: st.cccd || "",
+        "Mã khóa": st.khoa || "",
+        "Tên khóa": st.ten_khoa || "",
+        "Họ và tên": st.name || "",
+        "Ngày sinh": toDmyDash(st.dob) || st.dob || "",
+        Hạng: st.hang || "",
+        "Phân loại": st.is_retake ? "Thi lại" : "Mới",
+        "Điều kiện HS": check.isEligible
+          ? "Đủ ĐK"
+          : `Thiếu: ${check.missingReasons.join(", ")}`,
+        "Ngày thi TN": toDmyDash(st.exam_date) || st.exam_date || "",
+        "Kết quả": st.kq_final || "Chưa thi",
+      };
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "DS_DuThi_TotNghiep");
+    XLSX.writeFile(
+      wb,
+      `Danh_Sach_Du_Thi_TN_${toDmyDash(filterDate) || filterDate || "TatCa"}.xlsx`
+    );
+  };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col gap-4">
-        <div className="flex flex-wrap justify-between items-center gap-3">
-          <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2.5 min-w-0">
-            <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
-              <Users className="w-5 h-5" />
+    <div className="space-y-4 w-full min-w-0">
+      <GraduationWorkflowBar />
+
+      <div className="bg-white rounded-xl shadow-2xs border border-slate-200/85 overflow-hidden min-w-0">
+        <div className="p-4 sm:p-5 border-b border-slate-200/85 bg-slate-50/70 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-2xs shrink-0">
+                <Users className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                Danh Sách Dự Thi Tốt Nghiệp
+              </h2>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 whitespace-nowrap shrink-0 tabular-nums">
+                {filteredStudents.length} HV
+              </span>
             </div>
-            <span className="break-words">Danh sách Học viên Tốt nghiệp</span>
-          </h2>
-          <Button onClick={loadData} variant="outline" size="sm" className="bg-white rounded-lg">Tải lại</Button>
-        </div>
-        
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input 
-                type="text" 
-                placeholder="Tìm tên, CCCD..." 
-                value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
-                className="h-9 pl-9 pr-3 rounded-lg border border-slate-200 bg-white w-full text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/zalo-oa/exam-reminder"
+                className="h-8 px-3 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <BellRing className="w-3.5 h-3.5" />
+                <span>Gửi Zalo Nhắc Lịch TN</span>
+              </Link>
+
+              <Link
+                href={
+                  filterDate
+                    ? `/exams/graduation/scores?date=${encodeURIComponent(filterDate)}`
+                    : "/exams/graduation/scores"
+                }
+                className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Sang Nhập Điểm Kỳ Này &rarr;</span>
+              </Link>
+
+              <Button
+                onClick={loadData}
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                className="bg-white"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 shrink-0 ${loading ? "animate-spin" : ""}`}
+                />
+                <span>Tải lại</span>
+              </Button>
             </div>
-            <select 
-              className="h-9 px-3 rounded-lg border border-slate-200 bg-white w-full sm:w-auto sm:min-w-[135px] text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              value={filterHang}
-              onChange={e => setFilterHang(e.target.value)}
-            >
-              <option value="">Tất cả hạng</option>
-              <option value="B-TD">Hạng B-TD</option>
-              <option value="B-SS">Hạng B-SS</option>
-              <option value="C1">Hạng C1</option>
-              <option value="C">Hạng C</option>
-              <option value="D2">Hạng D2</option>
-              <option value="D">Hạng D</option>
-            </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select 
-              className="h-9 px-3 rounded-lg border border-slate-200 bg-white w-full sm:w-auto sm:min-w-[180px] text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              value={filterDate}
-              onChange={e => setFilterDate(e.target.value)}
-            >
-              <option value="">Tất cả ngày thi</option>
-              {examDates.map(date => (
-                <option key={date} value={date}>{date}</option>
-              ))}
-            </select>
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs rounded-lg flex items-center gap-2 h-9">
-              <FileSpreadsheet className="w-4 h-4 shrink-0" /> Xuất Excel
-            </Button>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-3 border-t border-slate-200/75 min-w-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+              <div className="relative flex-1 min-w-[170px] sm:max-w-xs">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Tìm tên, CCCD, SBD, khóa..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="h-9 pl-9 pr-3 rounded-lg border border-slate-200/90 bg-white w-full text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+              <select
+                aria-label="Lọc theo hạng"
+                className="h-9 px-3 rounded-lg border border-slate-200/90 bg-white w-full sm:w-36 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:border-indigo-500 shrink-0"
+                value={filterHang}
+                onChange={(e) => setFilterHang(e.target.value)}
+              >
+                <option value="">Tất cả hạng</option>
+                {hangOptions.map((h) => (
+                  <option key={h} value={h}>
+                    Hạng {h}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Lọc ngày thi"
+                className="h-9 px-3 rounded-lg border border-slate-200/90 bg-white w-full sm:w-52 max-w-[240px] truncate text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                value={filterDate}
+                onChange={(e) => setFilterDate(e.target.value)}
+              >
+                <option value="">Tất cả ngày thi ({assignedStudents.length})</option>
+                {examDates.map((date) => (
+                  <option key={date} value={date}>
+                    Ngày thi: {toDmyDash(date) || date}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {selectedCccds.size > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={unassigning}
+                  onClick={() => handleUnassignMany(Array.from(selectedCccds))}
+                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200 font-bold"
+                >
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Trả về Phòng chờ ({selectedCccds.size})</span>
+                </Button>
+              )}
+
+              <Button
+                onClick={handleExportExcel}
+                disabled={filteredStudents.length === 0}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              >
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>Xuất Excel ({filteredStudents.length})</span>
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="overflow-x-auto overflow-y-hidden bg-white">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
-            <tr>
-              <th className="px-4 py-3.5 w-16 text-center whitespace-nowrap">STT</th>
-              <th className="px-4 py-3.5 whitespace-nowrap">CCCD</th>
-              <th className="px-4 py-3.5 whitespace-nowrap">Khóa</th>
-              <th className="px-4 py-3.5">Họ và tên</th>
-              <th className="px-4 py-3.5 whitespace-nowrap">Ngày sinh</th>
-              <th className="px-4 py-3.5 whitespace-nowrap">Hạng</th>
-              <th className="px-4 py-3.5 text-center whitespace-nowrap">Loại</th>
-              <th className="px-4 py-3.5 text-center whitespace-nowrap">Điều kiện</th>
-              <th className="px-4 py-3.5 text-center whitespace-nowrap">Hành động</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              <tr><td colSpan={9} className="text-center py-8 text-slate-500">Đang tải dữ liệu...</td></tr>
-            ) : filteredStudents.length === 0 ? (
-              <tr><td colSpan={9} className="text-center py-8 text-slate-500">Chưa có dữ liệu học viên</td></tr>
-            ) : (
-              filteredStudents.map((st, i) => {
-                const isDateValid = !st.exam_date || !st.file_completion_date || st.file_completion_date <= st.exam_date;
-                const isEligible = st.has_5_pdf_lt && st.has_file_dat && st.has_file_mp && isDateValid;
-                return (
-                  <tr key={st.cccd} className="hover:bg-indigo-50/25 transition-colors">
-                    <td className="px-4 py-3 font-medium text-slate-600 text-center whitespace-nowrap">{st.stt || (i + 1)}</td>
-                    <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{st.cccd}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">{st.khoa || '-'}</td>
-                    <td className="px-4 py-3 font-bold text-slate-800">{st.name}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{st.dob}</td>
-                    <td className="px-4 py-3 font-bold text-indigo-600 whitespace-nowrap">{st.hang}</td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
-                      {st.is_retake ? (
-                        <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-700 whitespace-nowrap">Thi lại</span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 whitespace-nowrap">Mới</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
-                      {isEligible ? (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-500 mx-auto" />
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-700 whitespace-nowrap">Chưa đủ</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-center whitespace-nowrap">
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => handleUnassign(st.cccd)}
-                        className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-8 px-2"
-                        title="Hủy lịch thi"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+        <div className="max-h-[72dvh] overflow-auto bg-white">
+          <table className="w-full text-sm text-left">
+            <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200/85 shadow-[0_1px_0_0_#e2e8f0]">
+              <tr>
+                <th className="px-4 py-3.5 w-10 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Chọn tất cả danh sách dự thi"
+                    className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                    checked={
+                      filteredStudents.length > 0 &&
+                      selectedCccds.size === filteredStudents.length
+                    }
+                    onChange={toggleSelectAll}
+                  />
+                </th>
+                <th className="px-3 py-3.5 w-14 text-center whitespace-nowrap">
+                  STT
+                </th>
+                <th className="px-3 py-3.5 whitespace-nowrap">SBD / CCCD</th>
+                <th className="px-3 py-3.5 whitespace-nowrap">Khóa</th>
+                <th className="px-4 py-3.5">Họ và tên</th>
+                <th className="px-3 py-3.5 whitespace-nowrap">Ngày sinh</th>
+                <th className="px-3 py-3.5 text-center whitespace-nowrap">
+                  Hạng
+                </th>
+                <th className="px-3 py-3.5 text-center whitespace-nowrap">
+                  Loại
+                </th>
+                <th className="px-3 py-3.5 text-center whitespace-nowrap">
+                  Điều kiện
+                </th>
+                <th className="px-3 py-3.5 text-center whitespace-nowrap w-20">
+                  Hủy lịch
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={10}
+                    className="text-center py-10 text-slate-400 text-xs font-medium"
+                  >
+                    Đang tải danh sách dự thi...
+                  </td>
+                </tr>
+              ) : filteredStudents.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={10}
+                    className="text-center py-10 text-slate-400 text-sm"
+                  >
+                    Chưa có học viên nào được xếp lịch thi khớp bộ lọc
+                  </td>
+                </tr>
+              ) : (
+                filteredStudents.map((st, i) => {
+                  const check = evaluateGraduationEligibility(st);
+                  const isSelected = selectedCccds.has(st.cccd);
+
+                  return (
+                    <tr
+                      key={st.cccd}
+                      className={`transition-colors ${
+                        isSelected ? "bg-indigo-50/50" : "hover:bg-indigo-50/25"
+                      }`}
+                    >
+                      <td className="px-4 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Chọn ${st.name}`}
+                          className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                          checked={isSelected}
+                          onChange={() => toggleSelect(st.cccd)}
+                        />
+                      </td>
+                      <td className="px-3 py-3 font-medium text-slate-500 text-center whitespace-nowrap tabular-nums">
+                        {i + 1}
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap tabular-nums">
+                        {st.sbd && (
+                          <div className="text-xs font-extrabold text-indigo-700">
+                            SBD: {st.sbd}
+                          </div>
+                        )}
+                        <div className="font-mono text-xs text-slate-600">
+                          {st.cccd}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <div className="font-bold text-slate-800 text-xs">
+                          {st.ten_khoa || st.khoa || "—"}
+                        </div>
+                        {st.khoa && st.ten_khoa && st.khoa !== st.ten_khoa && (
+                          <div className="text-[11px] font-mono text-slate-400">
+                            {st.khoa}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-bold text-slate-800">
+                        <div>{st.name}</div>
+                        <div className="text-[11px] font-medium text-slate-400">
+                          Ngày thi: {toDmyDash(st.exam_date) || st.exam_date}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">
+                        {toDmyDash(st.dob) || st.dob || "-"}
+                      </td>
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 text-xs font-bold whitespace-nowrap">
+                          {st.hang || "-"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        {st.is_retake ? (
+                          <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200/80 whitespace-nowrap">
+                            Thi lại
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">
+                            Mới
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        {check.isEligible ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Đủ ĐK
+                          </span>
+                        ) : (
+                          <span
+                            title={`Thiếu: ${check.missingReasons.join(", ")}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/80"
+                          >
+                            <AlertCircle className="w-3.5 h-3.5" /> Chưa đủ
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleUnassignMany([st.cccd])}
+                          className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
+                          title="Hủy lịch thi & trả về Phòng chờ"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

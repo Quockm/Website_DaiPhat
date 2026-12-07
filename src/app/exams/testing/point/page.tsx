@@ -1,6 +1,5 @@
-import { FastScoreEntryClient } from "@/components/exams/testing/FastScoreEntryClient";
+import { redirect } from "next/navigation";
 
-export default function TestingFastPointPage() {
-  return <FastScoreEntryClient />;
+export default function TestingFastPointRedirectPage() {
+  redirect("/exams/testing/scores");
 }
-

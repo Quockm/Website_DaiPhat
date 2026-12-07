@@ -3,8 +3,74 @@
 import { revalidatePath } from 'next/cache';
 import sql from 'mssql';
 import { getDbConnection } from '@/lib/db';
+import { getSession, requireModulePermission } from '@/lib/auth';
 import { getConfigRates } from './courses';
 import { getFeeNorms } from './settings';
+import { toDmyDash } from '@/lib/date-utils';
+
+const WAITING_QUEUE_CODE = 'HANG_CHO';
+
+async function ensureAdmissionColumns(pool: sql.ConnectionPool) {
+  await pool.request().query(`
+    IF COL_LENGTH('App_HocVien_V2', 'NguoiNhap') IS NULL
+      ALTER TABLE App_HocVien_V2 ADD NguoiNhap NVARCHAR(255) NULL;
+    IF COL_LENGTH('App_HocVien_V2', 'LoaiTaiKhoanNhap') IS NULL
+      ALTER TABLE App_HocVien_V2 ADD LoaiTaiKhoanNhap NVARCHAR(100) NULL;
+    IF COL_LENGTH('App_HocVien_V2', 'HangDangKy') IS NULL
+      ALTER TABLE App_HocVien_V2 ADD HangDangKy NVARCHAR(20) NULL;
+    IF COL_LENGTH('App_HocVien_V2', 'TrungTamDangKy') IS NULL
+      ALTER TABLE App_HocVien_V2 ADD TrungTamDangKy NVARCHAR(100) NULL;
+    IF COL_LENGTH('App_Users', 'BoPhanNhap') IS NULL
+      ALTER TABLE App_Users ADD BoPhanNhap NVARCHAR(100) NULL;
+  `);
+}
+
+export async function getCurrentAdmissionRecorder() {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return {
+        nguoiNhap: 'Chưa xác định',
+        loaiTaiKhoanNhap: 'Tuyển sinh Văn phòng',
+        role: 'Guest',
+      };
+    }
+
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    await ensureAdmissionColumns(pool);
+
+    const uRes = await pool
+      .request()
+      .input('UID', sql.Int, session.id)
+      .query(`SELECT TOP 1 FullName, Role, BoPhanNhap FROM App_Users WHERE ID = @UID`);
+
+    if (uRes.recordset.length > 0) {
+      const u = uRes.recordset[0];
+      const loai =
+        u.BoPhanNhap ||
+        (u.Role === 'Tuyển sinh Sân' ? 'Tuyển sinh Sân' : 'Tuyển sinh Văn phòng');
+      return {
+        nguoiNhap: u.FullName || session.fullName || session.username,
+        loaiTaiKhoanNhap: loai,
+        role: u.Role || session.role,
+      };
+    }
+
+    return {
+      nguoiNhap: session.fullName || session.username,
+      loaiTaiKhoanNhap:
+        session.boPhan ||
+        (session.role === 'Tuyển sinh Sân' ? 'Tuyển sinh Sân' : 'Tuyển sinh Văn phòng'),
+      role: session.role,
+    };
+  } catch (err) {
+    return {
+      nguoiNhap: 'Hệ thống',
+      loaiTaiKhoanNhap: 'Tuyển sinh Văn phòng',
+      role: 'Admin',
+    };
+  }
+}
 
 export interface AdmissionStudent {
   stt: number;
@@ -28,10 +94,33 @@ export interface AdmissionCourse {
 }
 
 export async function getAdmissionsData(): Promise<AdmissionCourse[]> {
-  // Dummy data to satisfy AdmissionsClient which relies on it
   return [];
 }
 
+function parseFlexibleDate(dateStr: string | null | undefined): Date | null {
+  if (!dateStr || dateStr === '-') return null;
+  const normalized = dateStr.trim().replace(/\//g, '-');
+  const parts = normalized.split('-');
+  if (parts.length !== 3) return null;
+  if (parseInt(parts[0]) > 1000) {
+    return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+  }
+  return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+}
+
+function extractMonthYearKey(dateStr: string | null | undefined): string {
+  if (!dateStr || dateStr === '-') return '';
+  const cleaned = dateStr.trim().split(' ')[0].replace(/\//g, '-');
+  const parts = cleaned.split('-');
+  if (parts.length !== 3) return '';
+  if (parts[0].length === 4) {
+    return `${parts[0]}-${parts[1].padStart(2, '0')}`;
+  }
+  if (parts[2].length === 4) {
+    return `${parts[2]}-${parts[1].padStart(2, '0')}`;
+  }
+  return '';
+}
 
 export async function getCoursesForAdmissions(type: 'MOTO' | 'OTO') {
   try {
@@ -41,10 +130,13 @@ export async function getCoursesForAdmissions(type: 'MOTO' | 'OTO') {
         a.MaKhoa as id,
         ISNULL(a.TenKhoa, a.MaKhoa) as name,
         a.Hang as hangXe,
-        (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE h.MaKhoa = a.MaKhoa) as soHocVienDaNhap,
+        ISNULL(hv.cnt, 0) as soHocVienDaNhap,
+        ISNULL(xe.cnt, 0) as soXe,
+        ISNULL(gv.cnt, 0) as soGV,
         ISNULL(a.LuuLuong, 0) as luuLuong,
-        k.NgayHoc as khaiGiang,
-        k.NgayKt as beGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayHoc)), ''), a.NgayKhaiGiang) as khaiGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayKt)), ''), a.NgayBeGiang) as beGiang,
+        ISNULL(a.NgaySatHach, '') as satHach,
         ISNULL(a.TinhTrang, N'Chưa khai giảng') as status,
         CASE 
           WHEN a.Hang IN ('A1', 'A') THEN 'MOTO'
@@ -52,56 +144,76 @@ export async function getCoursesForAdmissions(type: 'MOTO' | 'OTO') {
         END as type,
         ISNULL(a.TrungTam, N'Đại Phát') as trungTam
       FROM App_Khoa a
-      LEFT JOIN App_DieuChinh_Khoa k ON a.MaKhoa = k.MaKhoa
-      ORDER BY a.MaKhoa DESC
+      LEFT JOIN App_DieuChinh_Khoa k ON LTRIM(RTRIM(a.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+      LEFT JOIN (
+        SELECT LTRIM(RTRIM(MaKhoa)) as mk, COUNT(*) as cnt
+        FROM App_HocVien_V2
+        GROUP BY LTRIM(RTRIM(MaKhoa))
+      ) hv ON LTRIM(RTRIM(a.MaKhoa)) = hv.mk
+      LEFT JOIN (
+        SELECT LTRIM(RTRIM(MaKhoa)) as mk, COUNT(*) as cnt
+        FROM App_PhanCong_Xe
+        GROUP BY LTRIM(RTRIM(MaKhoa))
+      ) xe ON LTRIM(RTRIM(a.MaKhoa)) = xe.mk
+      LEFT JOIN (
+        SELECT LTRIM(RTRIM(MaKhoa)) as mk, COUNT(*) as cnt
+        FROM App_PhanCong_GV
+        GROUP BY LTRIM(RTRIM(MaKhoa))
+      ) gv ON LTRIM(RTRIM(a.MaKhoa)) = gv.mk
+      ORDER BY a.Id DESC
     `);
-    // pool.close(); // Managed by db.ts
     
-    const today = new Date().setHours(0,0,0,0);
-    
-    const parseDate = (dateStr: string) => {
-      if (!dateStr || dateStr === '-') return null;
-      if (dateStr.includes('-')) {
-        const parts = dateStr.split('-');
-        if (parts.length !== 3) return null;
-        if (parseInt(parts[0]) > 1000) return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-        return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-      }
-      if (dateStr.includes('/')) {
-        const parts = dateStr.split('/');
-        if (parts.length !== 3) return null;
-        if (parseInt(parts[0]) > 1000) return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-        return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-      }
-      return null;
-    };
+    const today = new Date().setHours(0, 0, 0, 0);
 
     return result.recordset
       .filter(r => {
         if (r.type !== type) return false;
+
+        // MOTO đào tạo liên tục nên trả về toàn bộ các khóa để lọc theo tháng & xem sĩ số từng khóa
+        if (type === 'MOTO') {
+          return true;
+        }
         
-        // Exclude courses that are waiting for approval or are finished
+        // OTO: Exclude courses that are waiting for approval or are finished
         if (r.status === 'Chờ duyệt' || r.status === 'Đã bế giảng' || r.status === 'Đã sát hạch') return false;
         
-        // Exclude if full (only if luuLuong is properly set)
-        if (r.luuLuong > 0 && (r.soHocVienDaNhap || 0) >= r.luuLuong) return false;
-        
-        // Filter out completed courses (beGiang is in the past)
-        const bgDate = parseDate(r.beGiang)?.getTime();
+        // OTO: Filter out completed courses (beGiang is in the past)
+        const bgDate = parseFlexibleDate(r.beGiang)?.getTime();
         if (bgDate && bgDate < today) return false;
         
         return true;
       })
-      .map(r => ({
-        id: r.id,
-        name: r.name,
-        hangXe: r.hangXe,
-        soHocVienDaNhap: r.soHocVienDaNhap || 0,
-        luuLuong: r.luuLuong,
-        khaiGiang: r.khaiGiang,
-        status: r.status,
-        trungTam: r.trungTam,
-      }));
+      .map(r => {
+        const entered = r.soHocVienDaNhap || 0;
+        const cap = r.luuLuong || 0;
+        const isFull = cap > 0 && entered >= cap;
+        const monthKey = extractMonthYearKey(r.khaiGiang) || extractMonthYearKey(r.beGiang);
+        const sortTs = parseFlexibleDate(r.khaiGiang)?.getTime() || parseFlexibleDate(r.beGiang)?.getTime() || 0;
+        return {
+          id: r.id,
+          name: r.name,
+          hangXe: r.hangXe,
+          soHocVienDaNhap: entered,
+          soXe: r.soXe || 0,
+          soGV: r.soGV || 0,
+          luuLuong: cap,
+          khaiGiang: r.khaiGiang,
+          beGiang: r.beGiang,
+          satHach: r.satHach,
+          status: r.status,
+          trungTam: r.trungTam,
+          monthKey,
+          sortTs,
+          isFull,
+        };
+      })
+      .sort((a, b) => {
+        if (type === 'MOTO') {
+          return b.sortTs - a.sortTs;
+        }
+        if (a.isFull !== b.isFull) return a.isFull ? 1 : -1;
+        return b.sortTs - a.sortTs;
+      });
   } catch (err: any) {
     console.error("Error fetching courses for admissions:", err);
     return [];
@@ -111,25 +223,26 @@ export async function getCoursesForAdmissions(type: 'MOTO' | 'OTO') {
 export async function getCourseDetailsForAdmissions(maKhoa: string) {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    await ensureAdmissionColumns(pool);
     
-    // Get students, teachers, cars, rates and fee norms in parallel (independent queries)
     const [studentsRes, teachersRes, carsRes, rates, feeNorms] = await Promise.all([
       pool.request()
         .input('MaKhoa', sql.NVarChar, maKhoa)
         .query(`
           SELECT MaDK as Id, HoTen, NgaySinh, CCCD, SDT as SoDienThoai, NgayNhap, 
                  LTRIM(RTRIM(GiaoVien)) as GiaoVien, LTRIM(RTRIM(DauMoi)) as DauMoi, 
-                 NguoiNop, TienThu, HinhThucThu, DaNop, ConNo
+                 NguoiNop, TienThu, HinhThucThu, DaNop, ConNo,
+                 NguoiNhap, LoaiTaiKhoanNhap
           FROM App_HocVien_V2
           WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
-          ORDER BY NgayNhap DESC
+          ORDER BY NgayNhap ASC, MaDK ASC
         `),
       pool.request()
         .input('MaKhoa', sql.NVarChar, maKhoa)
         .query(`
           SELECT pg.MaGV as id, ISNULL(g.HoTen, N'Chưa có tên GV') as name
           FROM App_PhanCong_GV pg
-          LEFT JOIN App_GiaoVien g ON LTRIM(RTRIM(pg.MaGV)) = LTRIM(RTRIM(CAST(g.Id AS NVARCHAR)))
+          LEFT JOIN App_GiaoVien g ON LTRIM(RTRIM(pg.MaGV)) = LTRIM(RTRIM(CAST(g.Id AS NVARCHAR(50))))
           WHERE LTRIM(RTRIM(pg.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
         `),
       pool.request()
@@ -144,9 +257,7 @@ export async function getCourseDetailsForAdmissions(maKhoa: string) {
       getFeeNorms(),
     ]);
 
-    // pool.close(); // Managed by db.ts
-
-    const resultObj = {
+    return {
       students: studentsRes.recordset.map(r => ({
         id: r.Id,
         hoTen: r.HoTen,
@@ -160,7 +271,9 @@ export async function getCourseDetailsForAdmissions(maKhoa: string) {
         tienThu: r.TienThu,
         hinhThucThu: r.HinhThucThu,
         daNop: r.DaNop,
-        conNo: r.ConNo
+        conNo: r.ConNo,
+        nguoiNhap: r.NguoiNhap || null,
+        loaiTaiKhoanNhap: r.LoaiTaiKhoanNhap || null,
       })),
       teachers: teachersRes.recordset.map(r => ({
         id: r.id?.trim(),
@@ -173,7 +286,6 @@ export async function getCourseDetailsForAdmissions(maKhoa: string) {
       rates,
       feeNorms
     };
-    return resultObj;
   } catch (err: any) {
     console.error("Error getting details", err);
     return { students: [], teachers: [], cars: [], rates: {}, feeNorms: {} };
@@ -196,18 +308,69 @@ export async function addStudent(data: {
 }) {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    await ensureAdmissionColumns(pool);
+    const recorder = await getCurrentAdmissionRecorder();
+
+    // Kiểm tra trạng thái khóa & lưu lượng còn có thể nhập
+    const courseCheck = await pool.request()
+      .input('CheckKhoa', sql.NVarChar, data.maKhoa)
+      .input('CheckCCCD', sql.NVarChar, data.cccd.trim())
+      .query(`
+        SELECT TOP 1
+          ISNULL(a.TinhTrang, N'') as TinhTrang,
+          ISNULL(a.Hang, N'') as Hang,
+          ISNULL(a.TrungTam, N'Đại Phát') as TrungTam,
+          ISNULL(a.LuuLuong, 0) as LuuLuong,
+          (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))) as CurrentCount,
+          (SELECT COUNT(*) FROM App_HocVien_V2 h2 WHERE LTRIM(RTRIM(h2.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa)) AND LTRIM(RTRIM(h2.CCCD)) = @CheckCCCD) as DupCCCD
+        FROM App_Khoa a
+        WHERE LTRIM(RTRIM(a.MaKhoa)) = LTRIM(RTRIM(@CheckKhoa))
+      `);
+
+    if (courseCheck.recordset.length === 0) {
+      return { success: false, error: "Không tìm thấy thông tin khóa đào tạo!" };
+    }
+
+    const cInfo = courseCheck.recordset[0];
+    const isMoto = cInfo.Hang === 'A1' || cInfo.Hang === 'A';
+    if (isMoto && cInfo.TinhTrang !== 'Đang tuyển sinh') {
+      return {
+        success: false,
+        error: `Khóa đang ở trạng thái "${cInfo.TinhTrang}". Chỉ được phép nhập học viên khi khóa ở trạng thái "Đang tuyển sinh"!`,
+      };
+    }
+    if (!isMoto && cInfo.TinhTrang !== 'Đang tuyển sinh' && cInfo.TinhTrang !== 'Mới tạo') {
+      return {
+        success: false,
+        error: `Khóa đang ở trạng thái "${cInfo.TinhTrang}", không thể nhập thêm học viên!`,
+      };
+    }
+    if (cInfo.LuuLuong > 0 && cInfo.CurrentCount >= cInfo.LuuLuong) {
+      return {
+        success: false,
+        error: `Khóa đã đủ lưu lượng tối đa (${cInfo.CurrentCount}/${cInfo.LuuLuong} học viên), không thể nhập thêm!`,
+      };
+    }
+    if (cInfo.DupCCCD > 0) {
+      return {
+        success: false,
+        error: `Số CCCD "${data.cccd.trim()}" đã tồn tại trong khóa này!`,
+      };
+    }
+
     const request = new sql.Request(pool);
     
     const now = new Date();
     const pad = (n: number, w: number) => n.toString().padStart(w, '0');
-    const maDK = `WEB-${now.getFullYear()}${pad(now.getMonth()+1, 2)}${pad(now.getDate(), 2)}${pad(now.getHours(), 2)}${pad(now.getMinutes(), 2)}${pad(now.getSeconds(), 2)}${pad(now.getMilliseconds(), 3)}`;
+    const rand = Math.floor(Math.random() * 90 + 10);
+    const maDK = `WEB-${now.getFullYear()}${pad(now.getMonth()+1, 2)}${pad(now.getDate(), 2)}${pad(now.getHours(), 2)}${pad(now.getMinutes(), 2)}${pad(now.getSeconds(), 2)}${pad(now.getMilliseconds(), 3)}-${rand}`;
     
     request.input('MaDK', sql.NVarChar, maDK);
     request.input('MaKhoa', sql.NVarChar, data.maKhoa);
-    request.input('HoTen', sql.NVarChar, data.hoTen);
-    request.input('NgaySinh', sql.NVarChar, data.ngaySinh);
-    request.input('CCCD', sql.NVarChar, data.cccd);
-    request.input('SoDienThoai', sql.NVarChar, data.soDienThoai);
+    request.input('HoTen', sql.NVarChar, data.hoTen.trim());
+    request.input('NgaySinh', sql.NVarChar, toDmyDash(data.ngaySinh));
+    request.input('CCCD', sql.NVarChar, data.cccd.trim());
+    request.input('SoDienThoai', sql.NVarChar, data.soDienThoai.trim());
     request.input('GiaoVien', sql.NVarChar, data.giaoVien || '');
     request.input('NguoiNop', sql.NVarChar, data.nguoiNop || '');
     request.input('TienThu', sql.NVarChar, data.tienThu || '');
@@ -215,29 +378,146 @@ export async function addStudent(data: {
     request.input('DaNop', sql.Int, data.daNop || 0);
     request.input('ConNo', sql.Int, data.conNo || 0);
     request.input('DauMoi', sql.NVarChar, data.dauMoi || '');
+    request.input('NguoiNhap', sql.NVarChar, recorder.nguoiNhap);
+    request.input('LoaiTaiKhoanNhap', sql.NVarChar, recorder.loaiTaiKhoanNhap);
+    request.input('HangDangKy', sql.NVarChar, cInfo.Hang || '');
+    request.input('TrungTamDangKy', sql.NVarChar, cInfo.TrungTam || 'Đại Phát');
     
     await request.query(`
-      INSERT INTO App_HocVien_V2 (MaDK, MaKhoa, HoTen, NgaySinh, CCCD, SDT, GiaoVien, DauMoi, NguoiNop, TienThu, HinhThucThu, NgayNhap, DaNop, ConNo)
-      VALUES (@MaDK, @MaKhoa, @HoTen, @NgaySinh, @CCCD, @SoDienThoai, @GiaoVien, @DauMoi, @NguoiNop, @TienThu, @HinhThucThu, GETDATE(), @DaNop, @ConNo)
+      INSERT INTO App_HocVien_V2 (
+        MaDK, MaKhoa, HoTen, NgaySinh, CCCD, SDT, GiaoVien, DauMoi, NguoiNop,
+        TienThu, HinhThucThu, NgayNhap, DaNop, ConNo,
+        NguoiNhap, LoaiTaiKhoanNhap, HangDangKy, TrungTamDangKy
+      )
+      VALUES (
+        @MaDK, @MaKhoa, @HoTen, @NgaySinh, @CCCD, @SoDienThoai, @GiaoVien, @DauMoi, @NguoiNop,
+        @TienThu, @HinhThucThu, GETDATE(), @DaNop, @ConNo,
+        @NguoiNhap, @LoaiTaiKhoanNhap, @HangDangKy, @TrungTamDangKy
+      )
     `);
     
-    // Auto change status if it is currently 'Mới tạo'
     await request.query(`
       UPDATE App_Khoa 
       SET TinhTrang = N'Đang tuyển sinh' 
-      WHERE MaKhoa = @MaKhoa AND TinhTrang = N'Mới tạo'
+      WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa)) AND TinhTrang = N'Mới tạo'
     `);
-    
-    // pool.close(); // Managed by db.ts
     
     revalidatePath('/courses');
     revalidatePath('/admissions/moto');
     revalidatePath('/admissions/oto');
     revalidatePath('/admissions/list');
+    revalidatePath('/admissions/students');
     
     return { success: true };
   } catch (err: any) {
     console.error("Error adding student:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+export async function updateAdmissionStudent(data: {
+  maDK: string;
+  hoTen: string;
+  ngaySinh: string;
+  cccd: string;
+  soDienThoai: string;
+  nguoiNop?: string;
+  tienThu?: string;
+  hinhThucThu?: string;
+  daNop?: number;
+  conNo?: number;
+  ghiChu?: string;
+}) {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    const stRes = await pool.request()
+      .input('CheckMaDK', sql.NVarChar, data.maDK)
+      .query(`
+        SELECT TOP 1 ISNULL(k.Hang, N'') as Hang, ISNULL(k.TinhTrang, N'') as TinhTrang
+        FROM App_HocVien_V2 h
+        LEFT JOIN App_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
+        WHERE h.MaDK = @CheckMaDK
+      `);
+    if (stRes.recordset.length > 0) {
+      const { Hang, TinhTrang } = stRes.recordset[0];
+      if ((Hang === 'A1' || Hang === 'A') && TinhTrang !== 'Đang tuyển sinh') {
+        return { success: false, error: `Khóa đang ở trạng thái "${TinhTrang}", không được phép chỉnh sửa học viên!` };
+      }
+    }
+
+    await pool.request()
+      .input('MaDK', sql.NVarChar, data.maDK)
+      .input('HoTen', sql.NVarChar, data.hoTen.trim())
+      .input('NgaySinh', sql.NVarChar, toDmyDash(data.ngaySinh))
+      .input('CCCD', sql.NVarChar, data.cccd.trim())
+      .input('SDT', sql.NVarChar, data.soDienThoai.trim())
+      .input('NguoiNop', sql.NVarChar, data.nguoiNop || '')
+      .input('TienThu', sql.NVarChar, data.tienThu || '')
+      .input('HinhThucThu', sql.NVarChar, data.hinhThucThu || '')
+      .input('DaNop', sql.Int, data.daNop || 0)
+      .input('ConNo', sql.Int, data.conNo || 0)
+      .input('HasGhiChu', sql.Bit, data.ghiChu !== undefined ? 1 : 0)
+      .input('GhiChu', sql.NVarChar, data.ghiChu ?? '')
+      .query(`
+        UPDATE App_HocVien_V2
+        SET HoTen = @HoTen,
+            NgaySinh = @NgaySinh,
+            CCCD = @CCCD,
+            SDT = @SDT,
+            NguoiNop = @NguoiNop,
+            TienThu = @TienThu,
+            HinhThucThu = @HinhThucThu,
+            DaNop = @DaNop,
+            ConNo = @ConNo,
+            GhiChu = CASE WHEN @HasGhiChu = 1 THEN @GhiChu ELSE GhiChu END
+        WHERE MaDK = @MaDK
+      `);
+
+    revalidatePath('/admissions/queue');
+    revalidatePath('/admissions/moto');
+    revalidatePath('/admissions/oto');
+    revalidatePath('/admissions/list');
+    revalidatePath('/admissions/students');
+    revalidatePath('/courses');
+    revalidatePath('/courses/approval');
+    return { success: true };
+  } catch (err: any) {
+    console.error("Error updating admission student:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+export async function deleteAdmissionStudent(maDK: string) {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    const stRes = await pool.request()
+      .input('CheckMaDK', sql.NVarChar, maDK)
+      .query(`
+        SELECT TOP 1 ISNULL(k.Hang, N'') as Hang, ISNULL(k.TinhTrang, N'') as TinhTrang
+        FROM App_HocVien_V2 h
+        LEFT JOIN App_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
+        WHERE h.MaDK = @CheckMaDK
+      `);
+    if (stRes.recordset.length > 0) {
+      const { Hang, TinhTrang } = stRes.recordset[0];
+      if ((Hang === 'A1' || Hang === 'A') && TinhTrang !== 'Đang tuyển sinh') {
+        return { success: false, error: `Khóa đang ở trạng thái "${TinhTrang}", không được phép xóa học viên!` };
+      }
+    }
+
+    await pool.request()
+      .input('MaDK', sql.NVarChar, maDK)
+      .query(`DELETE FROM App_HocVien_V2 WHERE MaDK = @MaDK`);
+
+    revalidatePath('/admissions/moto');
+    revalidatePath('/admissions/oto');
+    revalidatePath('/admissions/list');
+    revalidatePath('/admissions/students');
+    revalidatePath('/courses');
+    revalidatePath('/courses/approval');
+    return { success: true };
+  } catch (err: any) {
+    console.error("Error deleting admission student:", err);
     return { success: false, error: err.message };
   }
 }
@@ -247,53 +527,43 @@ export async function getNewlyCreatedCourses() {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const result = await pool.request().query(`
       SELECT 
-        k.MaKhoa as id,
-        ISNULL(a.TenKhoa, k.MaKhoa) as name,
+        a.MaKhoa as id,
+        ISNULL(a.TenKhoa, a.MaKhoa) as name,
         a.Hang as hangXe,
-        (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE h.MaKhoa = k.MaKhoa) as soHocVienDaNhap,
+        (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))) as soHocVienDaNhap,
         ISNULL(a.LuuLuong, 0) as luuLuong,
-        k.NgayHoc as khaiGiang,
-        k.NgayKt as beGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayHoc)), ''), a.NgayKhaiGiang) as khaiGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayKt)), ''), a.NgayBeGiang) as beGiang,
         ISNULL(a.NgaySatHach, '') as satHach,
         ISNULL(a.TinhTrang, N'Mới tạo') as status,
-        a.TrungTam
-      FROM App_DieuChinh_Khoa k
-      LEFT JOIN App_Khoa a ON k.MaKhoa = a.MaKhoa
+        ISNULL(a.TrungTam, N'Đại Phát') as trungTam
+      FROM App_Khoa a
+      LEFT JOIN App_DieuChinh_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))
       WHERE a.TinhTrang IN (N'Mới tạo', N'Đang tuyển sinh')
     `);
-    // pool.close(); // Managed by db.ts
     
-    const today = new Date().getTime();
-    
-    const parseDate = (dateStr: string) => {
-      if (!dateStr || dateStr === '-') return null;
-      if (dateStr.includes('-')) {
-        const parts = dateStr.split('-');
-        if (parts.length !== 3) return null;
-        if (parseInt(parts[0]) > 1000) return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-        return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-      }
-      if (dateStr.includes('/')) {
-        const parts = dateStr.split('/');
-        if (parts.length !== 3) return null;
-        if (parseInt(parts[0]) > 1000) return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-        return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-      }
-      return null;
-    };
+    const todayStart = new Date().setHours(0, 0, 0, 0);
+    const nowMs = new Date().getTime();
 
-    return result.recordset.map(r => ({
-      id: r.id,
-      name: r.name,
-      hangXe: r.hangXe,
-      soHocVienDaNhap: r.soHocVienDaNhap || 0,
-      luuLuong: r.luuLuong,
-      khaiGiang: r.khaiGiang,
-      status: r.status,
-      trungTam: r.TrungTam || 'Đại Phát',
-      // Calculate distance for sorting
-      distance: parseDate(r.khaiGiang) ? Math.abs(parseDate(r.khaiGiang)!.getTime() - today) : Infinity
-    })).sort((a, b) => a.distance - b.distance);
+    return result.recordset
+      .filter(r => {
+        // Hide historical courses whose closing date has already passed
+        const bgDate = parseFlexibleDate(r.beGiang)?.getTime();
+        if (bgDate && bgDate < todayStart) return false;
+        return true;
+      })
+      .map(r => ({
+        id: r.id,
+        name: r.name,
+        hangXe: r.hangXe,
+        soHocVienDaNhap: r.soHocVienDaNhap || 0,
+        luuLuong: r.luuLuong,
+        khaiGiang: r.khaiGiang,
+        status: r.status,
+        trungTam: r.trungTam || 'Đại Phát',
+        distance: parseFlexibleDate(r.khaiGiang) ? Math.abs(parseFlexibleDate(r.khaiGiang)!.getTime() - nowMs) : Infinity
+      }))
+      .sort((a, b) => a.distance - b.distance);
   } catch (err) {
     console.error("Error fetching newly created courses:", err);
     return [];
@@ -308,12 +578,14 @@ export async function submitCourseForApproval(maKhoa: string) {
       .query(`
         UPDATE App_Khoa 
         SET TinhTrang = N'Chờ duyệt' 
-        WHERE MaKhoa = @MaKhoa
+        WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
       `);
-    // pool.close(); // Managed by db.ts
+    revalidatePath('/admissions/moto');
+    revalidatePath('/admissions/oto');
     revalidatePath('/admissions/list');
     revalidatePath('/admissions/approval');
     revalidatePath('/courses/approval');
+    revalidatePath('/courses');
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err.message };
@@ -325,25 +597,24 @@ export async function getPendingApprovalCourses() {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const result = await pool.request().query(`
       SELECT 
-        k.MaKhoa as id,
-        ISNULL(a.TenKhoa, k.MaKhoa) as name,
+        a.MaKhoa as id,
+        ISNULL(a.TenKhoa, a.MaKhoa) as name,
         a.Hang as hangXe,
-        (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE h.MaKhoa = k.MaKhoa) as soHocVienDaNhap,
+        (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))) as soHocVienDaNhap,
         ISNULL(a.LuuLuong, 0) as luuLuong,
-        k.NgayHoc as khaiGiang,
-        k.NgayKt as beGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayHoc)), ''), a.NgayKhaiGiang) as khaiGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayKt)), ''), a.NgayBeGiang) as beGiang,
         ISNULL(a.NgaySatHach, '') as satHach,
         ISNULL(a.TinhTrang, N'Chờ duyệt') as status,
         ISNULL(a.TrungTam, N'Đại Phát') as trungTam,
         ISNULL(a.DuyetXe, 0) as duyetXe,
         ISNULL(a.DuyetGV, 0) as duyetGV,
         ISNULL(a.DuyetHoSo, 0) as duyetHoSo
-      FROM App_DieuChinh_Khoa k
-      LEFT JOIN App_Khoa a ON k.MaKhoa = a.MaKhoa
+      FROM App_Khoa a
+      LEFT JOIN App_DieuChinh_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))
       WHERE a.TinhTrang IN (N'Chờ duyệt', N'Mới tạo')
-      ORDER BY k.NgayHoc ASC
+      ORDER BY a.Id DESC
     `);
-    // pool.close(); // Managed by db.ts
     return result.recordset.map(r => ({
       id: r.id,
       name: r.name,
@@ -365,39 +636,71 @@ export async function getPendingApprovalCourses() {
 
 export async function approveCourse(maKhoa: string) {
   try {
+    await requireModulePermission("dao_tao_khoa");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
-    // Kiểm tra đã duyệt 3 bước chưa (nếu là ô tô), hoặc 1 bước (hồ sơ) nếu là mô tô
     const checkRes = await pool.request()
       .input('MaKhoa', sql.NVarChar, maKhoa)
       .query(`
-        SELECT ISNULL(Hang, '') as hangXe, ISNULL(DuyetXe, 0) as dx, ISNULL(DuyetGV, 0) as dg, ISNULL(DuyetHoSo, 0) as dh 
-        FROM App_Khoa WHERE MaKhoa = @MaKhoa
+        SELECT 
+          ISNULL(Hang, '') as hangXe,
+          ISNULL(DuyetXe, 0) as dx,
+          ISNULL(DuyetGV, 0) as dg,
+          ISNULL(DuyetHoSo, 0) as dh,
+          (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(App_Khoa.MaKhoa))) as hvCount
+        FROM App_Khoa
+        WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
       `);
       
+    let nextStatus = 'Đang tuyển sinh';
+    let markHoSo = false;
+
     if (checkRes.recordset.length > 0) {
-      const { hangXe, dx, dg, dh } = checkRes.recordset[0];
+      const { hangXe, dx, dg, hvCount } = checkRes.recordset[0];
       const isMoto = hangXe === 'A' || hangXe === 'A1';
       
-      if (!isMoto) {
-        if (!dx || !dg) {
-          throw new Error("Vui lòng duyệt đầy đủ Xe và Giáo viên trước khi mở khóa.");
-        }
+      if (!isMoto && (!dx || !dg)) {
+        throw new Error("Vui lòng duyệt đầy đủ Xe và Giáo viên trước khi phê duyệt khóa.");
+      }
+
+      // Chặng 2: khóa đã có học viên được trình duyệt -> chốt sang 'Đang đào tạo'
+      // Chặng 1: khóa mới tạo chưa nhập học viên -> mở sang 'Đang tuyển sinh'
+      if ((hvCount || 0) > 0) {
+        nextStatus = 'Đang đào tạo';
+        markHoSo = true;
+      } else {
+        nextStatus = 'Đang tuyển sinh';
       }
     }
 
     await pool.request()
       .input('MaKhoa', sql.NVarChar, maKhoa)
+      .input('NextStatus', sql.NVarChar, nextStatus)
+      .input('MarkHoSo', sql.Bit, markHoSo ? 1 : 0)
       .query(`
         UPDATE App_Khoa 
-        SET TinhTrang = N'Đang tuyển sinh' 
-        WHERE MaKhoa = @MaKhoa
+        SET TinhTrang = @NextStatus,
+            DuyetHoSo = CASE WHEN @MarkHoSo = 1 THEN 1 ELSE DuyetHoSo END
+        WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
       `);
-    // pool.close(); // Managed by db.ts
+
+    const { emitSystemNotification } = await import('@/lib/system-notifications');
+    await emitSystemNotification({
+      category: 'pending_review',
+      title: `Đã phê duyệt khóa ${maKhoa} → ${nextStatus}`,
+      message: `Khóa đào tạo [${maKhoa}] đã được phê duyệt chuyển sang trạng thái '${nextStatus}'.`,
+      linkUrl: `/courses/${encodeURIComponent(maKhoa.trim())}`,
+      moduleIds: ['dao_tao_khoa', 'dao_tao', 'tuyen_sinh'],
+    });
+
+    revalidatePath('/');
     revalidatePath('/admissions/approval');
     revalidatePath('/courses/approval');
+    revalidatePath('/admissions/list');
+    revalidatePath('/admissions/moto');
+    revalidatePath('/admissions/oto');
     revalidatePath('/courses');
-    return { success: true };
+    return { success: true, nextStatus };
   } catch (err: any) {
     return { success: false, error: err.message };
   }
@@ -407,53 +710,61 @@ export async function getApprovalDetails(maKhoa: string) {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
-    // Get course info & flags
-    const courseRes = await pool.request()
-      .input('MaKhoa', sql.NVarChar, maKhoa)
-      .query(`
-        SELECT 
-          k.MaKhoa as id,
-          ISNULL(a.TenKhoa, k.MaKhoa) as name,
-          a.Hang as hangXe,
-          k.NgayHoc as khaiGiang,
-          ISNULL(a.DuyetXe, 0) as duyetXe,
-          ISNULL(a.DuyetGV, 0) as duyetGV,
-          ISNULL(a.DuyetHoSo, 0) as duyetHoSo
-        FROM App_DieuChinh_Khoa k
-        LEFT JOIN App_Khoa a ON k.MaKhoa = a.MaKhoa
-        WHERE k.MaKhoa = @MaKhoa
-      `);
+    const [courseRes, carsRes, teachersRes, studentsRes] = await Promise.all([
+      pool.request()
+        .input('MaKhoa', sql.NVarChar, maKhoa)
+        .query(`
+          SELECT 
+            a.MaKhoa as id,
+            ISNULL(a.TenKhoa, a.MaKhoa) as name,
+            a.Hang as hangXe,
+            ISNULL(NULLIF(LTRIM(RTRIM(k.NgayHoc)), ''), a.NgayKhaiGiang) as khaiGiang,
+            ISNULL(a.TrungTam, N'Đại Phát') as trungTam,
+            ISNULL(a.LuuLuong, 0) as luuLuong,
+            ISNULL(a.DuyetXe, 0) as duyetXe,
+            ISNULL(a.DuyetGV, 0) as duyetGV,
+            ISNULL(a.DuyetHoSo, 0) as duyetHoSo
+          FROM App_Khoa a
+          LEFT JOIN App_DieuChinh_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))
+          WHERE LTRIM(RTRIM(a.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+        `),
+      pool.request()
+        .input('MaKhoa', sql.NVarChar, maKhoa)
+        .query(`
+          SELECT x.BienSo, x.HangXe, x.HangDaoTao, x.NhanHieu, x.HanGPTL, x.ChuXe, x.LoaiXe, x.HanDangKiem, x.HanPhiDAT
+          FROM App_PhanCong_Xe px
+          JOIN App_PhuongTien x ON LTRIM(RTRIM(px.BienSoXe)) = LTRIM(RTRIM(x.BienSo))
+          WHERE LTRIM(RTRIM(px.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+        `),
+      pool.request()
+        .input('MaKhoa', sql.NVarChar, maKhoa)
+        .query(`
+          SELECT g.HoTen, g.HangGPLX, g.HanGPLX, g.SDT, g.NgaySinh, g.CCCD, g.HangGVTH
+          FROM App_PhanCong_GV pg
+          JOIN App_GiaoVien g ON LTRIM(RTRIM(pg.MaGV)) = LTRIM(RTRIM(CAST(g.Id AS NVARCHAR(50))))
+          WHERE LTRIM(RTRIM(pg.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+        `),
+      pool.request()
+        .input('MaKhoa', sql.NVarChar, maKhoa)
+        .query(`
+          SELECT MaDK, HoTen, NgaySinh, CCCD, SDT, DauMoi, GiaoVien, NguoiNop
+          FROM App_HocVien_V2
+          WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+          ORDER BY NgayNhap ASC, MaDK ASC
+        `),
+    ]);
       
     const course = courseRes.recordset[0] || null;
-
-    // Get cars
-    const carsRes = await pool.request()
-      .input('MaKhoa', sql.NVarChar, maKhoa)
-      .query(`
-        SELECT x.BienSo, x.HangXe, x.HanGPTL, x.ChuXe, x.LoaiXe, x.HanDangKiem, x.HanPhiDAT
-        FROM App_PhanCong_Xe px
-        JOIN App_PhuongTien x ON LTRIM(RTRIM(px.BienSoXe)) = LTRIM(RTRIM(x.BienSo))
-        WHERE LTRIM(RTRIM(px.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
-      `);
     const cars = carsRes.recordset.map(r => ({
       bienSo: r.BienSo,
-      hangXe: r.HangXe,
+      hangXe: r.HangDaoTao || r.HangXe,
+      nhanHieu: r.NhanHieu,
       hanGPTL: r.HanGPTL,
       chuXe: r.ChuXe,
       loaiXe: r.LoaiXe,
       hanDangKiem: r.HanDangKiem,
       hanPhiDAT: r.HanPhiDAT
     }));
-
-    // Get teachers
-    const teachersRes = await pool.request()
-      .input('MaKhoa', sql.NVarChar, maKhoa)
-      .query(`
-        SELECT g.HoTen, g.HangGPLX, g.HanGPLX, g.SDT, g.NgaySinh, g.CCCD, g.HangGVTH
-        FROM App_PhanCong_GV pg
-        JOIN App_GiaoVien g ON LTRIM(RTRIM(pg.MaGV)) = LTRIM(RTRIM(CAST(g.Id AS NVARCHAR)))
-        WHERE LTRIM(RTRIM(pg.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
-      `);
     const teachers = teachersRes.recordset.map(r => ({
       hoTen: r.HoTen,
       hangGPLX: r.HangGPLX,
@@ -463,24 +774,19 @@ export async function getApprovalDetails(maKhoa: string) {
       cccd: r.CCCD,
       hangGVTH: r.HangGVTH
     }));
-
-    // Get students
-    const studentsRes = await pool.request()
-      .input('MaKhoa', sql.NVarChar, maKhoa)
-      .query(`
-        SELECT MaDK, HoTen, CCCD, SDT, NguoiNop
-        FROM App_HocVien_V2
-        WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
-      `);
     const students = studentsRes.recordset.map(r => ({
+      id: r.MaDK,
       maDK: r.MaDK,
       hoTen: r.HoTen,
+      ngaySinh: r.NgaySinh,
       cccd: r.CCCD,
+      soDienThoai: r.SDT,
       sdt: r.SDT,
+      dauMoi: r.DauMoi,
+      giaoVien: r.GiaoVien,
       nguoiNop: r.NguoiNop
     }));
 
-    // pool.close(); // Managed by db.ts
     return { course, cars, teachers, students };
   } catch (err) {
     console.error("Error getApprovalDetails:", err);
@@ -490,6 +796,7 @@ export async function getApprovalDetails(maKhoa: string) {
 
 export async function updateSubApproval(maKhoa: string, type: 'XE' | 'GV' | 'HOSO') {
   try {
+    await requireModulePermission("dao_tao_khoa");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     let col = 'DuyetXe';
     if (type === 'GV') col = 'DuyetGV';
@@ -500,9 +807,8 @@ export async function updateSubApproval(maKhoa: string, type: 'XE' | 'GV' | 'HOS
       .query(`
         UPDATE App_Khoa 
         SET ${col} = 1 
-        WHERE MaKhoa = @MaKhoa
+        WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
       `);
-    // pool.close(); // Managed by db.ts
     revalidatePath(`/admissions/approval/${maKhoa}`);
     revalidatePath('/courses/approval');
     return { success: true };
@@ -516,26 +822,41 @@ export async function getApprovedCourses() {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const result = await pool.request().query(`
       SELECT 
-        k.MaKhoa as id,
-        ISNULL(a.TenKhoa, k.MaKhoa) as name,
+        a.MaKhoa as id,
+        ISNULL(a.TenKhoa, a.MaKhoa) as name,
         a.Hang as hangXe,
-        k.NgayHoc as khaiGiang,
-        ISNULL(a.TrungTam, N'Đại Phát') as trungTam
-      FROM App_DieuChinh_Khoa k
-      LEFT JOIN App_Khoa a ON k.MaKhoa = a.MaKhoa
-      WHERE a.TinhTrang = N'Đang đào tạo'
-      ORDER BY k.NgayHoc DESC
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayHoc)), ''), a.NgayKhaiGiang) as khaiGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayKt)), ''), a.NgayBeGiang) as beGiang,
+        ISNULL(a.TrungTam, N'Đại Phát') as trungTam,
+        ISNULL(a.TinhTrang, N'Đang đào tạo') as status,
+        ISNULL(a.LuuLuong, 0) as luuLuong,
+        (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))) as soHocVienDaNhap
+      FROM App_Khoa a
+      LEFT JOIN App_DieuChinh_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))
+      WHERE a.TinhTrang IN (N'Đang đào tạo', N'Đang tuyển sinh', N'Đang hoạt động')
+      ORDER BY a.Id DESC
     `);
-    // pool.close(); // Managed by db.ts
     
-    return result.recordset.map(r => ({
-      id: r.id,
-      name: r.name,
-      hangXe: r.hangXe,
-      khaiGiang: r.khaiGiang,
-      trungTam: r.trungTam,
-      type: (r.hangXe === 'A' || r.hangXe === 'A1') ? 'MOTO' : 'OTO'
-    }));
+    const todayStart = new Date().setHours(0, 0, 0, 0);
+
+    return result.recordset
+      .filter(r => {
+        if (r.status === 'Đang đào tạo') return true;
+        const bgDate = parseFlexibleDate(r.beGiang)?.getTime();
+        if (bgDate && bgDate < todayStart) return false;
+        return true;
+      })
+      .map(r => ({
+        id: r.id,
+        name: r.name,
+        hangXe: r.hangXe,
+        khaiGiang: r.khaiGiang,
+        trungTam: r.trungTam,
+        status: r.status,
+        luuLuong: r.luuLuong,
+        soHocVienDaNhap: r.soHocVienDaNhap || 0,
+        type: (r.hangXe === 'A' || r.hangXe === 'A1') ? 'MOTO' : 'OTO'
+      }));
   } catch (err) {
     console.error("Error fetching approved courses:", err);
     return [];
@@ -555,5 +876,305 @@ export async function getNguoiNopSuggestions() {
     return res.recordset.map(r => r.name);
   } catch(e) {
     return [];
+  }
+}
+
+// =========================================================================
+// HÀNG CHỜ CHƯA PHÂN KHÓA (WAITING QUEUE - 'HANG_CHO') & ĐỔ VÀO KHÓA
+// =========================================================================
+
+export async function getWaitingListStudents(trungTam?: string, hangXe?: string) {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    await ensureAdmissionColumns(pool);
+
+    const req = pool.request().input('QueueCode', sql.NVarChar, WAITING_QUEUE_CODE);
+    let query = `
+      SELECT MaDK as Id, HoTen, NgaySinh, CCCD, SDT as SoDienThoai, NgayNhap,
+             NguoiNop, TienThu, HinhThucThu, DaNop, ConNo,
+             ISNULL(HangDangKy, N'A1') as HangDangKy,
+             ISNULL(TrungTamDangKy, N'Đại Phát') as TrungTamDangKy,
+             NguoiNhap, LoaiTaiKhoanNhap, ISNULL(GhiChu, N'') as GhiChu
+      FROM App_HocVien_V2
+      WHERE LTRIM(RTRIM(MaKhoa)) = @QueueCode
+    `;
+    if (trungTam && trungTam !== 'ALL') {
+      req.input('TrungTam', sql.NVarChar, trungTam);
+      query += ` AND ISNULL(TrungTamDangKy, N'Đại Phát') = @TrungTam`;
+    }
+    if (hangXe && hangXe !== 'ALL') {
+      req.input('HangXe', sql.NVarChar, hangXe);
+      query += ` AND ISNULL(HangDangKy, N'A1') = @HangXe`;
+    }
+    query += ` ORDER BY NgayNhap ASC, MaDK ASC`;
+
+    const res = await req.query(query);
+    return res.recordset.map((r) => ({
+      id: r.Id,
+      hoTen: r.HoTen,
+      ngaySinh: r.NgaySinh ? toDmyDash(r.NgaySinh, true) : '',
+      cccd: r.CCCD,
+      soDienThoai: r.SoDienThoai,
+      ngayNhap: r.NgayNhap ? new Date(r.NgayNhap).toISOString() : '',
+      nguoiNop: r.NguoiNop || '',
+      tienThu: r.TienThu || '',
+      hinhThucThu: r.HinhThucThu || '',
+      daNop: r.DaNop || 0,
+      conNo: r.ConNo || 0,
+      hangDangKy: r.HangDangKy || 'A1',
+      trungTamDangKy: r.TrungTamDangKy || 'Đại Phát',
+      nguoiNhap: r.NguoiNhap || null,
+      loaiTaiKhoanNhap: r.LoaiTaiKhoanNhap || null,
+      ghiChu: r.GhiChu || '',
+    }));
+  } catch (err) {
+    console.error('Error getWaitingListStudents:', err);
+    return [];
+  }
+}
+
+export async function addWaitingStudent(data: {
+  trungTam: string;
+  hangXe: string;
+  hoTen: string;
+  ngaySinh: string;
+  cccd: string;
+  soDienThoai: string;
+  nguoiNop?: string;
+  ghiChu?: string;
+  tienThu?: string;
+  hinhThucThu?: string;
+  daNop?: number;
+  conNo?: number;
+}) {
+  if (!data.hoTen?.trim() || !data.ngaySinh?.trim() || !data.cccd?.trim() || !data.soDienThoai?.trim()) {
+    return { success: false, error: 'Vui lòng nhập đầy đủ Họ tên, Ngày sinh, SĐT và Số CCCD!' };
+  }
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    await ensureAdmissionColumns(pool);
+    const recorder = await getCurrentAdmissionRecorder();
+    const feeNorms = await getFeeNorms();
+    const effectiveFee = (feeNorms?.[data.hangXe] || 0) > 0 ? feeNorms[data.hangXe] : 1;
+    const isPaid = data.tienThu === 'Đã thanh toán';
+
+    const dup = await pool
+      .request()
+      .input('QueueCode', sql.NVarChar, WAITING_QUEUE_CODE)
+      .input('CCCD', sql.NVarChar, data.cccd.trim())
+      .input('HangXe', sql.NVarChar, data.hangXe)
+      .query(`
+        SELECT COUNT(*) as cnt
+        FROM App_HocVien_V2
+        WHERE LTRIM(RTRIM(MaKhoa)) = @QueueCode
+          AND LTRIM(RTRIM(CCCD)) = @CCCD
+          AND ISNULL(HangDangKy, N'A1') = @HangXe
+      `);
+    if ((dup.recordset[0]?.cnt || 0) > 0) {
+      return { success: false, error: `Số CCCD "${data.cccd.trim()}" đã có sẵn trong Hàng chờ hạng ${data.hangXe}!` };
+    }
+
+    const now = new Date();
+    const pad = (n: number, w: number) => n.toString().padStart(w, '0');
+    const rand = Math.floor(Math.random() * 90 + 10);
+    const maDK = `WEB-${now.getFullYear()}${pad(now.getMonth() + 1, 2)}${pad(now.getDate(), 2)}${pad(
+      now.getHours(),
+      2
+    )}${pad(now.getMinutes(), 2)}${pad(now.getSeconds(), 2)}${pad(now.getMilliseconds(), 3)}-${rand}`;
+
+    await pool
+      .request()
+      .input('MaDK', sql.NVarChar, maDK)
+      .input('MaKhoa', sql.NVarChar, WAITING_QUEUE_CODE)
+      .input('HoTen', sql.NVarChar, data.hoTen.trim())
+      .input('NgaySinh', sql.NVarChar, toDmyDash(data.ngaySinh))
+      .input('CCCD', sql.NVarChar, data.cccd.trim())
+      .input('SoDienThoai', sql.NVarChar, data.soDienThoai.trim())
+      .input('NguoiNop', sql.NVarChar, data.nguoiNop?.trim() || '')
+      .input('GhiChu', sql.NVarChar, data.ghiChu?.trim() || '')
+      .input('TienThu', sql.NVarChar, isPaid ? 'Đã thanh toán' : '')
+      .input('HinhThucThu', sql.NVarChar, data.hinhThucThu || '')
+      .input('DaNop', sql.Int, isPaid ? effectiveFee : 0)
+      .input('ConNo', sql.Int, isPaid ? 0 : effectiveFee)
+      .input('NguoiNhap', sql.NVarChar, recorder.nguoiNhap)
+      .input('LoaiTaiKhoanNhap', sql.NVarChar, recorder.loaiTaiKhoanNhap)
+      .input('HangDangKy', sql.NVarChar, data.hangXe)
+      .input('TrungTamDangKy', sql.NVarChar, data.trungTam || 'Đại Phát')
+      .query(`
+        INSERT INTO App_HocVien_V2 (
+          MaDK, MaKhoa, HoTen, NgaySinh, CCCD, SDT, GiaoVien, DauMoi, NguoiNop,
+          TienThu, HinhThucThu, NgayNhap, DaNop, ConNo,
+          NguoiNhap, LoaiTaiKhoanNhap, HangDangKy, TrungTamDangKy, GhiChu
+        )
+        VALUES (
+          @MaDK, @MaKhoa, @HoTen, @NgaySinh, @CCCD, @SoDienThoai, N'', N'', @NguoiNop,
+          @TienThu, @HinhThucThu, GETDATE(), @DaNop, @ConNo,
+          @NguoiNhap, @LoaiTaiKhoanNhap, @HangDangKy, @TrungTamDangKy, @GhiChu
+        )
+      `);
+
+    revalidatePath('/admissions/queue');
+    revalidatePath('/admissions/moto');
+    revalidatePath('/admissions/students');
+    return { success: true };
+  } catch (err: any) {
+    console.error('Error addWaitingStudent:', err);
+    return { success: false, error: err.message };
+  }
+}
+
+function isSameHangGroup(studentHang: string, courseHang: string): boolean {
+  const s = (studentHang || '').trim().toUpperCase();
+  const c = (courseHang || '').trim().toUpperCase();
+  if (!s || !c || s === c) return true;
+  const btd = ['B-TD', 'B1', 'B11', 'B.01', 'B01', 'BSTD'];
+  const bss = ['B-SS', 'B2', 'B', 'BSS'];
+  if (btd.includes(s) && btd.includes(c)) return true;
+  if (bss.includes(s) && bss.includes(c)) return true;
+  return false;
+}
+
+export async function assignWaitingStudentsToCourse(
+  targetMaKhoa: string,
+  maDKList: string[],
+  opts?: { dauMoi?: string; giaoVien?: string }
+) {
+  const cleanIds = Array.from(new Set((maDKList || []).map((x) => x.trim()).filter(Boolean)));
+  if (!targetMaKhoa?.trim() || cleanIds.length === 0) {
+    return { success: false, error: 'Vui lòng chọn khóa đích và ít nhất 1 học viên từ Hàng chờ!' };
+  }
+
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    await ensureAdmissionColumns(pool);
+
+    const courseRes = await pool
+      .request()
+      .input('MaKhoa', sql.NVarChar, targetMaKhoa.trim())
+      .query(`
+        SELECT TOP 1
+          a.MaKhoa,
+          ISNULL(a.TenKhoa, a.MaKhoa) as TenKhoa,
+          ISNULL(a.Hang, N'') as Hang,
+          ISNULL(a.TrungTam, N'Đại Phát') as TrungTam,
+          ISNULL(a.TinhTrang, N'') as TinhTrang,
+          ISNULL(a.LuuLuong, 0) as LuuLuong,
+          (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))) as CurrentCount,
+          (
+            SELECT TOP 1 ISNULL(g.HoTen, N'')
+            FROM App_PhanCong_GV pg
+            LEFT JOIN App_GiaoVien g ON LTRIM(RTRIM(pg.MaGV)) = LTRIM(RTRIM(CAST(g.Id AS NVARCHAR(50))))
+            WHERE LTRIM(RTRIM(pg.MaKhoa)) = LTRIM(RTRIM(a.MaKhoa))
+          ) as DefaultGV
+        FROM App_Khoa a
+        WHERE LTRIM(RTRIM(a.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+      `);
+
+    if (courseRes.recordset.length === 0) {
+      return { success: false, error: 'Không tìm thấy khóa đào tạo đích!' };
+    }
+
+    const cInfo = courseRes.recordset[0];
+    const isMoto = cInfo.Hang === 'A1' || cInfo.Hang === 'A';
+    if (isMoto && cInfo.TinhTrang !== 'Đang tuyển sinh') {
+      return {
+        success: false,
+        error: `Khóa "${cInfo.TenKhoa}" đang ở trạng thái "${cInfo.TinhTrang}". Chỉ được phép đổ học viên vào khóa đang ở trạng thái "Đang tuyển sinh"!`,
+      };
+    }
+    if (!isMoto && cInfo.TinhTrang !== 'Đang tuyển sinh' && cInfo.TinhTrang !== 'Mới tạo') {
+      return {
+        success: false,
+        error: `Khóa "${cInfo.TenKhoa}" đang ở trạng thái "${cInfo.TinhTrang}", không thể đổ thêm học viên!`,
+      };
+    }
+
+    if (cInfo.LuuLuong > 0) {
+      const remaining = Math.max(0, cInfo.LuuLuong - cInfo.CurrentCount);
+      if (cleanIds.length > remaining) {
+        return {
+          success: false,
+          error: `Khóa "${cInfo.TenKhoa}" chỉ còn nhận thêm được ${remaining} học viên (bạn đang chọn ${cleanIds.length} hồ sơ)!`,
+        };
+      }
+    }
+
+    // Kiểm tra trùng CCCD giữa danh sách chọn và học viên đã có trong khóa đích
+    const existingCccdRes = await pool
+      .request()
+      .input('MaKhoa', sql.NVarChar, targetMaKhoa.trim())
+      .query(`SELECT LTRIM(RTRIM(CCCD)) as CCCD FROM App_HocVien_V2 WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))`);
+    const existingSet = new Set(existingCccdRes.recordset.map((r) => String(r.CCCD || '').trim()));
+
+    const chosenGV = opts?.giaoVien?.trim() || cInfo.DefaultGV || '';
+    const chosenDauMoi = opts?.dauMoi?.trim() || '';
+
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    try {
+      let moved = 0;
+      for (const maDK of cleanIds) {
+        const checkRow = await new sql.Request(transaction)
+          .input('MaDK', sql.NVarChar, maDK)
+          .input('QueueCode', sql.NVarChar, WAITING_QUEUE_CODE)
+          .query(`
+            SELECT TOP 1 CCCD, HoTen, ISNULL(HangDangKy, N'') as HangDangKy
+            FROM App_HocVien_V2
+            WHERE MaDK = @MaDK AND LTRIM(RTRIM(MaKhoa)) = @QueueCode
+          `);
+        if (checkRow.recordset.length === 0) continue;
+
+        const st = checkRow.recordset[0];
+        const stCccd = String(st.CCCD || '').trim();
+        if (stCccd && existingSet.has(stCccd)) {
+          await transaction.rollback();
+          return {
+            success: false,
+            error: `Học viên "${st.HoTen}" (CCCD ${stCccd}) đã tồn tại sẵn trong khóa "${cInfo.TenKhoa}"!`,
+          };
+        }
+        if (!isSameHangGroup(st.HangDangKy, cInfo.Hang)) {
+          await transaction.rollback();
+          return {
+            success: false,
+            error: `Học viên "${st.HoTen}" đăng ký Hạng ${st.HangDangKy}, không khớp với khóa Hạng ${cInfo.Hang}!`,
+          };
+        }
+
+        await new sql.Request(transaction)
+          .input('MaDK', sql.NVarChar, maDK)
+          .input('TargetKhoa', sql.NVarChar, cInfo.MaKhoa)
+          .input('Hang', sql.NVarChar, cInfo.Hang)
+          .input('TrungTam', sql.NVarChar, cInfo.TrungTam)
+          .input('ChosenGV', sql.NVarChar, chosenGV)
+          .input('ChosenDauMoi', sql.NVarChar, chosenDauMoi)
+          .query(`
+            UPDATE App_HocVien_V2
+            SET MaKhoa = @TargetKhoa,
+                HangDangKy = @Hang,
+                TrungTamDangKy = @TrungTam,
+                DauMoi = CASE WHEN @ChosenDauMoi != N'' THEN @ChosenDauMoi ELSE DauMoi END,
+                GiaoVien = CASE WHEN @ChosenGV != N'' THEN @ChosenGV ELSE GiaoVien END
+            WHERE MaDK = @MaDK
+          `);
+        if (stCccd) existingSet.add(stCccd);
+        moved += 1;
+      }
+
+      await transaction.commit();
+      revalidatePath('/admissions/queue');
+      revalidatePath('/admissions/moto');
+      revalidatePath('/admissions/oto');
+      revalidatePath('/admissions/list');
+      revalidatePath('/admissions/students');
+      revalidatePath('/courses');
+      return { success: true, movedCount: moved };
+    } catch (txErr) {
+      await transaction.rollback();
+      throw txErr;
+    }
+  } catch (err: any) {
+    console.error('Error assignWaitingStudentsToCourse:', err);
+    return { success: false, error: err.message };
   }
 }

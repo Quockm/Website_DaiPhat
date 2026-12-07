@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { generateMotoDocxBuffer } from "@/lib/exportMoto";
+import { recordPrintLog } from "@/actions/records";
 
 export async function POST(req: Request) {
   try {
@@ -10,6 +11,15 @@ export async function POST(req: Request) {
     }
 
     const buffer = await generateMotoDocxBuffer(data);
+
+    if (data.khoa?.ma_khoa) {
+      await recordPrintLog({
+        entityType: "COURSE",
+        entityId: String(data.khoa.ma_khoa),
+        docType: "GIAO_AN",
+        docName: `${data.template} (Mô tô)`,
+      });
+    }
 
     return new NextResponse(buffer as any, {
       status: 200,

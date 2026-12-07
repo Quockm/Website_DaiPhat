@@ -6,7 +6,7 @@ const Card = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={`rounded-xl border border-slate-200/90 bg-white text-slate-900 shadow-xs min-w-0 ${className || ""}`}
+    className={`rounded-xl border border-slate-200/85 bg-white text-slate-900 shadow-[0_1px_3px_0_rgba(15,23,42,0.04),0_1px_2px_-1px_rgba(15,23,42,0.03)] min-w-0 ${className || ""}`}
     {...props}
   />
 ))
@@ -18,7 +18,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={`flex flex-col space-y-1.5 p-4 sm:p-5 min-w-0 ${className || ""}`}
+    className={`flex flex-col space-y-1 p-4 sm:p-5 min-w-0 ${className || ""}`}
     {...props}
   />
 ))
@@ -30,7 +30,7 @@ const CardTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h3
     ref={ref}
-    className={`font-semibold leading-snug tracking-tight min-w-0 break-words ${className || ""}`}
+    className={`font-semibold leading-snug tracking-tight text-slate-900 min-w-0 break-words ${className || ""}`}
     {...props}
   />
 ))
@@ -50,7 +50,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={`text-sm text-slate-500 leading-relaxed ${className || ""}`}
+    className={`text-xs sm:text-sm text-slate-500 leading-relaxed ${className || ""}`}
     {...props}
   />
 ))

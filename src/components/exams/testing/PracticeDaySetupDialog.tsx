@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
 import {
   CalendarPlus,
   Car,
@@ -574,19 +575,21 @@ export default function PracticeDaySetupDialog({
                 <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
                   <div className="text-[11px] font-bold text-slate-600 uppercase">Hoặc thêm nhanh theo khoảng ngày</div>
                   <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                    <input
-                      type="date"
-                      value={rangeStart}
-                      onChange={(e) => setRangeStart(e.target.value)}
-                      className="h-9 flex-1 min-w-0 px-2.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
-                    />
+                    <div className="flex-1 min-w-[130px]">
+                      <DateInput
+                        value={rangeStart}
+                        onChange={(e) => setRangeStart(e.target.value)}
+                        className="h-9 text-xs font-semibold"
+                      />
+                    </div>
                     <span className="text-xs text-slate-400 font-bold">→</span>
-                    <input
-                      type="date"
-                      value={rangeEnd}
-                      onChange={(e) => setRangeEnd(e.target.value)}
-                      className="h-9 flex-1 min-w-0 px-2.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white"
-                    />
+                    <div className="flex-1 min-w-[130px]">
+                      <DateInput
+                        value={rangeEnd}
+                        onChange={(e) => setRangeEnd(e.target.value)}
+                        className="h-9 text-xs font-semibold"
+                      />
+                    </div>
                     <Button type="button" size="sm" variant="outline" onClick={applyDateRange} className="h-9 text-xs shrink-0">
                       Thêm khoảng
                     </Button>

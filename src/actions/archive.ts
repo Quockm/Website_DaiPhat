@@ -1,6 +1,7 @@
 "use server";
 
 import { getDbConnection } from "@/lib/db";
+import { deleteStorageFile } from "@/lib/storage";
 import { revalidatePath } from "next/cache";
 
 export type TeacherDocRecord = {
@@ -77,9 +78,26 @@ export async function saveTeacherDoc(giaoVienId: number, loaiHoSo: string, fileU
 export async function deleteTeacherDoc(id: number) {
   try {
     const pool = await getDbConnection('dp_system');
+    const existing = await pool
+      .request()
+      .input('id', id)
+      .query(`SELECT FileUrl FROM App_GiaoVien_HoSo WHERE Id = @id`);
+    const fileUrl = existing.recordset[0]?.FileUrl as string | undefined;
+
     await pool.request()
       .input('id', id)
       .query(`DELETE FROM App_GiaoVien_HoSo WHERE Id = @id`);
+
+    if (fileUrl) {
+      const refCheck = await pool
+        .request()
+        .input('fileUrl', fileUrl)
+        .query(`SELECT COUNT(*) AS cnt FROM App_GiaoVien_HoSo WHERE FileUrl = @fileUrl`);
+      if ((refCheck.recordset[0]?.cnt || 0) === 0) {
+        await deleteStorageFile(fileUrl).catch(() => {});
+      }
+    }
+
     revalidatePath('/archive');
     return { success: true };
   } catch (err: any) {
@@ -110,9 +128,26 @@ export async function saveCarDoc(phuongTienId: number, loaiHoSo: string, fileUrl
 export async function deleteCarDoc(id: number) {
   try {
     const pool = await getDbConnection('dp_system');
+    const existing = await pool
+      .request()
+      .input('id', id)
+      .query(`SELECT FileUrl FROM App_PhuongTien_HoSo WHERE Id = @id`);
+    const fileUrl = existing.recordset[0]?.FileUrl as string | undefined;
+
     await pool.request()
       .input('id', id)
       .query(`DELETE FROM App_PhuongTien_HoSo WHERE Id = @id`);
+
+    if (fileUrl) {
+      const refCheck = await pool
+        .request()
+        .input('fileUrl', fileUrl)
+        .query(`SELECT COUNT(*) AS cnt FROM App_PhuongTien_HoSo WHERE FileUrl = @fileUrl`);
+      if ((refCheck.recordset[0]?.cnt || 0) === 0) {
+        await deleteStorageFile(fileUrl).catch(() => {});
+      }
+    }
+
     revalidatePath('/archive');
     return { success: true };
   } catch (err: any) {

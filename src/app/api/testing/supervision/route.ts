@@ -1,21 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireModulePermission } from "@/lib/auth";
 import {
-  getSupervisionSnapshot,
-  updateCheckinRowStatus,
-  manualAddCheckinRow,
-  clearCheckinSheetRows,
-} from "@/lib/testing-supervision";
+  getArchivedCheckinData,
+  syncDemo1CheckinToDb,
+  reassignArchivedCheckinExamDate,
+} from "@/lib/testing-checkin-sync";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const force = req.nextUrl.searchParams.get("force") === "1";
+    await requireModulePermission("sat_hach");
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || "Không có quyền truy cập phân hệ Sát hạch" },
+      { status: 403 }
+    );
+  }
+
+  try {
     const examDate = req.nextUrl.searchParams.get("examDate") || undefined;
-    const data = await getSupervisionSnapshot({ force, examDate });
-    return NextResponse.json(data);
+    const forceSync = req.nextUrl.searchParams.get("sync") === "1";
+
+    if (forceSync) {
+      await syncDemo1CheckinToDb({ force: true });
+    }
+
+    const data = await getArchivedCheckinData({
+      examDate,
+      autoSyncIfFresh: !forceSync,
+    });
+    return NextResponse.json({ success: true, ...data });
   } catch (err: any) {
     console.error("GET /api/testing/supervision error:", err);
     return NextResponse.json(
-      { error: err?.message || "Lỗi tải dữ liệu giám sát Sát hạch" },
+      { success: false, error: err?.message || "Lỗi tải lịch sử Check-in Sát hạch" },
       { status: 500 }
     );
   }
@@ -23,38 +42,49 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const action = body?.action;
+    await requireModulePermission("sat_hach");
+  } catch (err: any) {
+    return NextResponse.json(
+      { error: err?.message || "Không có quyền truy cập phân hệ Sát hạch" },
+      { status: 403 }
+    );
+  }
 
-    if (action === "update_status") {
-      const idx = Number(body?.idx);
-      const newStatus = String(body?.new_status ?? "");
-      const res = await updateCheckinRowStatus(idx, newStatus);
+  try {
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action || "");
+
+    if (action === "sync_now") {
+      const overrideExamDate = body?.overrideExamDate
+        ? String(body.overrideExamDate).trim()
+        : undefined;
+      const res = await syncDemo1CheckinToDb({
+        force: true,
+        overrideExamDate,
+      });
       return NextResponse.json(res);
     }
 
-    if (action === "manual_add") {
-      const cccd = String(body?.cccd || "");
-      const mode = String(body?.mode || "LT").toUpperCase() === "TH" ? "TH" : "LT";
-      const res = await manualAddCheckinRow(cccd, mode);
-      return NextResponse.json(res);
-    }
-
-    if (action === "clear_checkin") {
-      const res = await clearCheckinSheetRows();
+    if (action === "reassign_date") {
+      const fromDate = String(body?.fromDate || "").trim();
+      const toDate = String(body?.toDate || "").trim();
+      const res = await reassignArchivedCheckinExamDate(fromDate, toDate);
       return NextResponse.json(res);
     }
 
     return NextResponse.json(
-      { error: "Action không hợp lệ" },
+      {
+        success: false,
+        error:
+          "Hệ thống này chỉ lưu trữ & đối soát lịch sử Check-in từ DEMO1 (việc Check-in được thực hiện trên website Check-in riêng).",
+      },
       { status: 400 }
     );
   } catch (err: any) {
     console.error("POST /api/testing/supervision error:", err);
     return NextResponse.json(
-      { error: err?.message || "Lỗi xử lý yêu cầu giám sát" },
+      { success: false, error: err?.message || "Lỗi xử lý đồng bộ Check-in" },
       { status: 500 }
     );
   }
 }
-

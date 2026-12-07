@@ -21,6 +21,7 @@ import { getTeachersForSelect } from "@/actions/teachers";
 import { getDauMois } from "@/actions/daumoi";
 import { getExamCars, getExamSites, ExamCar, ExamSite } from "@/actions/testing/exam-resources.actions";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DateInput } from "@/components/ui/date-input";
 import ExamCarsManagerDialog from "./ExamCarsManagerDialog";
 import ExamSitesManagerDialog from "./ExamSitesManagerDialog";
 import PracticeDayManagerDialog from "./PracticeDayManagerDialog";
@@ -168,10 +169,11 @@ export function CarPracticeTab() {
   // Dialog "Quản lý ngày tập & Thu tiền"
   const [dayManagerOpen, setDayManagerOpen] = useState(false);
 
-  // Dialog "Chia sẻ lịch rút gọn" & "Cấu hình Telegram"
+  // Dialog "Chia sẻ lịch rút gọn" & "Cấu hình Telegram" & Ngăn thu gọn công cụ phụ
   const [shareOpen, setShareOpen] = useState(false);
   const [telegramOpen, setTelegramOpen] = useState(false);
   const [telegramActive, setTelegramActive] = useState(false);
+  const [showAdvancedToolbar, setShowAdvancedToolbar] = useState(false);
 
   // Dialog "Đăng ký ca tập xe"
   const [formOpen, setFormOpen] = useState(false);
@@ -490,105 +492,12 @@ export function CarPracticeTab() {
 
   return (
     <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      {/* PHẦN 1: HEADER & THANH CÔNG CỤ ĐƯỢC PHÂN NHÓM RÕ RÀNG */}
-      <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 space-y-4">
-        {/* Hàng trên: Tiêu đề + Cụm danh mục cấu hình (Đầu mối / Xe / Sân) + Thao tác chính */}
+      {/* PHẦN 1: THANH ĐIỀU KHIỂN TINH GỌN (ẨN CÁC NÚT CẤU HÌNH ÍT DÙNG VÀO NGĂN CÔNG CỤ) */}
+      <div className="p-3.5 sm:p-4 border-b border-slate-200 bg-slate-50/70 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
-                <Car className="w-5 h-5" />
-              </div>
-              <span>Lịch đăng ký Xe &amp; Sân thi</span>
-            </h2>
-            <div className="flex flex-wrap items-center gap-1.5 pl-0 sm:pl-2 sm:border-l border-slate-200">
-              <DauMoiManagerDialog onUpdate={loadMasterData} />
-              <ExamCarsManagerDialog onUpdate={loadMasterData} />
-              <ExamSitesManagerDialog onUpdate={loadMasterData} />
-            </div>
-          </div>
-
+          {/* Cụm Trái: Chọn Ngày + Ngày mở tập (Dropdown gọn) + Chọn Sân + Chọn Hạng + Tìm kiếm */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Cụm Xuất báo cáo */}
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => handleQuickExport("excel")}
-                disabled={practiceDays.length === 0 || exportingType !== null}
-                title="Xuất Excel bảng lưới tập xe và thu tiền"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                {exportingType === "excel" ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                )}
-                <span>Excel</span>
-              </button>
-              <div className="w-px h-4 bg-slate-200" />
-              <button
-                type="button"
-                onClick={() => handleQuickExport("pdf")}
-                disabled={practiceDays.length === 0 || exportingType !== null}
-                title="Xuất PDF lịch tập và thu tiền"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                {exportingType === "pdf" ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <FileText className="w-3.5 h-3.5 text-rose-600" />
-                )}
-                <span>PDF</span>
-              </button>
-            </div>
-
-            <Button
-              variant="outline"
-              onClick={() => setTelegramOpen(true)}
-              title="Cấu hình gửi thông báo người đăng ký tập xe qua Telegram"
-              className="text-sky-700 bg-white hover:bg-sky-50 border-sky-200 shadow-2xs whitespace-nowrap shrink-0 rounded-lg"
-            >
-              <Send className="w-4 h-4 shrink-0 text-sky-600" />
-              <span>Telegram</span>
-              {telegramActive && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Đang bật thông báo Telegram" />
-              )}
-            </Button>
-
-            <Button
-              variant="outline"
-              onClick={() => setShareOpen(true)}
-              className="text-slate-700 bg-white hover:bg-slate-50 border-slate-200 shadow-2xs whitespace-nowrap shrink-0 rounded-lg"
-            >
-              <Share2 className="w-4 h-4 shrink-0 text-sky-600" />
-              <span>Chia sẻ lịch</span>
-            </Button>
-
-            <Button
-              variant="outline"
-              onClick={() => setDayManagerOpen(true)}
-              className="text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 border-indigo-200 shadow-2xs whitespace-nowrap shrink-0 rounded-lg font-bold"
-            >
-              <Wallet className="w-4 h-4 shrink-0 text-indigo-600" />
-              <span>Quản lý &amp; Thu tiền</span>
-              {dayStats.activeBookings > 0 && (
-                <span className="px-1.5 py-0.5 text-[11px] font-bold rounded-md bg-indigo-600 text-white leading-none">
-                  {dayStats.activeBookings}
-                </span>
-              )}
-            </Button>
-
-            <Button onClick={openCreateDaysDialog} className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs">
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>Tạo ngày tập xe</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Hàng 2: Thanh điều hướng Ngày + Dải ngày đã mở + Thống kê nhanh trên 1 dải hài hòa */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex items-center gap-1 bg-slate-50 p-1 rounded-lg border border-slate-200">
+            <div className="inline-flex items-center gap-0.5 bg-white p-0.5 rounded-lg border border-slate-200">
               <button
                 type="button"
                 onClick={() =>
@@ -598,17 +507,21 @@ export function CarPracticeTab() {
                     return nd;
                   })
                 }
-                className="p-1.5 hover:bg-white rounded-md text-slate-600 shrink-0 cursor-pointer transition-colors"
+                className="p-1.5 hover:bg-slate-100 rounded-md text-slate-600 cursor-pointer"
                 title="Ngày trước"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <input
-                type="date"
-                value={dateISO}
-                onChange={(e) => e.target.value && setSelectedDate(new Date(e.target.value + "T00:00:00"))}
-                className="px-2 py-1 bg-white border border-slate-200 rounded-md font-extrabold text-slate-900 text-sm"
-              />
+              <div className="w-[138px]">
+                <DateInput
+                  value={dateISO}
+                  onChange={(e) =>
+                    e.target.value &&
+                    setSelectedDate(new Date(e.target.value + "T00:00:00"))
+                  }
+                  className="h-8 px-2 font-extrabold text-slate-900 text-xs sm:text-sm border-0 shadow-none"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() =>
@@ -618,94 +531,67 @@ export function CarPracticeTab() {
                     return nd;
                   })
                 }
-                className="p-1.5 hover:bg-white rounded-md text-slate-600 shrink-0 cursor-pointer transition-colors"
+                className="p-1.5 hover:bg-slate-100 rounded-md text-slate-600 cursor-pointer"
                 title="Ngày tiếp theo"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
-              <button
-                type="button"
-                onClick={() => setSelectedDate(new Date())}
-                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
-                  isViewingToday
-                    ? "bg-indigo-600 text-white"
-                    : "text-indigo-600 hover:bg-indigo-50 bg-white border border-indigo-100"
-                }`}
+            </div>
+
+            {allOpenedDates.length > 0 && (
+              <select
+                value={allOpenedDates.includes(dateISO) ? dateISO : ""}
+                onChange={(e) => e.target.value && setSelectedDate(new Date(e.target.value + "T00:00:00"))}
+                className="h-9 border border-slate-200 rounded-lg px-2.5 text-xs font-bold bg-white text-slate-800"
               >
-                Hôm nay
-              </button>
-            </div>
-
-            <div className="text-sm font-extrabold text-slate-800">{formatDateDisplayFull(selectedDate)}</div>
-          </div>
-
-          {allOpenedDates.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-slate-400 mr-0.5">Ngày mở tập:</span>
-              {allOpenedDates.slice(0, 10).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setSelectedDate(new Date(d + "T00:00:00"))}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                    d === dateISO
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-200"
-                  }`}
-                >
-                  {formatDateShortVN(d)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Hàng 3: Thanh Chọn Sân (nếu >= 2 sân), Tìm kiếm, Lọc Hạng xe & Chú thích trạng thái */}
-        {practiceDays.length > 0 && (
-          <div className="space-y-2.5 pt-0.5">
-            {practiceDays.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-500 mr-1">Chọn sân thi:</span>
-                <button
-                  type="button"
-                  onClick={() => setAdminSiteFilter(0)}
-                  className={`h-8 px-3 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                    adminSiteFilter === 0
-                      ? "bg-slate-800 text-white border-slate-800 shadow-2xs"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  Tất cả ({practiceDays.length} sân)
-                </button>
-                {practiceDays.map((pd) => (
-                  <button
-                    key={pd.id}
-                    type="button"
-                    onClick={() => setAdminSiteFilter(adminSiteFilter === pd.exam_site_id ? 0 : pd.exam_site_id)}
-                    className={`h-8 px-3 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                      adminSiteFilter === pd.exam_site_id
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-indigo-50"
-                    }`}
-                  >
-                    <MapPin className="w-3.5 h-3.5" />
-                    <span>Sân {pd.ten_san}</span>
-                  </button>
+                <option value="">Ngày mở tập...</option>
+                {allOpenedDates.map((d) => (
+                  <option key={d} value={d}>
+                    {formatDateShortVN(d)} ({d})
+                  </option>
                 ))}
-              </div>
+              </select>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-              {/* Tìm nhanh xe / giáo viên */}
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            {practiceDays.length > 1 && (
+              <select
+                value={adminSiteFilter}
+                onChange={(e) => setAdminSiteFilter(Number(e.target.value))}
+                className="h-9 border border-slate-200 rounded-lg px-2.5 text-xs font-bold bg-white text-slate-800"
+              >
+                <option value={0}>Tất cả sân ({practiceDays.length})</option>
+                {practiceDays.map((pd) => (
+                  <option key={pd.id} value={pd.exam_site_id}>
+                    {pd.ten_san}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {openHangsToday.length > 0 && (
+              <select
+                value={adminHangFilter}
+                onChange={(e) => setAdminHangFilter(e.target.value)}
+                className="h-9 border border-slate-200 rounded-lg px-2.5 text-xs font-bold bg-white text-slate-700"
+              >
+                <option value="">Tất cả hạng</option>
+                {openHangsToday.map(([hang, list]) => (
+                  <option key={hang} value={hang}>
+                    Hạng {hang} ({list.length})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {practiceDays.length > 0 && (
+              <div className="relative w-48 sm:w-56">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={adminSearch}
                   onChange={(e) => setAdminSearch(e.target.value)}
-                  placeholder="Tìm số xe, biển số, tên GV..."
-                  className="w-full h-9 pl-9 pr-7 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  placeholder="Tìm số xe, biển số, GV..."
+                  className="w-full h-9 pl-8 pr-6 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 />
                 {adminSearch && (
                   <button
@@ -717,67 +603,107 @@ export function CarPracticeTab() {
                   </button>
                 )}
               </div>
+            )}
+          </div>
 
-              {/* Nút lọc theo hạng xe */}
-              <div className="flex flex-wrap items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setAdminHangFilter("")}
-                  className={`h-8 px-2.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                    !adminHangFilter
-                      ? "bg-slate-800 text-white border-slate-800"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  Tất cả hạng
-                </button>
-                {openHangsToday.map(([hang, list]) => (
-                  <button
-                    key={hang}
-                    type="button"
-                    onClick={() => setAdminHangFilter(adminHangFilter === hang ? "" : hang)}
-                    className={`h-8 px-2.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                      adminHangFilter === hang
-                        ? hangBadgeColor(hang) + " ring-2 ring-offset-1 ring-slate-400"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    Hạng {hang} ({list.length})
-                  </button>
-                ))}
-              </div>
+          {/* Cụm Phải: Chỉ giữ các nút chính, ẩn toàn bộ Danh mục & Xuất file vào 1 ngăn gọn */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShareOpen(true)}
+              className="h-9 text-slate-700 bg-white border-slate-200 rounded-lg text-xs font-semibold"
+            >
+              <Share2 className="w-3.5 h-3.5 text-sky-600" />
+              <span>Chia sẻ</span>
+            </Button>
 
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDayManagerOpen(true)}
+              className="h-9 text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 border-indigo-200 rounded-lg text-xs font-bold"
+            >
+              <Wallet className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Thu tiền ({dayStats.activeBookings})</span>
+            </Button>
+
+            <Button
+              size="sm"
+              onClick={openCreateDaysDialog}
+              className="h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Mở ngày tập</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowAdvancedToolbar((v) => !v)}
+              className={`h-9 rounded-lg text-xs font-bold ${
+                showAdvancedToolbar
+                  ? "bg-slate-800 text-white border-slate-800"
+                  : "bg-white text-slate-700 border-slate-200"
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Công cụ ▾</span>
+            </Button>
+          </div>
+        </div>
+
+        {showAdvancedToolbar && (
+          <div className="pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <DauMoiManagerDialog onUpdate={loadMasterData} />
+              <ExamCarsManagerDialog onUpdate={loadMasterData} />
+              <ExamSitesManagerDialog onUpdate={loadMasterData} />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleQuickExport("excel")}
+                disabled={practiceDays.length === 0 || exportingType !== null}
+                className="h-8 text-xs font-bold text-emerald-700 border-emerald-200 bg-white"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Xuất Excel</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleQuickExport("pdf")}
+                disabled={practiceDays.length === 0 || exportingType !== null}
+                className="h-8 text-xs font-bold text-rose-700 border-rose-200 bg-white"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Xuất PDF</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setTelegramOpen(true)}
+                className="h-8 text-xs font-bold text-sky-700 border-sky-200 bg-white"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Telegram</span>
+                {telegramActive && <span className="w-2 h-2 rounded-full bg-emerald-500" />}
+              </Button>
               {dayStats.cancelledBookings > 0 && (
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => setShowCancelledOnGrid((v) => !v)}
-                  className={`h-8 px-2.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    showCancelledOnGrid
-                      ? "bg-slate-700 text-white border-slate-700"
-                      : "bg-white text-slate-500 border-slate-200 hover:bg-slate-100"
-                  }`}
+                  className="h-8 text-xs text-slate-600 bg-white"
                 >
                   {showCancelledOnGrid ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  <span>
-                    {showCancelledOnGrid
-                      ? `Ẩn ca đã hủy (${dayStats.cancelledBookings})`
-                      : `Hiện ca đã hủy (${dayStats.cancelledBookings})`}
-                  </span>
-                </button>
+                  <span>Ca đã hủy ({dayStats.cancelledBookings})</span>
+                </Button>
               )}
-            </div>
-
-            {/* Chú thích & Tóm tắt nhanh */}
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-              <span className="inline-flex items-center gap-1.5 font-semibold bg-white px-2.5 py-1 rounded-lg border border-slate-200">
-                <span className="w-2.5 h-2.5 rounded-xs bg-indigo-500 inline-block" />
-                Đặt lịch: <strong>{dayStats.activeBookings} ca</strong> ({dayStats.totalBookedHours}H)
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-semibold bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-lg border border-emerald-200">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Đã tập: <strong>{dayStats.doneBookings} ca</strong>
-              </span>
-            </div>
             </div>
           </div>
         )}

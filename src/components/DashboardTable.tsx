@@ -1,225 +1,851 @@
 "use client";
 
-import { Edit } from "lucide-react";
+import { ArrowRight, Car, Edit, ExternalLink, Inbox, Search } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import EditCourseModal, {
+  type EditableCourseValues,
+} from "@/components/courses/EditCourseModal";
 
 type Course = {
   id: string;
   name: string;
+  hangXe?: string;
+  gv?: number;
   xe: number;
+  allocatedXe?: number;
+  soXeKeHoach?: number;
   hv: number;
+  soHocVienDaNhap?: number;
   khaiGiang: string;
   beGiang: string;
+  totNghiep?: string;
   satHach: string;
+  rawStatus?: string;
+  ghiChu?: string;
+  tongNgay?: string;
   status: string;
   type: string;
+  trungTam?: string;
   lt: { bd: string; kt: string };
   sh: { bd: string; kt: string };
   cb?: { bd: string; kt: string };
   dat?: { bd: string; kt: string };
 };
 
-export default function DashboardTable({ initialCourses }: { initialCourses: Course[] }) {
-  const [activeTab, setActiveTab] = useState("OTO");
+function normalizeHangGroup(
+  rawHang: string | undefined,
+  courseId: string,
+  courseName?: string
+): string {
+  const h = (rawHang || "").trim().toUpperCase();
+  if (h) {
+    if (["B-TD", "BSTD", "B1", "B11", "B01", "B.01"].includes(h)) return "B-TD";
+    if (["B-SS", "BSS", "B2", "B"].includes(h)) return "B-SS";
+    return h;
+  }
+  const combined = `${courseName || ""} ${courseId || ""}`.toUpperCase();
+  if (combined.includes("A1")) return "A1";
+  if (/\bA\b|_A\b|-A\b/.test(combined) && !combined.includes("B") && !combined.includes("C")) {
+    return "A";
+  }
+  if (combined.includes("B01") || combined.includes("B1") || combined.includes("B-TD")) {
+    return "B-TD";
+  }
+  if (combined.includes("C1")) return "C1";
+  if (combined.includes("C")) return "C";
+  return "B-SS";
+}
 
+const DASHBOARD_HANG_META: Record<
+  string,
+  { order: number; shortLabel: string; fullTitle: string; headerBg: string; badgeCls: string }
+> = {
+  "B-TD": {
+    order: 1,
+    shortLabel: "Hạng B01 / B-TD",
+    fullTitle: "Hạng B01 / B-TD — Số tự động",
+    headerBg: "bg-teal-50/90 text-teal-950",
+    badgeCls: "bg-teal-600 text-white",
+  },
+  "B-SS": {
+    order: 2,
+    shortLabel: "Hạng B / B-SS",
+    fullTitle: "Hạng B / B-SS — Số sàn",
+    headerBg: "bg-indigo-50/90 text-indigo-950",
+    badgeCls: "bg-indigo-600 text-white",
+  },
+  C1: {
+    order: 3,
+    shortLabel: "Hạng C1",
+    fullTitle: "Hạng C1 — Xe tải",
+    headerBg: "bg-amber-50/90 text-amber-950",
+    badgeCls: "bg-amber-600 text-white",
+  },
+  C: {
+    order: 4,
+    shortLabel: "Hạng C",
+    fullTitle: "Hạng C",
+    headerBg: "bg-purple-50/90 text-purple-950",
+    badgeCls: "bg-purple-600 text-white",
+  },
+  A1: {
+    order: 10,
+    shortLabel: "Hạng A1",
+    fullTitle: "Hạng A1 — Mô tô hai bánh",
+    headerBg: "bg-sky-50/90 text-sky-950",
+    badgeCls: "bg-sky-600 text-white",
+  },
+  A: {
+    order: 11,
+    shortLabel: "Hạng A",
+    fullTitle: "Hạng A — Mô tô phân khối lớn",
+    headerBg: "bg-rose-50/90 text-rose-950",
+    badgeCls: "bg-rose-600 text-white",
+  },
+};
+
+function getMeta(group: string) {
+  return (
+    DASHBOARD_HANG_META[group] || {
+      order: 99,
+      shortLabel: `Hạng ${group}`,
+      fullTitle: `Hạng ${group}`,
+      headerBg: "bg-slate-100 text-slate-900",
+      badgeCls: "bg-slate-700 text-white",
+    }
+  );
+}
+
+export default function DashboardTable({
+  initialCourses,
+  selectedCenter = "Đại Phát",
+}: {
+  initialCourses: Course[];
+  selectedCenter?: string;
+}) {
+  const [coursesState, setCoursesState] = useState<Course[]>(initialCourses);
+  const [editingCourse, setEditingCourse] = useState<EditableCourseValues | null>(null);
+  const [activeTab, setActiveTab] = useState<"OTO" | "MOTO">("OTO");
+  const [hangFilter, setHangFilter] = useState("ALL");
+  const [phaseFilter, setPhaseFilter] = useState("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const isOto = activeTab === "OTO";
 
+  useEffect(() => {
+    setCoursesState(initialCourses);
+  }, [initialCourses]);
+
   const parseDate = (dateStr: string) => {
-    if (!dateStr || dateStr === '-') return null;
-    if (dateStr.includes('-')) {
-      const parts = dateStr.split('-');
+    if (!dateStr || dateStr === "-") return null;
+    if (dateStr.includes("-")) {
+      const parts = dateStr.split("-");
       if (parts.length !== 3) return null;
-      if (parseInt(parts[0]) > 1000) {
-        return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
-      } else {
-        return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+      if (parseInt(parts[0], 10) > 1000) {
+        return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
       }
+      return new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
     }
-    const parts = dateStr.split('/');
+    const parts = dateStr.split("/");
     if (parts.length !== 3) return null;
-    return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+    return new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
   };
 
-  const { courses, otoCount, motoCount } = useMemo(() => {
-    const today = new Date();
-    const isActive = (c: Course) => {
-      const bgDate = parseDate(c.beGiang)?.getTime();
-      const isCompleted = bgDate && bgDate < today.getTime();
-      return !isCompleted && c.status !== 'Đã bế giảng';
+  const { groupedCourses, totalCourses, otoCount, motoCount, hangOptions } = useMemo(() => {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const excludedStatuses = new Set([
+      "Đã bế giảng",
+      "Đã sát hạch",
+      "Hoàn thành",
+      "Chờ duyệt",
+    ]);
+
+    // Trên Tổng quan: KHÔNG hiển thị khóa đã bế giảng; chỉ hiển thị khóa đang học + đang tuyển sinh / chưa khai giảng
+    const isVisibleOnDashboard = (c: Course) => {
+      const center = (c.trungTam || selectedCenter).trim();
+      if (center !== selectedCenter) return false;
+      const rawStat = (c.status || "").trim();
+      if (excludedStatuses.has(rawStat)) return false;
+      const bgTs = parseDate(c.beGiang)?.getTime();
+      if (bgTs !== undefined && bgTs < todayStart) return false;
+      return true;
     };
-    const oto = initialCourses.filter(c => c.type?.toUpperCase() === 'OTO' && isActive(c));
-    const moto = initialCourses.filter(c => c.type?.toUpperCase() === 'MOTO' && isActive(c));
+
+    const enriched = coursesState.filter(isVisibleOnDashboard).map((c) => {
+      const kgTs = parseDate(c.khaiGiang)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      const hangGroup = normalizeHangGroup(c.hangXe, c.id, c.name);
+      return { ...c, kgTs, hangGroup };
+    });
+
+    const oto = enriched.filter((c) => c.type?.toUpperCase() === "OTO");
+    const moto = enriched.filter((c) => c.type?.toUpperCase() === "MOTO");
+    let pool = activeTab === "OTO" ? oto : moto;
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      pool = pool.filter(
+        (c) =>
+          c.id.toLowerCase().includes(q) ||
+          (c.name || "").toLowerCase().includes(q) ||
+          (c.hangXe || "").toLowerCase().includes(q) ||
+          (c.status || "").toLowerCase().includes(q)
+      );
+    }
+
+    if (phaseFilter !== "ALL") {
+      pool = pool.filter((c) => {
+        const s = (c.status || "").toLowerCase();
+        if (phaseFilter === "UPCOMING") {
+          return s.includes("tuyển sinh") || s.includes("chưa khai giảng");
+        }
+        return s.includes(phaseFilter.toLowerCase());
+      });
+    }
+
+    const baseKeys = activeTab === "OTO" ? ["B-TD", "B-SS", "C1"] : ["A1", "A"];
+    const opts = [
+      { value: "ALL", label: `Tất cả hạng (${pool.length})` },
+      ...baseKeys.map((k) => ({
+        value: k,
+        label: `${getMeta(k).shortLabel} (${pool.filter((x) => x.hangGroup === k).length})`,
+      })),
+    ];
+
+    if (hangFilter !== "ALL") {
+      pool = pool.filter((c) => c.hangGroup === hangFilter);
+    }
+
+    const sorted = [...pool].sort((a, b) => {
+      const aOrd = getMeta(a.hangGroup).order;
+      const bOrd = getMeta(b.hangGroup).order;
+      if (aOrd !== bOrd) return aOrd - bOrd;
+      if (a.kgTs !== b.kgTs) return a.kgTs - b.kgTs;
+      return (a.name || a.id).localeCompare(b.name || b.id, "vi", { numeric: true });
+    });
+
+    const groups: Array<{
+      hangKey: string;
+      meta: ReturnType<typeof getMeta>;
+      items: typeof sorted;
+    }> = [];
+    const map = new Map<string, (typeof groups)[number]>();
+    for (const c of sorted) {
+      let g = map.get(c.hangGroup);
+      if (!g) {
+        g = { hangKey: c.hangGroup, meta: getMeta(c.hangGroup), items: [] };
+        map.set(c.hangGroup, g);
+        groups.push(g);
+      }
+      g.items.push(c);
+    }
+
     return {
-      courses: activeTab === 'OTO' ? oto : moto,
+      groupedCourses: groups,
+      totalCourses: sorted.length,
       otoCount: oto.length,
       motoCount: moto.length,
+      hangOptions: opts,
     };
-  }, [initialCourses, activeTab]);
+  }, [coursesState, selectedCenter, activeTab, hangFilter, phaseFilter, searchQuery]);
+
+  const getStatusBadge = (status: string) => {
+    const stat = status.toLowerCase();
+    if (stat.includes("lý thuyết"))
+      return {
+        pill: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+        dot: "bg-emerald-500",
+      };
+    if (stat.includes("sa hình"))
+      return {
+        pill: "bg-amber-50 text-amber-700 border-amber-200/80",
+        dot: "bg-amber-500",
+      };
+    if (stat.includes("cabin"))
+      return {
+        pill: "bg-orange-50 text-orange-700 border-orange-200/80",
+        dot: "bg-orange-500",
+      };
+    if (stat.includes("dat"))
+      return {
+        pill: "bg-blue-50 text-blue-700 border-blue-200/80",
+        dot: "bg-blue-500",
+      };
+    if (stat.includes("tuyển sinh"))
+      return {
+        pill: "bg-indigo-50 text-indigo-700 border-indigo-200/80",
+        dot: "bg-indigo-500",
+      };
+    return {
+      pill: "bg-slate-100 text-slate-700 border-slate-200",
+      dot: "bg-slate-400",
+    };
+  };
+
+  // Tổng số cột Desktop:
+  // 9 cột chính (Mã khóa, Tên khóa, Xe, Giáo viên, Học viên, Khai giảng, Bế giảng, Sát hạch, Trạng thái)
+  // + Lý thuyết (2) + Sa hình (2) + [Ô tô: Cabin (2) + DAT (2)] = 17 (Ô tô) hoặc 13 (Mô tô)
+  const totalDesktopCols = isOto ? 17 : 13;
 
   return (
-    <div className="w-full min-w-0 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-      {/* Tabs */}
-      <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap bg-slate-200/70 p-1 rounded-xl gap-1 max-w-full">
-          <button 
-            onClick={() => setActiveTab("OTO")}
-            className={`px-3.5 sm:px-5 py-2 font-bold rounded-lg transition-all text-xs sm:text-sm leading-snug cursor-pointer ${
-              activeTab === 'OTO'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+    <div className="w-full min-w-0 bg-white rounded-xl border border-slate-200/85 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] overflow-hidden">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+            Tiến độ khóa đang mở ({selectedCenter})
+          </h3>
+          <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("OTO");
+                setHangFilter("ALL");
+                setPhaseFilter("ALL");
+              }}
+              className={`px-3 py-1 font-semibold rounded-md transition-all text-xs cursor-pointer tabular-nums ${
+                activeTab === "OTO"
+                  ? "bg-white text-slate-900 shadow-2xs"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Ô tô ({otoCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("MOTO");
+                setHangFilter("ALL");
+                setPhaseFilter("ALL");
+              }}
+              className={`px-3 py-1 font-semibold rounded-md transition-all text-xs cursor-pointer tabular-nums ${
+                activeTab === "MOTO"
+                  ? "bg-white text-slate-900 shadow-2xs"
+                  : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Mô tô ({motoCount})
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm mã / tên khóa..."
+              className="h-8 pl-8 pr-2.5 border border-slate-200 rounded-lg text-xs text-slate-800 w-36 sm:w-44 focus:outline-none focus:border-indigo-500"
+            />
+          </div>
+
+          <select
+            value={hangFilter}
+            onChange={(e) => setHangFilter(e.target.value)}
+            aria-label="Lọc theo hạng"
+            className="h-8 px-2.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-white cursor-pointer focus:outline-none focus:border-indigo-500"
           >
-            Đào tạo Ô tô ({otoCount})
-          </button>
-          <button 
-            onClick={() => setActiveTab("MOTO")}
-            className={`px-3.5 sm:px-5 py-2 font-bold rounded-lg transition-all text-xs sm:text-sm leading-snug cursor-pointer ${
-              activeTab === 'MOTO'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            {hangOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={phaseFilter}
+            onChange={(e) => setPhaseFilter(e.target.value)}
+            aria-label="Lọc theo giai đoạn"
+            className="h-8 px-2.5 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 bg-white cursor-pointer focus:outline-none focus:border-indigo-500"
           >
-            Đào tạo Mô tô ({motoCount})
-          </button>
+            <option value="ALL">Mọi giai đoạn</option>
+            <option value="UPCOMING">Đang tuyển sinh / Chưa KG</option>
+            <option value="lý thuyết">Đang học Lý thuyết</option>
+            <option value="sa hình">Đang học Sa hình</option>
+            {isOto && <option value="cabin">Đang học Cabin &amp; DAT</option>}
+          </select>
+
+          <Link
+            href={`/courses?center=${encodeURIComponent(selectedCenter)}`}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors ml-1"
+          >
+            Bảng điều độ đầy đủ <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </div>
 
-      <div className="md:hidden divide-y divide-slate-100">
-        {courses.length === 0 ? (
-          <div className="px-4 py-8 text-center text-slate-500 font-medium">Không có khóa học nào đang diễn ra.</div>
-        ) : courses.map((course) => {
-          const stat = course.status.toLowerCase();
-          const inLt = stat.includes("lý thuyết");
-          const inSh = stat.includes("sa hình");
-          const inCb = stat.includes("cabin");
-          const inDat = stat.includes("dat");
-          let statusClass = "bg-slate-100 text-slate-700 border-slate-300";
-          if (inLt) statusClass = "bg-green-100 text-green-700 border-green-200";
-          if (inSh) statusClass = "bg-amber-100 text-amber-700 border-amber-200";
-          if (inCb) statusClass = "bg-orange-100 text-orange-700 border-orange-200";
-          if (inDat) statusClass = "bg-blue-100 text-blue-700 border-blue-200";
-
-          return (
-            <div key={course.id} className="p-3 bg-white">
-              <div className="flex items-start justify-between gap-2">
-                <Link href={`/courses/${course.id}`} className="font-bold text-indigo-700 hover:underline min-w-0 whitespace-nowrap">
-                  {course.id}
-                </Link>
-                <span className={`px-2 py-1 rounded text-[11px] font-bold border shrink-0 whitespace-nowrap ${statusClass}`}>{course.status}</span>
+      {/* Giao diện Mobile */}
+      <div className="md:hidden">
+        {totalCourses === 0 ? (
+          <div className="px-4 py-10 text-center text-slate-400 text-sm">
+            Không có khóa đang đào tạo hoặc đang tuyển sinh tại cơ sở {selectedCenter}.
+          </div>
+        ) : (
+          groupedCourses.map((grp) => (
+            <div key={grp.hangKey} className="border-b border-slate-200 last:border-b-0">
+              <div
+                className={`px-3.5 py-2 text-xs font-bold flex items-center justify-between ${grp.meta.headerBg}`}
+              >
+                <span>{grp.meta.fullTitle}</span>
+                <span>{grp.items.length} khóa</span>
               </div>
-              <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600">
-                {isOto && <div>Xe: <b className="text-red-600">{course.xe}</b></div>}
-                <div>Học viên: <b>{course.hv}</b></div>
-                <div>Giáo viên: <b className="text-indigo-700">{(course as { gv?: number }).gv || 0}</b></div>
-                <div>Khai giảng: <b className="whitespace-nowrap">{course.khaiGiang}</b></div>
-                <div>Lý thuyết: <b className="whitespace-nowrap">{course.lt.bd || "-"} → {course.lt.kt || "-"}</b></div>
-                <div>Sa hình: <b className="whitespace-nowrap">{course.sh.bd || "-"} → {course.sh.kt || "-"}</b></div>
-                {isOto && <div>Cabin: <b className="whitespace-nowrap">{course.cb?.bd || "-"} → {course.cb?.kt || "-"}</b></div>}
-                {isOto && <div>DAT: <b className="whitespace-nowrap">{course.dat?.bd || "-"} → {course.dat?.kt || "-"}</b></div>}
-                <div>Bế giảng: <b className="whitespace-nowrap">{course.beGiang}</b></div>
-                <div>Sát hạch: <b className="text-red-600 whitespace-nowrap">{course.satHach}</b></div>
+              <div className="divide-y divide-slate-100">
+                {grp.items.map((course) => {
+                  const badge = getStatusBadge(course.status);
+                  return (
+                    <div key={course.id} className="p-3.5 bg-white">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/courses/${course.id}`}
+                          className="font-bold text-indigo-600 hover:underline whitespace-nowrap"
+                        >
+                          {course.name || course.id}
+                        </Link>
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 whitespace-nowrap ${badge.pill}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
+                          {course.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                        Mã khóa: {course.id}
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingCourse({
+                              ...course,
+                              trungTam: course.trungTam || selectedCenter,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          <Edit className="w-3 h-3 shrink-0" />
+                          <span>Sửa ngày</span>
+                        </button>
+                        <Link
+                          href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[11px] font-bold transition-colors"
+                        >
+                          <Car className="w-3 h-3 shrink-0" />
+                          <span>Phân công</span>
+                        </Link>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
+                        <div>
+                          Xe: <b className="text-rose-600">{course.xe}</b>
+                        </div>
+                        <div>
+                          Giáo viên: <b className="text-indigo-600">{course.gv || 0}</b>
+                        </div>
+                        <div>
+                          Học viên: <b className="text-slate-900">{course.hv}</b>
+                        </div>
+                        <div>
+                          Khai giảng: <b className="whitespace-nowrap">{course.khaiGiang || "-"}</b>
+                        </div>
+                        <div>
+                          Bế giảng: <b className="whitespace-nowrap">{course.beGiang || "-"}</b>
+                        </div>
+                        <div>
+                          Sát hạch:{" "}
+                          <b className="text-rose-600 whitespace-nowrap">{course.satHach || "-"}</b>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          );
-        })}
+          ))
+        )}
       </div>
 
-      <div className="hidden md:block w-full min-w-0 max-w-full overflow-x-auto overflow-y-hidden bg-white overscroll-x-contain">
-        <table className="w-max min-w-full text-left text-sm text-slate-600 border-collapse">
-          <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+      {/* Giao diện Bảng Desktop — Đúng thứ tự cột: Mã khóa, Tên khóa, Xe, Giáo viên, Học viên, Khai giảng, Bế giảng, Sát hạch, Trạng thái -> Lý thuyết, Sa hình, Cabin, DAT */}
+      <div className="hidden md:block w-full min-w-0 max-w-full max-h-[72dvh] overflow-auto bg-white overscroll-x-contain">
+        <table className="w-max min-w-full text-left text-sm text-slate-600 border-separate border-spacing-0">
+          <thead className="sticky top-0 z-30 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <tr>
-              <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 bg-slate-50 whitespace-nowrap">Mã Khóa</th>
-              {isOto && <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center whitespace-nowrap">SL Xe</th>}
-              <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center whitespace-nowrap">SL HV</th>
-              <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 text-center text-indigo-700 whitespace-nowrap">SL GV</th>
-              <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 whitespace-nowrap">Khai Giảng</th>
-              <th colSpan={2} className="px-4 py-2 border-r border-b border-slate-200 text-center bg-green-50/70 text-green-800 whitespace-nowrap">Lý Thuyết</th>
-              <th colSpan={2} className="px-4 py-2 border-r border-b border-slate-200 text-center bg-amber-50/70 text-amber-800 whitespace-nowrap">Thực Hành (Sa Hình)</th>
+              <th
+                rowSpan={2}
+                className="sticky left-0 z-40 px-3.5 py-2.5 border-r border-b border-slate-200 bg-slate-50 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap"
+              >
+                Mã khóa
+              </th>
+              <th
+                rowSpan={2}
+                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
+              >
+                Tên khóa
+              </th>
+              <th
+                rowSpan={2}
+                className="px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
+              >
+                Xe
+              </th>
+              <th
+                rowSpan={2}
+                className="px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
+              >
+                Giáo viên
+              </th>
+              <th
+                rowSpan={2}
+                className="px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
+              >
+                Học viên
+              </th>
+              <th
+                rowSpan={2}
+                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
+              >
+                Khai giảng ↑
+              </th>
+              <th
+                rowSpan={2}
+                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
+              >
+                Bế giảng
+              </th>
+              <th
+                rowSpan={2}
+                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
+              >
+                Sát hạch
+              </th>
+              <th
+                rowSpan={2}
+                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
+              >
+                Trạng thái
+              </th>
+              <th
+                colSpan={2}
+                className="px-3 py-1.5 border-r border-b border-slate-200 text-center bg-emerald-50 text-emerald-800 whitespace-nowrap"
+              >
+                Lý thuyết
+              </th>
+              <th
+                colSpan={2}
+                className="px-3 py-1.5 border-r border-b border-slate-200 text-center bg-amber-50 text-amber-800 whitespace-nowrap"
+              >
+                Sa hình
+              </th>
               {isOto && (
                 <>
-                  <th colSpan={2} className="px-4 py-2 border-r border-b border-slate-200 text-center bg-orange-50/70 text-orange-800 whitespace-nowrap">Cabin</th>
-                  <th colSpan={2} className="px-4 py-2 border-r border-b border-slate-200 text-center bg-blue-50/70 text-blue-800 whitespace-nowrap">DAT</th>
+                  <th
+                    colSpan={2}
+                    className="px-3 py-1.5 border-r border-b border-slate-200 text-center bg-orange-50 text-orange-800 whitespace-nowrap"
+                  >
+                    Cabin
+                  </th>
+                  <th
+                    colSpan={2}
+                    className="px-3 py-1.5 border-b border-slate-200 text-center bg-sky-50 text-sky-800 whitespace-nowrap"
+                  >
+                    DAT
+                  </th>
                 </>
               )}
-              <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 whitespace-nowrap">Bế Giảng</th>
-              <th rowSpan={2} className="px-4 py-3 border-r border-slate-200 whitespace-nowrap">Sát Hạch</th>
-              <th rowSpan={2} className="px-4 py-3 text-center whitespace-nowrap">Trạng thái</th>
             </tr>
             <tr>
-              <th className="px-3 py-2 border-r border-slate-200 bg-green-50/50 text-center whitespace-nowrap">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-green-50/50 text-center whitespace-nowrap">KT</th>
-              <th className="px-3 py-2 border-r border-slate-200 bg-amber-50/50 text-center whitespace-nowrap">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-amber-50/50 text-center whitespace-nowrap">KT</th>
+              <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-emerald-50 text-emerald-800 text-center whitespace-nowrap">
+                BĐ
+              </th>
+              <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-emerald-50 text-emerald-800 text-center whitespace-nowrap">
+                KT
+              </th>
+              <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-amber-50 text-amber-800 text-center whitespace-nowrap">
+                BĐ
+              </th>
+              <th
+                className={`px-2.5 py-1.5 ${
+                  isOto ? "border-r " : ""
+                }border-b border-slate-200 bg-amber-50 text-amber-800 text-center whitespace-nowrap`}
+              >
+                KT
+              </th>
               {isOto && (
                 <>
-                  <th className="px-3 py-2 border-r border-slate-200 bg-orange-50/50 text-center whitespace-nowrap">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-orange-50/50 text-center whitespace-nowrap">KT</th>
-                  <th className="px-3 py-2 border-r border-slate-200 bg-blue-50/50 text-center whitespace-nowrap">BĐ</th><th className="px-3 py-2 border-r border-slate-200 bg-blue-50/50 text-center whitespace-nowrap">KT</th>
+                  <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-orange-50 text-orange-800 text-center whitespace-nowrap">
+                    BĐ
+                  </th>
+                  <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-orange-50 text-orange-800 text-center whitespace-nowrap">
+                    KT
+                  </th>
+                  <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-sky-50 text-sky-800 text-center whitespace-nowrap">
+                    BĐ
+                  </th>
+                  <th className="px-2.5 py-1.5 border-b border-slate-200 bg-sky-50 text-sky-800 text-center whitespace-nowrap">
+                    KT
+                  </th>
                 </>
               )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {courses.length === 0 ? (
+          <tbody>
+            {totalCourses === 0 ? (
               <tr>
-                <td colSpan={isOto ? 15 : 10} className="px-4 py-8 text-center text-slate-500 font-medium">
-                  Không có khóa học nào đang diễn ra.
+                <td colSpan={totalDesktopCols} className="px-4 py-12 text-center">
+                  <div className="flex flex-col items-center justify-center gap-1.5 text-slate-400">
+                    <Inbox className="w-6 h-6 text-slate-300" />
+                    <span className="text-sm font-medium text-slate-500">
+                      Không có khóa đang đào tạo hoặc đang tuyển sinh tại cơ sở {selectedCenter}
+                    </span>
+                  </div>
                 </td>
               </tr>
-            ) : courses.map((course) => {
-              const stat = course.status.toLowerCase();
-              const inLt = stat.includes('lý thuyết');
-              const inSh = stat.includes('sa hình');
-              const inCb = stat.includes('cabin');
-              const inDat = stat.includes('dat');
-              
-              let statusClass = 'bg-slate-100 text-slate-700 border-slate-300';
-              if (inLt) statusClass = 'bg-green-100 text-green-700 border-green-200';
-              if (inSh) statusClass = 'bg-amber-100 text-amber-700 border-amber-200';
-              if (inCb) statusClass = 'bg-orange-100 text-orange-700 border-orange-200';
-              if (inDat) statusClass = 'bg-blue-100 text-blue-700 border-blue-200';
-              
-              return (
-                <tr key={course.id} className="hover:bg-indigo-50/25 transition-colors bg-white">
-                  <td className="px-4 py-3 font-bold text-indigo-700 border-r border-slate-100 whitespace-nowrap">
-                    <Link href={`/courses/${course.id}`} className="hover:underline inline-flex items-center gap-1 whitespace-nowrap">
-                      {course.id} <Edit className="w-3 h-3 text-slate-400 shrink-0" />
-                    </Link>
-                  </td>
-                  {isOto && <td className="px-4 py-3 text-center font-bold text-red-600 border-r border-slate-100 whitespace-nowrap">{course.xe}</td>}
-                  <td className="px-4 py-3 text-center font-bold text-slate-800 border-r border-slate-100 whitespace-nowrap">{course.hv}</td>
-                  <td className="px-4 py-3 text-center font-bold text-indigo-600 border-r border-slate-100 bg-indigo-50/30 whitespace-nowrap">{(course as any).gv || 0}</td>
-                  <td className="px-4 py-3 font-semibold border-r border-slate-100 whitespace-nowrap">{course.khaiGiang}</td>
-                  
-                  {/* Highlight current phase cells */}
-                  <td className={`px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap ${inLt ? 'bg-green-100/80 text-green-900 font-bold' : ''}`}>{course.lt.bd}</td>
-                  <td className={`px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap ${inLt ? 'bg-green-100/80 text-green-900 font-bold' : ''}`}>{course.lt.kt}</td>
-                  
-                  <td className={`px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap ${inSh ? 'bg-amber-100/80 text-amber-900 font-bold' : ''}`}>{course.sh.bd}</td>
-                  <td className={`px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap ${inSh ? 'bg-amber-100/80 text-amber-900 font-bold' : ''}`}>{course.sh.kt}</td>
-                  
-                  {isOto && (
-                    <>
-                      <td className={`px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap ${inCb ? 'bg-orange-100/80 text-orange-900 font-bold' : ''}`}>{course.cb?.bd || '-'}</td>
-                      <td className={`px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap ${inCb ? 'bg-orange-100/80 text-orange-900 font-bold' : ''}`}>{course.cb?.kt || '-'}</td>
-                      
-                      <td className={`px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap ${inDat ? 'bg-blue-100/80 text-blue-900 font-bold' : ''}`}>{course.dat?.bd || '-'}</td>
-                      <td className={`px-3 py-3 border-r border-slate-100 text-center text-xs whitespace-nowrap ${inDat ? 'bg-blue-100/80 text-blue-900 font-bold' : ''}`}>{course.dat?.kt || '-'}</td>
-                    </>
-                  )}
-                  
-                  <td className="px-4 py-3 font-semibold border-r border-slate-100 whitespace-nowrap"><span className="bg-slate-100 px-2 py-1 rounded whitespace-nowrap">🎓 {course.beGiang}</span></td>
-                  <td className="px-4 py-3 font-semibold border-r border-slate-100 text-red-600 whitespace-nowrap">{course.satHach}</td>
-                  
-                  <td className="px-4 py-3 text-center whitespace-nowrap">
-                    <span className={`px-2 py-1 rounded text-xs font-bold border whitespace-nowrap ${statusClass}`}>
-                      {course.status}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
+            ) : (
+              groupedCourses.map((grp) => (
+                <Fragment key={grp.hangKey}>
+                  <tr className={grp.meta.headerBg}>
+                    <td
+                      colSpan={totalDesktopCols}
+                      className="px-4 py-2 border-y border-slate-200/80"
+                    >
+                      <div className="sticky left-4 inline-flex items-center gap-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[11px] font-bold uppercase ${grp.meta.badgeCls}`}
+                        >
+                          {grp.meta.shortLabel}
+                        </span>
+                        <span className="text-xs font-bold">{grp.meta.fullTitle}</span>
+                        <span className="text-xs font-semibold opacity-75">
+                          &bull; {grp.items.length} khóa
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+
+                  {grp.items.map((course, idx) => {
+                    const stat = course.status.toLowerCase();
+                    const inLt = stat.includes("lý thuyết");
+                    const inSh = stat.includes("sa hình");
+                    const inCb = stat.includes("cabin");
+                    const inDat = stat.includes("dat");
+                    const badge = getStatusBadge(course.status);
+                    const isPlannedXeOnly =
+                      (course.allocatedXe || 0) === 0 && (course.soXeKeHoach || 0) > 0;
+
+                    return (
+                      <tr
+                        key={course.id}
+                        className="group hover:bg-slate-50 transition-colors bg-white [&>td]:border-b [&>td]:border-slate-100"
+                      >
+                        {/* 1. Mã khóa */}
+                        <td className="sticky left-0 z-20 px-3.5 py-2.5 font-mono text-xs font-semibold text-slate-700 border-r border-slate-200 bg-white group-hover:bg-slate-50 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap">
+                          <Link
+                            href={`/courses/${course.id}`}
+                            className="hover:text-indigo-700 inline-flex items-center gap-1.5 whitespace-nowrap"
+                          >
+                            <span className="text-[11px] font-sans text-slate-400">
+                              {idx + 1}.
+                            </span>
+                            {course.id}
+                          </Link>
+                        </td>
+
+                        {/* 2. Tên khóa (kèm nút Sửa ngày & Phân công tách bạch) */}
+                        <td className="px-3.5 py-2.5 border-r border-slate-100 whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <Link
+                              href={`/courses/${course.id}`}
+                              title="Xem chi tiết khóa học"
+                              className="font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 whitespace-nowrap"
+                            >
+                              {course.name || course.id}
+                              <ExternalLink className="w-3 h-3 text-slate-300 group-hover:text-indigo-400 shrink-0 transition-colors" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingCourse({
+                                  ...course,
+                                  trungTam: course.trungTam || selectedCenter,
+                                })
+                              }
+                              title="Chỉnh sửa lịch ngày khóa đào tạo"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold transition-colors cursor-pointer"
+                            >
+                              <Edit className="w-2.5 h-2.5 shrink-0" />
+                              <span>Sửa ngày</span>
+                            </button>
+                            <Link
+                              href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
+                              title="Phân công Xe & Giáo viên"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[10px] font-bold transition-colors"
+                            >
+                              <Car className="w-2.5 h-2.5 shrink-0" />
+                              <span>Phân công</span>
+                            </Link>
+                          </div>
+                        </td>
+
+                        {/* 3. Xe */}
+                        <td
+                          className="px-3 py-2.5 text-center font-semibold text-rose-600 border-r border-slate-100 whitespace-nowrap tabular-nums"
+                          title={
+                            isPlannedXeOnly
+                              ? "Số lượng xe theo kế hoạch tiến độ (chưa gán biển số)"
+                              : "Số lượng xe phân bổ"
+                          }
+                        >
+                          {course.xe}
+                          {isPlannedXeOnly && (
+                            <span className="ml-0.5 text-[10px] font-semibold text-amber-600">
+                              (KH)
+                            </span>
+                          )}
+                        </td>
+
+                        {/* 4. Giáo viên */}
+                        <td className="px-3 py-2.5 text-center font-semibold text-indigo-600 border-r border-slate-100 whitespace-nowrap tabular-nums">
+                          {course.gv || 0}
+                        </td>
+
+                        {/* 5. Học viên */}
+                        <td className="px-3 py-2.5 text-center font-semibold text-slate-900 border-r border-slate-100 whitespace-nowrap tabular-nums">
+                          {course.hv}
+                        </td>
+
+                        {/* 6. Khai giảng */}
+                        <td className="px-3.5 py-2.5 text-slate-700 font-medium border-r border-slate-100 whitespace-nowrap tabular-nums">
+                          {course.khaiGiang || "-"}
+                        </td>
+
+                        {/* 7. Bế giảng */}
+                        <td className="px-3.5 py-2.5 text-slate-700 border-r border-slate-100 whitespace-nowrap tabular-nums">
+                          {course.beGiang || "-"}
+                        </td>
+
+                        {/* 8. Sát hạch */}
+                        <td className="px-3.5 py-2.5 font-semibold text-rose-600 border-r border-slate-100 whitespace-nowrap tabular-nums">
+                          {course.satHach || "-"}
+                        </td>
+
+                        {/* 9. Trạng thái */}
+                        <td className="px-3.5 py-2.5 text-center border-r border-slate-200 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${badge.pill}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${badge.dot}`} />
+                            {course.status}
+                          </span>
+                        </td>
+
+                        {/* Các cột còn lại: Lý thuyết -> Sa hình -> Cabin -> DAT */}
+                        <td
+                          className={`px-2.5 py-2.5 border-r border-slate-100 text-center text-xs whitespace-nowrap tabular-nums ${
+                            inLt
+                              ? "bg-emerald-50 text-emerald-900 font-semibold"
+                              : "text-slate-600"
+                          }`}
+                        >
+                          {course.lt.bd || "-"}
+                        </td>
+                        <td
+                          className={`px-2.5 py-2.5 border-r border-slate-100 text-center text-xs whitespace-nowrap tabular-nums ${
+                            inLt
+                              ? "bg-emerald-50 text-emerald-900 font-semibold"
+                              : "text-slate-600"
+                          }`}
+                        >
+                          {course.lt.kt || "-"}
+                        </td>
+
+                        <td
+                          className={`px-2.5 py-2.5 border-r border-slate-100 text-center text-xs whitespace-nowrap tabular-nums ${
+                            inSh ? "bg-amber-50 text-amber-900 font-semibold" : "text-slate-600"
+                          }`}
+                        >
+                          {course.sh.bd || "-"}
+                        </td>
+                        <td
+                          className={`px-2.5 py-2.5 ${
+                            isOto ? "border-r border-slate-100 " : ""
+                          }text-center text-xs whitespace-nowrap tabular-nums ${
+                            inSh ? "bg-amber-50 text-amber-900 font-semibold" : "text-slate-600"
+                          }`}
+                        >
+                          {course.sh.kt || "-"}
+                        </td>
+
+                        {isOto && (
+                          <>
+                            <td
+                              className={`px-2.5 py-2.5 border-r border-slate-100 text-center text-xs whitespace-nowrap tabular-nums ${
+                                inCb
+                                  ? "bg-orange-50 text-orange-900 font-semibold"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              {course.cb?.bd || "-"}
+                            </td>
+                            <td
+                              className={`px-2.5 py-2.5 border-r border-slate-100 text-center text-xs whitespace-nowrap tabular-nums ${
+                                inCb
+                                  ? "bg-orange-50 text-orange-900 font-semibold"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              {course.cb?.kt || "-"}
+                            </td>
+
+                            <td
+                              className={`px-2.5 py-2.5 border-r border-slate-100 text-center text-xs whitespace-nowrap tabular-nums ${
+                                inDat
+                                  ? "bg-blue-50 text-blue-900 font-semibold"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              {course.dat?.bd || "-"}
+                            </td>
+                            <td
+                              className={`px-2.5 py-2.5 text-center text-xs whitespace-nowrap tabular-nums ${
+                                inDat
+                                  ? "bg-blue-50 text-blue-900 font-semibold"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              {course.dat?.kt || "-"}
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </Fragment>
+              ))
+            )}
           </tbody>
         </table>
       </div>
+
+      <EditCourseModal
+        course={editingCourse}
+        onClose={() => setEditingCourse(null)}
+        onSaved={(upd) => {
+          setCoursesState((prev) =>
+            prev.map((c) =>
+              c.id === upd.id
+                ? {
+                    ...c,
+                    ...upd,
+                    cb: upd.cb || c.cb,
+                    dat: upd.dat || c.dat,
+                    type: ["A1", "A", "A2"].includes((upd.hangXe || "").toUpperCase())
+                      ? "MOTO"
+                      : "OTO",
+                  }
+                : c
+            )
+          );
+        }}
+      />
     </div>
   );
 }

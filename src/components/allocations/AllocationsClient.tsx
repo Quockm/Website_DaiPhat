@@ -12,6 +12,7 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
   const initialCourseId = searchParams.get("courseId") || "";
   
   const [selectedCourseId, setSelectedCourseId] = useState(initialCourseId);
+  const [trungTamFilter, setTrungTamFilter] = useState("ALL");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
@@ -110,34 +111,51 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
     (t.HangGPLX && t.HangGPLX.toLowerCase().includes(searchTeacher.toLowerCase())))
   );
 
+  const filteredCourseOptions = courses.filter(
+    c => trungTamFilter === "ALL" || (c.trungTam || c.TrungTam || "Đại Phát") === trungTamFilter || c.id === selectedCourseId
+  );
+
   return (
     <div className="space-y-5 w-full min-w-0">
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <div className="p-1.5 rounded-lg bg-indigo-600 text-white shadow-xs shrink-0">
               <Car className="h-5 w-5" />
             </div>
             <h2 className="text-lg font-extrabold text-slate-900">
-              Phân công Giáo viên & Xe theo Khóa học
+              Phân công Giáo viên &amp; Xe theo Khóa học
             </h2>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+            <div className="inline-flex gap-1 bg-slate-200/70 p-1 rounded-xl">
+              {["ALL", "Đại Phát", "Tiến Thành"].map(center => (
+                <button
+                  key={center}
+                  type="button"
+                  onClick={() => setTrungTamFilter(center)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    trungTamFilter === center ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {center === "ALL" ? "Tất cả" : center}
+                </button>
+              ))}
+            </div>
             <select
               value={selectedCourseId}
               onChange={(e) => {
                 setSelectedCourseId(e.target.value);
-                // Use history API to update URL without triggering Next.js Suspense fallback jitter
                 const newUrl = `/allocations${e.target.value ? `?courseId=${e.target.value}` : ''}`;
                 window.history.replaceState(null, '', newUrl);
               }}
               className="h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs sm:text-sm text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-80"
             >
               <option value="">-- Chọn một khóa học --</option>
-              {courses.map(c => (
+              {filteredCourseOptions.map(c => (
                 <option key={c.id} value={c.id}>
-                  {c.name} - Hạng {c.hangXe} ({c.status})
+                  [{c.trungTam || "Đại Phát"}] {c.name} - Hạng {c.hangXe} ({c.status})
                 </option>
               ))}
             </select>

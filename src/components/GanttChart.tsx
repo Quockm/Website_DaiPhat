@@ -109,10 +109,10 @@ export default function GanttChart() {
         )}
       </div>
 
-      <div className="w-full overflow-x-auto overflow-y-hidden bg-white">
+      <div className="w-full max-h-[70dvh] overflow-auto bg-white">
         <div className="min-w-[800px]">
           <table className="w-full border-collapse text-sm">
-            <thead className="bg-slate-100/90 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+            <thead className="sticky top-0 z-10 bg-slate-100 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
               <tr>
                 <th className="border-r border-slate-200 px-4 py-3 text-left w-56 whitespace-nowrap">Khóa học</th>
                 <th className="border-r border-slate-200 px-3 py-3 text-center w-16 whitespace-nowrap">HV</th>

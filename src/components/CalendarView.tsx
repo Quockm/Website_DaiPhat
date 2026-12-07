@@ -122,7 +122,14 @@ export default function CalendarView({
             schedule: sc,
             phase: sc.title || 'Lịch Kiểm Tra Xe',
             color: 'bg-amber-500 text-white border-amber-600 shadow-md ring-2 ring-amber-300 ring-offset-1',
-            statusText: 'KIỂM TRA XE'
+            statusText: sc.location ? `KIỂM TRA XE • ${sc.location}` : 'KIỂM TRA XE'
+          });
+        } else if (sc.type === 'TAP_XE') {
+          events.push({
+            schedule: sc,
+            phase: sc.title || 'Lịch Tập Xe',
+            color: 'bg-cyan-600 text-white border-cyan-700 shadow-md ring-2 ring-cyan-300 ring-offset-1',
+            statusText: sc.location ? `TẬP XE • ${sc.location}` : 'LỊCH TẬP XE'
           });
         } else {
           const isTN = sc.type === 'TN';
@@ -534,8 +541,10 @@ export default function CalendarView({
                       <span className="font-bold text-slate-800 text-right">
                         {selectedEvent.schedule.type === 'DAT'
                           ? 'Bàn giao DAT'
-                          : selectedEvent.schedule.type === 'TẬP XE'
-                          ? 'Lịch tập xe (Sát hạch)'
+                          : selectedEvent.schedule.type === 'TẬP XE' || selectedEvent.schedule.type === 'TAP_XE'
+                          ? 'Lịch tập xe'
+                          : selectedEvent.schedule.type === 'KT_XE'
+                          ? 'Lịch kiểm tra xe'
                           : 'Lịch Thi'}
                       </span>
                     </div>

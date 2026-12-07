@@ -1,13 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
+import { Suspense } from "react";
+import { getSession } from "@/lib/auth";
+import { getLiveRbacMatrix } from "@/lib/rbac-server";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = localFont({
+  src: "./fonts/InterVariable.woff2",
+  weight: "100 900",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Đại Phát - Phần mềm Quản lý Đào tạo",
   description: "Hệ thống quản lý trung tâm đào tạo lái xe",
+  other: {
+    "zalo-platform-site-verification": "EF-7ABoF10Xs-j4KjUTHDsZMvW24e39MCpWu",
+  },
 };
 
 export const viewport: Viewport = {
@@ -15,21 +25,28 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-import { Suspense } from "react";
-import { getSession } from "@/lib/auth";
-
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await getSession();
+  const [session, rbacMatrix] = await Promise.all([
+    getSession(),
+    getLiveRbacMatrix(),
+  ]);
 
   return (
-    <html lang="vi">
+    <html lang="vi" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var s=parseFloat(localStorage.getItem('dp_ui_scale')||'');if(s>=0.9&&s<=1.35)document.documentElement.style.setProperty('--ui-scale',String(s));}catch(e){}`,
+          }}
+        />
+      </head>
       <body className={`${inter.className} bg-slate-50 text-slate-900`}>
         <Suspense fallback={<div className="min-h-screen bg-slate-50">{children}</div>}>
-          <AppShell user={session}>
+          <AppShell user={session} initialRbacMatrix={rbacMatrix}>
             {children}
           </AppShell>
         </Suspense>

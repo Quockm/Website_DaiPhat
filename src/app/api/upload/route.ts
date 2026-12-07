@@ -12,8 +12,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
     }
 
-    // Xác định thư mục cha (Giáo viên hay Xe hay Học viên)
-    const isTeacher = objectId?.startsWith("GV_") || false;
+    // Xác định thư mục cha (Giáo viên / Nhân viên hay Xe hay Học viên)
+    const isTeacher =
+      objectId?.startsWith("GV_") || objectId?.startsWith("NV_") || false;
     const isStudent = objectId?.startsWith("HV_") || false;
     
     let parentFolder = isTeacher ? "Ho_so_Giao_vien" : "Ho_so_Phuong_tien";

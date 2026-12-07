@@ -2,11 +2,13 @@
 
 import sql from 'mssql';
 import { getDbConnection } from '@/lib/db';
+import { requireModulePermission } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 import { getAvailableResources, getCourseDetails } from './courses';
 
 export async function updateCourseAllocations(courseId: string, carIds: string[], teacherIds: string[]) {
   try {
+    await requireModulePermission("dao_tao_khoa");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
@@ -42,6 +44,9 @@ export async function updateCourseAllocations(courseId: string, carIds: string[]
       // Revalidate
       revalidatePath('/allocations');
       revalidatePath('/courses');
+      revalidatePath('/courses/approval');
+      revalidatePath('/admissions/oto');
+      revalidatePath('/admissions/moto');
       revalidatePath(`/courses/${encodeURIComponent(courseId)}`);
       
       return { success: true };

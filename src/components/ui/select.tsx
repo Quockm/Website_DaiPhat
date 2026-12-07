@@ -9,13 +9,14 @@ export function Select({ value, onValueChange, children, className, disabled }: 
   });
   const combinedClass = `${triggerClass} ${className || ""}`.trim();
   const hasCustomWidth = /\bw-(\S+)/.test(combinedClass);
+  const hasCustomHeight = /\bh-(\d+)\b/.test(combinedClass);
 
   return (
     <select
       value={value}
       disabled={disabled}
       onChange={e => onValueChange?.(e.target.value)}
-      className={`flex h-10 min-w-0 max-w-full ${hasCustomWidth ? "" : "w-full"} rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 disabled:cursor-not-allowed disabled:opacity-50 transition-colors ${combinedClass}`}
+      className={`flex ${hasCustomHeight ? "" : "h-9"} min-w-0 max-w-full ${hasCustomWidth ? "" : "w-full"} rounded-lg border border-slate-200/90 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.02)] hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-150 cursor-pointer ${combinedClass}`}
     >
       {children}
     </select>

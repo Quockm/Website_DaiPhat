@@ -4,6 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Search, ChevronLeft, ChevronRight, Edit, X, Save, Trash2, Plus, MonitorSmartphone } from "lucide-react";
 import { getDats, addDat, updateDat, deleteDat, DatData } from "@/actions/cars";
+import { DateInput } from "@/components/ui/date-input";
+import { toDmyDash } from "@/lib/date-utils";
 
 type Props = {
   initialDats: DatData[];
@@ -49,7 +51,7 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
 
   const handleAddNew = () => {
     setEditingId(null);
-    setForm({ SoLuong: 1, NgayNhan: new Date().toLocaleDateString('vi-VN') });
+    setForm({ SoLuong: 1, NgayNhan: toDmyDash(new Date()) });
     setIsModalOpen(true);
   };
 
@@ -145,9 +147,9 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
             </div>
           )}
           
-          <div className="overflow-x-auto overflow-y-hidden bg-white">
+          <div className="max-h-[72dvh] overflow-auto bg-white">
             <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
                 <tr>
                   <th className="px-4 py-3.5 w-12 text-center whitespace-nowrap">STT</th>
                   <th className="px-4 py-3.5 whitespace-nowrap">Ngày nhận</th>
@@ -244,12 +246,11 @@ export default function DatClient({ initialDats, initialTotal, initialPages }: P
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày nhận</label>
-                  <input 
-                    type="text" 
-                    value={form.NgayNhan || ""} 
-                    onChange={(e) => setForm({...form, NgayNhan: e.target.value})}
-                    placeholder="VD: 01-10-2026"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                  <DateInput
+                    outputFormat="dmy-dash"
+                    value={form.NgayNhan || ""}
+                    onValueChange={(v) => setForm({ ...form, NgayNhan: v })}
+                    placeholder="dd-mm-yyyy"
                   />
                 </div>
                 <div>

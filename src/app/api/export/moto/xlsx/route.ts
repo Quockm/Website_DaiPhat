@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { generateMotoXlsxBuffer } from "@/lib/exportMoto";
+import { recordPrintLog } from "@/actions/records";
 
 export async function POST(req: Request) {
   try {
@@ -10,6 +11,15 @@ export async function POST(req: Request) {
     }
 
     const buffer = await generateMotoXlsxBuffer(data);
+
+    if (data.khoa?.ma_khoa) {
+      await recordPrintLog({
+        entityType: "COURSE",
+        entityId: String(data.khoa.ma_khoa),
+        docType: "GIAO_AN",
+        docName: `SoLenLop_Moto_${data.khoa.ma_khoa}.xlsx`,
+      });
+    }
 
     return new NextResponse(buffer as any, {
       status: 200,
