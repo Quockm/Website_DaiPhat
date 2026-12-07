@@ -79,20 +79,46 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData();
     const action = String(formData.get("action") || "");
 
-    if (action === "upload_xml") {
+    if (action === "upload_xml" || action === "upload_student_file") {
       const maKhoa = String(formData.get("maKhoa") || "").trim();
-      const xmlFile = formData.get("xmlFile");
-      if (!(xmlFile instanceof File)) {
+      const uploaded =
+        action === "upload_student_file"
+          ? formData.get("studentFile") || formData.get("xmlFile")
+          : formData.get("xmlFile") || formData.get("studentFile");
+
+      if (!(uploaded instanceof File)) {
         return NextResponse.json(
-          { ok: false, message: "Vui lòng chọn tệp XML Báo cáo 1 hợp lệ." },
+          {
+            ok: false,
+            message:
+              "Vui lòng chọn tệp Danh sách học viên (.xls, .xlsx, .csv) hoặc tệp XML Báo cáo 1 hợp lệ.",
+          },
           { status: 400 }
         );
       }
-      const xmlText = decodeXmlBuffer(Buffer.from(await xmlFile.arrayBuffer()));
-      const result = await prepareCourseTrainingCards({
-        maKhoa,
-        uploadedXmlText: xmlText,
-      });
+
+      const rawBuffer = Buffer.from(await uploaded.arrayBuffer());
+      const lowerName = (uploaded.name || "").toLowerCase();
+      const isXml =
+        lowerName.endsWith(".xml") ||
+        (action === "upload_xml" &&
+          !lowerName.endsWith(".xls") &&
+          !lowerName.endsWith(".xlsx") &&
+          !lowerName.endsWith(".csv"));
+
+      const result = isXml
+        ? await prepareCourseTrainingCards({
+            maKhoa,
+            uploadedXmlText: decodeXmlBuffer(rawBuffer),
+          })
+        : await prepareCourseTrainingCards({
+            maKhoa,
+            uploadedStudentFile: {
+              buffer: rawBuffer,
+              fileName: uploaded.name || "DanhSachHocVien.xls",
+            },
+          });
+
       return NextResponse.json(
         {
           ok: true,

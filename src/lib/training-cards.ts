@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import sql from "mssql";
 import sharp from "sharp";
+import * as XLSX from "xlsx";
 import { getDbConnection } from "@/lib/db";
 import { withPooledNasSftp } from "@/lib/nas-explorer";
 
@@ -11,6 +12,10 @@ const JPG_CACHE_ROOT = path.join(os.tmpdir(), "daiphat_training_cards_jpg");
 
 const ANH_CM_REL_DIR = "GPLX_DATA/GPLX_ANH/CSDT/ANH_CM";
 const BAO_CAO_MO_KHOA_OTO_DIR = "1. HỒ SƠ MỚI/3. BÁO CÁO MỞ KHÓA/Ô TÔ";
+const STUDENT_EXCEL_DIRS = [
+  "1. HỒ SƠ MỚI/9. DANH SÁCH",
+  "KẾT XUẤT DANH SÁCH HỌC VIÊN/OTO",
+];
 
 const BC1_XML_DIRS: Array<{ dir: string; maxDepth: number; priority: number }> = [
   { dir: "2. KET XUAT BC1/OTO", maxDepth: 2, priority: 1 },
@@ -357,6 +362,259 @@ function parseBc1XmlContent(xmlContent: string): {
   return { maKhoaHoc, courseHang, tenCsdt, students };
 }
 
+function normHeaderCell(val: unknown): string {
+  return String(val ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function normalizeDobText(raw: unknown): string {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  if (/^\d{8}$/.test(s)) {
+    return `${s.slice(6, 8)}-${s.slice(4, 6)}-${s.slice(0, 4)}`;
+  }
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (dmy) {
+    let [, dd, mm, yy] = dmy;
+    if (yy.length === 2) yy = (Number(yy) > 40 ? "19" : "20") + yy;
+    return `${dd.padStart(2, "0")}-${mm.padStart(2, "0")}-${yy}`;
+  }
+  const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (ymd) {
+    const [, yy, mm, dd] = ymd;
+    return `${dd.padStart(2, "0")}-${mm.padStart(2, "0")}-${yy}`;
+  }
+  return s;
+}
+
+function normalizeCccdText(raw: unknown): string {
+  const cleaned = String(raw ?? "")
+    .replace(/^['`]+/, "")
+    .replace(/\s+/g, "")
+    .trim();
+  if (!cleaned) return "";
+  // Nếu Excel làm mất số 0 đầu của CCCD 12 số (còn 11 chữ số) -> bù lại số 0
+  if (/^\d{11}$/.test(cleaned)) return `0${cleaned}`;
+  return cleaned;
+}
+
+/**
+ * Đọc tệp danh sách học viên (.xls, .xlsx, .csv) kết xuất từ phần mềm FPT (khi khóa chưa có XML BC1)
+ * và ánh xạ theo cột "Mã đăng ký" (VD: 79106-20261202-000009) sang "Họ và tên", "Ngày sinh", "Số CMND/ HC".
+ */
+export function parseStudentListFileBuffer(
+  buf: Buffer,
+  fallbackHang = ""
+): {
+  maKhoaHoc: string;
+  courseHang: string;
+  tenCsdt: string;
+  students: ParsedXmlStudent[];
+} {
+  if (!buf || buf.length === 0) {
+    throw new Error("Tệp danh sách học viên rỗng hoặc không hợp lệ.");
+  }
+
+  let wb: XLSX.WorkBook;
+  try {
+    wb = XLSX.read(buf, { type: "buffer", codepage: 65001 });
+  } catch {
+    throw new Error(
+      "Không thể đọc định dạng tệp. Vui lòng chọn tệp Excel (.xls, .xlsx) hoặc .csv hợp lệ."
+    );
+  }
+
+  for (const sheetName of wb.SheetNames) {
+    const ws = wb.Sheets[sheetName];
+    if (!ws) continue;
+    const rows = XLSX.utils.sheet_to_json<any[]>(ws, {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    if (!rows || rows.length === 0) continue;
+
+    let headerRowIdx = -1;
+    let sttCol = -1;
+    let maDkCol = -1;
+    let hoTenCol = -1;
+    let hoDemCol = -1;
+    let tenCol = -1;
+    let ngaySinhCol = -1;
+    let cccdCol = -1;
+    let hangCol = -1;
+    let maKhoaCol = -1;
+
+    const maxHeaderScan = Math.min(rows.length, 20);
+    for (let r = 0; r < maxHeaderScan; r++) {
+      const row = rows[r] || [];
+      let foundMdk = -1;
+      let foundName = -1;
+      let foundHoDem = -1;
+      let foundTen = -1;
+
+      for (let c = 0; c < row.length; c++) {
+        const h = normHeaderCell(row[c]);
+        if (!h) continue;
+        if (
+          foundMdk === -1 &&
+          (h === "ma dang ky" ||
+            h === "madk" ||
+            h === "ma dk" ||
+            h === "ma hoc vien" ||
+            h === "ma hv" ||
+            h === "registration code" ||
+            h.includes("ma dang ky"))
+        ) {
+          foundMdk = c;
+        } else if (
+          foundName === -1 &&
+          (h === "ho va ten" ||
+            h === "ho ten" ||
+            h === "hoten" ||
+            h === "ten hoc vien" ||
+            h === "ten hv" ||
+            h === "ho va ten hoc vien" ||
+            h === "full name" ||
+            h === "fullname")
+        ) {
+          foundName = c;
+        } else if (
+          foundHoDem === -1 &&
+          (h === "ho va ten dem" || h === "ho ten dem" || h === "ho dem" || h === "ho lot")
+        ) {
+          foundHoDem = c;
+        } else if (foundTen === -1 && h === "ten") {
+          foundTen = c;
+        }
+      }
+
+      if (foundMdk !== -1 && (foundName !== -1 || (foundHoDem !== -1 && foundTen !== -1))) {
+        headerRowIdx = r;
+        maDkCol = foundMdk;
+        hoTenCol = foundName;
+        hoDemCol = foundHoDem;
+        tenCol = foundTen;
+
+        for (let c = 0; c < row.length; c++) {
+          const h = normHeaderCell(row[c]);
+          if (!h) continue;
+          if (sttCol === -1 && (h === "stt" || h === "so tt" || h === "tt")) sttCol = c;
+          else if (ngaySinhCol === -1 && (h.includes("ngay sinh") || h === "nam sinh" || h === "dob"))
+            ngaySinhCol = c;
+          else if (
+            cccdCol === -1 &&
+            (h.includes("cmnd") ||
+              h.includes("cccd") ||
+              h.includes("so cmt") ||
+              h.includes("can cuoc") ||
+              h.includes("dinh danh"))
+          )
+            cccdCol = c;
+          else if (hangCol === -1 && (h === "hang" || h.startsWith("hang "))) hangCol = c;
+          else if (maKhoaCol === -1 && (h === "ma khoa" || h === "ma khoa hoc" || h === "khoa"))
+            maKhoaCol = c;
+        }
+        break;
+      }
+    }
+
+    // Fallback nếu file không có dòng tiêu đề nhưng cột chứa trực tiếp Mã ĐK dạng 79106-20261202-000009
+    if (maDkCol === -1) {
+      for (let r = 0; r < Math.min(rows.length, 10); r++) {
+        const row = rows[r] || [];
+        const mdkIdx = row.findIndex((cell) =>
+          /^\d{4,6}[-_]\d{6,8}[-_]\d{2,8}$/i.test(String(cell ?? "").trim())
+        );
+        if (mdkIdx !== -1) {
+          const nameIdx = row.findIndex((cell, idx) => {
+            if (idx === mdkIdx) return false;
+            const txt = String(cell ?? "").trim();
+            return (
+              txt.length >= 5 &&
+              txt.includes(" ") &&
+              !/\d/.test(txt) &&
+              !["VIỆT NAM", "VIET NAM", "NAM", "NỮ", "NU"].includes(txt.toUpperCase())
+            );
+          });
+          if (nameIdx !== -1) {
+            headerRowIdx = r - 1;
+            maDkCol = mdkIdx;
+            hoTenCol = nameIdx;
+            break;
+          }
+        }
+      }
+    }
+
+    if (maDkCol === -1 || (hoTenCol === -1 && (hoDemCol === -1 || tenCol === -1))) {
+      continue;
+    }
+
+    const students: ParsedXmlStudent[] = [];
+    let detectedMaKhoa = "";
+    let detectedHang = "";
+    let fallbackIdx = 1;
+
+    for (let r = headerRowIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const maDangKy = String(row[maDkCol] ?? "").trim();
+      const rawName =
+        hoTenCol !== -1
+          ? String(row[hoTenCol] ?? "")
+          : `${String(row[hoDemCol] ?? "")} ${String(row[tenCol] ?? "")}`;
+      const hoTen = rawName
+        .normalize("NFC")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toUpperCase();
+
+      if (!maDangKy || !hoTen || isRegistrationCodeLike(hoTen)) continue;
+
+      const sttParsed = sttCol !== -1 ? parseInt(String(row[sttCol] ?? "").trim(), 10) : NaN;
+      const ngaySinh = ngaySinhCol !== -1 ? normalizeDobText(row[ngaySinhCol]) : "";
+      const cccd = cccdCol !== -1 ? normalizeCccdText(row[cccdCol]) : "";
+      const rowHangRaw = hangCol !== -1 ? String(row[hangCol] ?? "").trim() : "";
+      if (rowHangRaw && !detectedHang) {
+        detectedHang = normalizeCardHang(rowHangRaw);
+      }
+      if (maKhoaCol !== -1 && !detectedMaKhoa) {
+        const mk = String(row[maKhoaCol] ?? "").trim();
+        if (mk) detectedMaKhoa = mk;
+      }
+
+      students.push({
+        stt: !isNaN(sttParsed) && sttParsed > 0 ? sttParsed : fallbackIdx,
+        maDangKy,
+        hoTen,
+        cccd,
+        ngaySinh,
+        hang: normalizeCardHang(rowHangRaw || fallbackHang || "B"),
+      });
+      fallbackIdx++;
+    }
+
+    if (students.length > 0) {
+      students.sort((a, b) => a.stt - b.stt);
+      return {
+        maKhoaHoc: detectedMaKhoa,
+        courseHang: detectedHang || (fallbackHang ? normalizeCardHang(fallbackHang) : ""),
+        tenCsdt: "",
+        students,
+      };
+    }
+  }
+
+  throw new Error(
+    "Không tìm thấy cột 'Mã đăng ký' và 'Họ và tên' hợp lệ trong tệp tải lên. Vui lòng kiểm tra lại file danh sách học viên (.xls / .xlsx / .csv)."
+  );
+}
+
 let trainingCardTablesEnsured = false;
 
 async function ensureTrainingCardTables(pool: sql.ConnectionPool): Promise<void> {
@@ -498,7 +756,16 @@ async function persistParsedStudentsToDb(params: {
       FROM dbo.App_HocVien_V2 hv
       INNER JOIN (VALUES ${rows.join(",")}) AS src (CCCD, MaDK)
         ON LTRIM(RTRIM(hv.CCCD)) = src.CCCD
-      WHERE ISNULL(LTRIM(RTRIM(hv.MaDK)), N'') = N'';
+      WHERE UPPER(ISNULL(LTRIM(RTRIM(hv.HangDangKy)), N'')) NOT LIKE N'A%'
+        AND (
+          ISNULL(LTRIM(RTRIM(hv.MaDK)), N'') = N''
+          OR hv.MaDK LIKE N'WEB-%'
+          OR hv.MaDK LIKE N'IMP-%'
+          OR hv.MaDK LIKE N'TT-%'
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM dbo.App_HocVien_V2 x WHERE x.MaDK = src.MaDK
+        );
     `).catch(() => {});
   }
 }
@@ -835,6 +1102,76 @@ async function findBestXmlOnNas(params: {
   return best ? { remotePath: (best as any).remotePath, relLabel: (best as any).relLabel } : null;
 }
 
+async function findBestStudentExcelOnNas(params: {
+  sftp: any;
+  backupRoot: string;
+  anhFolderRemote: string | null;
+  targetCodes: string[];
+}): Promise<{ remotePath: string; relLabel: string } | null> {
+  const codesUpper = Array.from(
+    new Set(
+      params.targetCodes
+        .map((c) => String(c || "").trim().toUpperCase().replace(/^DK\d+_/, ""))
+        .concat(params.targetCodes.map((c) => String(c || "").trim().toUpperCase()))
+        .filter(Boolean)
+    )
+  );
+  if (codesUpper.length === 0) return null;
+
+  // 1. Kiểm tra file .xls / .xlsx nằm ngay trong thư mục ANH_CM/<mã_khóa>
+  if (params.anhFolderRemote) {
+    try {
+      const items = await params.sftp.list(params.anhFolderRemote);
+      for (const item of items) {
+        const lower = item.name.toLowerCase();
+        if (item.type === "-" && (lower.endsWith(".xls") || lower.endsWith(".xlsx") || lower.endsWith(".csv"))) {
+          return {
+            remotePath: path.posix.join(params.anhFolderRemote, item.name),
+            relLabel: `${ANH_CM_REL_DIR}/${path.posix.basename(params.anhFolderRemote)}/${item.name}`,
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // 2. Kiểm tra trong "1. HỒ SƠ MỚI/9. DANH SÁCH" và "KẾT XUẤT DANH SÁCH HỌC VIÊN/OTO"
+  let best: { remotePath: string; relLabel: string; mtime: number } | null = null;
+  for (const relDir of STUDENT_EXCEL_DIRS) {
+    const fullDir = path.posix.join(params.backupRoot, relDir);
+    try {
+      if ((await params.sftp.exists(fullDir)) !== "d") continue;
+      const items = await params.sftp.list(fullDir);
+      for (const item of items) {
+        if (item.type !== "-") continue;
+        const ext = path.posix.extname(item.name).toLowerCase();
+        if (![".xls", ".xlsx", ".csv"].includes(ext)) continue;
+        const stemUp = item.name.slice(0, -ext.length).trim().toUpperCase();
+        const matched = codesUpper.some(
+          (code) =>
+            stemUp === code ||
+            stemUp.replace(/[-_\s]/g, "") === code.replace(/[-_\s]/g, "")
+        );
+        if (matched) {
+          const mtime = item.modifyTime || 0;
+          if (!best || mtime >= best.mtime) {
+            best = {
+              remotePath: path.posix.join(fullDir, item.name),
+              relLabel: `${relDir}/${item.name}`,
+              mtime,
+            };
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return best ? { remotePath: best.remotePath, relLabel: best.relLabel } : null;
+}
+
 function normalizePersonKey(str: string): string {
   return String(str || "")
     .normalize("NFD")
@@ -959,6 +1296,10 @@ export async function prepareCourseTrainingCards(params: {
   maKhoa: string;
   forceRefresh?: boolean;
   uploadedXmlText?: string;
+  uploadedStudentFile?: {
+    buffer: Buffer;
+    fileName: string;
+  };
 }): Promise<PreparedCourseCardsResult> {
   const rawInput = String(params.maKhoa || "").trim();
   if (!rawInput) {
@@ -1034,8 +1375,15 @@ export async function prepareCourseTrainingCards(params: {
 
   let resolvedNasFolder = baseCode;
   let nasFolderFound = false;
-  let xmlSourceFile: string | null = params.uploadedXmlText ? "XML tải lên thủ công" : null;
+  let xmlSourceFile: string | null = params.uploadedStudentFile
+    ? `File HV: ${params.uploadedStudentFile.fileName}`
+    : params.uploadedXmlText
+      ? "XML tải lên thủ công"
+      : null;
   let xmlText = params.uploadedXmlText || "";
+  let parsedStudentFile = params.uploadedStudentFile
+    ? parseStudentListFileBuffer(params.uploadedStudentFile.buffer, dbCourseHang)
+    : null;
 
   // Map lưu thông tin file ảnh trên NAS theo stem (VD: "79106-20261106-000003")
   const nasPhotoFiles = new Map<
@@ -1095,8 +1443,8 @@ export async function prepareCourseTrainingCards(params: {
         resolvedNasFolder = aliasFpt;
       }
 
-      // 2. Nếu chưa truyền XML thủ công -> tự động tìm file XML BC1/DKKH/BC2 của khóa trên NAS (gồm cả thư mục con)
-      if (!xmlText) {
+      // 2. Nếu chưa truyền File HV hoặc XML thủ công -> tự động tìm file XML BC1/DKKH/BC2 hoặc file .xls/.xlsx DS học viên trên NAS
+      if (!xmlText && !parsedStudentFile) {
         const bestMatch = await findBestXmlOnNas({
           sftp,
           backupRoot,
@@ -1109,8 +1457,31 @@ export async function prepareCourseTrainingCards(params: {
           const buf = Buffer.isBuffer(rawBuf) ? rawBuf : Buffer.from(rawBuf as any);
           xmlText = decodeXmlBuffer(buf);
           xmlSourceFile = bestMatch.relLabel;
+        } else {
+          // Chưa có XML BC1 -> thử tìm file Excel danh sách học viên FPT (.xls / .xlsx) trên NAS
+          const excelMatch = await findBestStudentExcelOnNas({
+            sftp,
+            backupRoot,
+            anhFolderRemote: matchedAnhRemote,
+            targetCodes: [resolvedNasFolder, tenKhoa, ...allCandidates],
+          });
+          if (excelMatch) {
+            try {
+              const rawExcel = await sftp.get(excelMatch.remotePath);
+              const excelBuf = Buffer.isBuffer(rawExcel)
+                ? rawExcel
+                : Buffer.from(rawExcel as any);
+              const candidateParsed = parseStudentListFileBuffer(excelBuf, dbCourseHang);
+              if (candidateParsed.students.length > 0) {
+                parsedStudentFile = candidateParsed;
+                xmlSourceFile = excelMatch.relLabel;
+              }
+            } catch {
+              // Bỏ qua nếu file Excel trên NAS không chứa cột Mã đăng ký
+            }
+          }
         }
-      } else {
+      } else if (xmlText) {
         // Nếu người dùng nạp XML thủ công trên 1 máy -> lưu bản sao dự phòng lên NAS để chia sẻ vĩnh viễn
         try {
           const targetXmlDir = path.posix.join(backupRoot, "2. KET XUAT BC1/OTO");
@@ -1133,46 +1504,53 @@ export async function prepareCourseTrainingCards(params: {
       }
 
       // 3. Giải mã trước toàn bộ ảnh .jp2 -> .jpg cho các ảnh chưa có trong cache
-      const parsedFromXml = xmlText ? parseBc1XmlContent(xmlText) : null;
+      const parsedFromSource =
+        parsedStudentFile || (xmlText ? parseBc1XmlContent(xmlText) : null);
 
       const conversionQueue: Array<{
         photoKey: string;
         remoteFile?: string;
         embeddedBase64?: string;
       }> = [];
+      const queuedPhotoKeys = new Set<string>();
 
-      if (parsedFromXml && parsedFromXml.students.length > 0) {
-        for (const st of parsedFromXml.students) {
+      if (parsedFromSource && parsedFromSource.students.length > 0) {
+        for (const st of parsedFromSource.students) {
           const key = st.maDangKy.trim().toUpperCase();
           if (!key) continue;
           const cachedJpg = getCachedJpgPath(resolvedNasFolder, st.maDangKy);
           if (fs.existsSync(cachedJpg) && fs.statSync(cachedJpg).size > 200) {
+            queuedPhotoKeys.add(key);
             continue;
           }
           const nasFile = nasPhotoFiles.get(key);
           if (nasFile) {
+            queuedPhotoKeys.add(key);
             conversionQueue.push({
               photoKey: st.maDangKy,
               remoteFile: nasFile.remoteFile,
             });
           } else if (st.embeddedBase64) {
+            queuedPhotoKeys.add(key);
             conversionQueue.push({
               photoKey: st.maDangKy,
               embeddedBase64: st.embeddedBase64,
             });
           }
         }
-      } else {
-        for (const [stemKey, fInfo] of nasPhotoFiles.entries()) {
-          const cachedJpg = getCachedJpgPath(resolvedNasFolder, stemKey);
-          if (fs.existsSync(cachedJpg) && fs.statSync(cachedJpg).size > 200) {
-            continue;
-          }
-          conversionQueue.push({
-            photoKey: stemKey,
-            remoteFile: fInfo.remoteFile,
-          });
+      }
+
+      // Luôn chuyển đổi thêm các ảnh .jp2 còn lại trong thư mục khóa để sẵn sàng tra cứu
+      for (const [stemKey, fInfo] of nasPhotoFiles.entries()) {
+        if (queuedPhotoKeys.has(stemKey)) continue;
+        const cachedJpg = getCachedJpgPath(resolvedNasFolder, stemKey);
+        if (fs.existsSync(cachedJpg) && fs.statSync(cachedJpg).size > 200) {
+          continue;
         }
+        conversionQueue.push({
+          photoKey: stemKey,
+          remoteFile: fInfo.remoteFile,
+        });
       }
 
       let convertedNewCount = 0;
@@ -1213,11 +1591,28 @@ export async function prepareCourseTrainingCards(params: {
 
   const convertedNewCount: number = (params as any).__convertedNewCount || 0;
 
-  // 4. Tổng hợp danh sách học viên để tạo thẻ (chỉ nhận học viên Ô tô, chặn XML Mô tô)
-  const parsedXml = xmlText ? parseBc1XmlContent(xmlText) : null;
+  // 4. Tổng hợp danh sách học viên để tạo thẻ (chỉ nhận học viên Ô tô, chặn Mô tô)
+  if (
+    parsedStudentFile &&
+    nasPhotoFiles.size > 0 &&
+    parsedStudentFile.students.length > Math.max(nasPhotoFiles.size * 2, nasPhotoFiles.size + 40)
+  ) {
+    // Nếu người dùng tải lên 1 file Excel tổng hợp nhiều khóa, tự động lọc đúng các học viên có Mã ĐK thuộc thư mục ảnh khóa này
+    const matchedSubset = parsedStudentFile.students.filter((st) =>
+      nasPhotoFiles.has(st.maDangKy.trim().toUpperCase())
+    );
+    if (matchedSubset.length > 0) {
+      parsedStudentFile = {
+        ...parsedStudentFile,
+        students: matchedSubset.map((st, idx) => ({ ...st, stt: idx + 1 })),
+      };
+    }
+  }
+
+  const parsedXml = parsedStudentFile || (xmlText ? parseBc1XmlContent(xmlText) : null);
   if (parsedXml && isMotoCardHang(parsedXml.courseHang)) {
     throw new Error(
-      "Tệp XML Báo cáo 1 thuộc khóa Mô tô (A1/A). Chức năng Tạo thẻ đào tạo chỉ áp dụng cho học viên Ô tô!"
+      "Tệp dữ liệu tải lên thuộc khóa Mô tô (A1/A). Chức năng Tạo thẻ đào tạo chỉ áp dụng cho học viên Ô tô!"
     );
   }
 
@@ -1493,15 +1888,15 @@ export async function prepareCourseTrainingCards(params: {
 
   let warning: string | undefined;
   if (unresolvedNameCount > 0) {
-    warning = `Khóa '${resolvedNasFolder}' đã có ${matchedPhotoCount}/${finalStudents.length} ảnh trên NAS nhưng còn ${unresolvedNameCount} thẻ đang hiển thị Mã ĐK FPT (79106-...) do chưa có tệp XML Báo cáo 1 trên NAS. Bạn chỉ cần bấm 'Nạp XML BC1' 1 lần duy nhất — hệ thống sẽ lưu đồng bộ Họ tên vào CSDL cho toàn bộ các máy khác cùng in!`;
+    warning = `Khóa '${resolvedNasFolder}' đã có ${matchedPhotoCount}/${finalStudents.length} ảnh trên NAS nhưng còn ${unresolvedNameCount} thẻ đang hiển thị Mã ĐK FPT (79106-...) do chưa có BC1 trên NAS. Bạn chỉ cần bấm 'Nạp File Học Viên (.XLS/.XLSX)' hoặc 'Nạp XML BC1' 1 lần duy nhất — hệ thống sẽ ghép ảnh theo Mã ĐK và lưu đồng bộ Họ tên vào CSDL cho mọi máy khác cùng in!`;
   } else if (!nasFolderFound && !xmlSourceFile) {
     if (/^(DK|TT)\d+/i.test(maKhoa)) {
-      warning = `Khóa ${tenKhoa} đang dùng mã nội bộ '${maKhoa}' (đang tuyển sinh / chưa kết xuất mã Sở 79106K... lên NAS ANH_CM). Bạn vẫn có thể in trước danh sách ${finalStudents.length} học viên từ CSDL hoặc nạp XML BC1 khi đã kết xuất.`;
+      warning = `Khóa ${tenKhoa} đang dùng mã nội bộ '${maKhoa}' (đang tuyển sinh / chưa kết xuất mã Sở 79106K... lên NAS ANH_CM). Bạn vẫn có thể in trước danh sách ${finalStudents.length} học viên từ CSDL hoặc nạp File Học Viên (.xls/.xlsx) / XML BC1 khi đã kết xuất.`;
     } else {
-      warning = `Chưa tìm thấy thư mục ảnh theo mã khóa '${resolvedNasFolder}' trong GPLX_DATA/GPLX_ANH/CSDT/ANH_CM trên NAS. Bạn có thể tải ảnh .jpg bổ sung hoặc tải file XML Báo cáo 1 của khóa lên.`;
+      warning = `Chưa tìm thấy thư mục ảnh theo mã khóa '${resolvedNasFolder}' trong GPLX_DATA/GPLX_ANH/CSDT/ANH_CM trên NAS. Bạn có thể tải ảnh .jpg bổ sung hoặc nạp File Học Viên (.xls/.xlsx) / XML Báo cáo 1 của khóa lên.`;
     }
   } else if (nasFolderFound && !xmlSourceFile && matchedPhotoCount === 0 && nasPhotoFiles.size > 0) {
-    warning = `Đã tìm thấy ${nasPhotoFiles.size} ảnh .jp2 trong thư mục '${resolvedNasFolder}' trên NAS nhưng chưa khớp được với Mã ĐK học viên trong CSDL. Bạn hãy bấm 'Nạp XML BC1' để khớp tự động 100%!`;
+    warning = `Đã tìm thấy ${nasPhotoFiles.size} ảnh .jp2 trong thư mục '${resolvedNasFolder}' trên NAS nhưng chưa khớp được với Mã ĐK học viên trong CSDL. Bạn hãy bấm 'Nạp File Học Viên (.XLS/.XLSX)' hoặc 'Nạp XML BC1' để khớp tự động 100%!`;
   }
 
   const isTienThanh = trungTam.toLowerCase().includes("tiến thành");
