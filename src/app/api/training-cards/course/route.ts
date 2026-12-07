@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireModulePermission } from "@/lib/auth";
 import {
+  decodeXmlBuffer,
   listCoursesForTrainingCards,
   prepareCourseTrainingCards,
+  saveManualStudentCardInfo,
   saveManualStudentJpg,
 } from "@/lib/training-cards";
 
 export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+  Pragma: "no-cache",
+  Expires: "0",
+};
 
 export async function GET(request: NextRequest) {
   try {
@@ -25,20 +33,26 @@ export async function GET(request: NextRequest) {
   try {
     if (!maKhoa) {
       const listData = await listCoursesForTrainingCards();
-      return NextResponse.json({
-        ok: true,
-        ...listData,
-      });
+      return NextResponse.json(
+        {
+          ok: true,
+          ...listData,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     const result = await prepareCourseTrainingCards({
       maKhoa,
       forceRefresh,
     });
-    return NextResponse.json({
-      ok: true,
-      ...result,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        ...result,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err: any) {
     console.error("[API TrainingCards Course] Error:", err);
     return NextResponse.json(
@@ -74,15 +88,34 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      const xmlText = Buffer.from(await xmlFile.arrayBuffer()).toString("utf8");
+      const xmlText = decodeXmlBuffer(Buffer.from(await xmlFile.arrayBuffer()));
       const result = await prepareCourseTrainingCards({
         maKhoa,
         uploadedXmlText: xmlText,
       });
-      return NextResponse.json({
-        ok: true,
-        ...result,
+      return NextResponse.json(
+        {
+          ok: true,
+          ...result,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (action === "save_student_info") {
+      const folderCode = String(formData.get("folderCode") || "").trim();
+      const maDangKy = String(formData.get("maDangKy") || "").trim();
+      const hoTen = String(formData.get("hoTen") || "").trim();
+      const hang = String(formData.get("hang") || "").trim();
+      const stt = Number(formData.get("stt") || 0);
+      await saveManualStudentCardInfo({
+        folderCode,
+        maDangKy,
+        stt,
+        hoTen,
+        hang,
       });
+      return NextResponse.json({ ok: true });
     }
 
     if (action === "upload_photo") {

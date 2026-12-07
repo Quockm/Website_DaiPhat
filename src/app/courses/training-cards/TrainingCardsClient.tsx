@@ -47,6 +47,7 @@ interface StudentCardItem {
   hasPhoto: boolean;
   photoUrl: string | null;
   sourceExt: string;
+  isUnresolvedName?: boolean;
 }
 
 type PaperOrientationMode = "a4_landscape" | "a4_portrait_rotated";
@@ -104,17 +105,150 @@ function escapeHtml(str: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function isRegistrationCodeLikeClient(value?: string | null): boolean {
+  const s = String(value || "").trim();
+  if (!s) return true;
+  if (/^\d{4,6}[-_]\d{6,8}[-_]\d{2,8}$/i.test(s)) return true;
+  if (/^\d{5}K\d{2}[A-Z0-9_-]*$/i.test(s)) return true;
+  return false;
+}
+
+/**
+ * Tách họ tên dài thành 2 dòng cân đối tại khoảng trắng giữa các từ (không bao giờ cắt đứt từ hay mất chữ).
+ * Với tên ngắn (<= 16 ký tự) giữ nguyên 1 dòng; nếu vẫn tràn chiều ngang thì CSS white-space: normal sẽ tự xuống dòng.
+ */
+function splitBalancedNameLines(rawName: string): string[] {
+  const cleaned = String(rawName || "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return [""];
+  const words = cleaned.split(" ");
+  if (cleaned.length <= 16 || words.length <= 2) {
+    return [cleaned];
+  }
+
+  // Với tên rất dài (>= 35 ký tự và >= 5 từ), chia thành tối đa 3 dòng cân đối
+  if (cleaned.length >= 35 && words.length >= 5) {
+    let bestTriple: [string, string, string] = [
+      words.slice(0, 2).join(" "),
+      words.slice(2, 4).join(" "),
+      words.slice(4).join(" "),
+    ];
+    let bestMax = Infinity;
+    for (let i = 1; i < words.length - 1; i++) {
+      for (let j = i + 1; j < words.length; j++) {
+        const l1 = words.slice(0, i).join(" ");
+        const l2 = words.slice(i, j).join(" ");
+        const l3 = words.slice(j).join(" ");
+        const maxLen = Math.max(l1.length, l2.length, l3.length);
+        if (maxLen < bestMax) {
+          bestMax = maxLen;
+          bestTriple = [l1, l2, l3];
+        }
+      }
+    }
+    return bestTriple;
+  }
+
+  let bestSplitIdx = Math.ceil(words.length / 2);
+  let bestMaxLineLen = Infinity;
+  let bestDiff = Infinity;
+
+  for (let i = 1; i < words.length; i++) {
+    const line1 = words.slice(0, i).join(" ");
+    const line2 = words.slice(i).join(" ");
+    const maxLen = Math.max(line1.length, line2.length);
+    const diff = Math.abs(line1.length - line2.length);
+    if (maxLen < bestMaxLineLen || (maxLen === bestMaxLineLen && diff < bestDiff)) {
+      bestMaxLineLen = maxLen;
+      bestDiff = diff;
+      bestSplitIdx = i;
+    }
+  }
+
+  return [
+    words.slice(0, bestSplitIdx).join(" "),
+    words.slice(bestSplitIdx).join(" "),
+  ];
+}
+
 /**
  * Chuẩn Thông tư 14/2025/TT-BXD (Mẫu số 02 Phụ lục XX):
- * - Họ tên học viên: Times New Roman, IN HOA, đứng, đậm, cỡ chữ 14pt (tự thu nhẹ nếu họ tên quá dài)
+ * - Họ tên học viên: Times New Roman, IN HOA, đứng, đậm.
+ * - Tên ngắn (<= 14 ký tự): 14pt trên 1 dòng.
+ * - Tên vừa & dài (>= 17 ký tự): tự động xuống 2 dòng cân đối với cỡ chữ 12.0pt–13.0pt rõ nét, không bao giờ mất chữ.
  */
 function getStudentNameFontPt(name: string): number {
-  const len = (name || "").trim().length;
-  if (len >= 27) return 10.2;
-  if (len >= 24) return 11.2;
-  if (len >= 20) return 12.4;
-  if (len >= 17) return 13.2;
-  return 14.0;
+  const cleaned = (name || "").replace(/\s+/g, " ").trim();
+  const len = cleaned.length;
+  if (len <= 14) return 14.0;
+  if (len <= 16) return 13.2;
+  if (len <= 24) return 12.8;
+  if (len <= 30) return 12.0;
+  if (len <= 36) return 11.2;
+  return 10.4;
+}
+
+function EditableBalancedName({
+  value,
+  fontSizePx,
+  isUnresolved,
+  onChange,
+  onCommit,
+}: {
+  value: string;
+  fontSizePx: number;
+  isUnresolved: boolean;
+  onChange: (nextVal: string) => void;
+  onCommit: (finalVal: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  if (editing) {
+    return (
+      <textarea
+        autoFocus
+        rows={value.trim().length > 16 ? 2 : 1}
+        value={value}
+        autoComplete="off"
+        spellCheck={false}
+        translate="no"
+        onChange={(e) => onChange(e.target.value.toUpperCase())}
+        onBlur={(e) => {
+          setEditing(false);
+          onCommit(e.target.value.toUpperCase());
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            (e.currentTarget as HTMLTextAreaElement).blur();
+          }
+        }}
+        style={{ fontSize: `${fontSizePx}px` }}
+        className="notranslate w-full text-center font-bold uppercase text-black leading-[1.14] bg-amber-50 border border-amber-300 focus:outline-none rounded px-1 py-0.5 resize-none overflow-hidden"
+      />
+    );
+  }
+
+  const lines = splitBalancedNameLines(value);
+  return (
+    <div
+      onClick={() => setEditing(true)}
+      translate="no"
+      style={{ fontSize: `${fontSizePx}px` }}
+      title="Bấm để sửa trực tiếp họ tên học viên (tự động xuống dòng khi tên dài)"
+      className={`notranslate w-full text-center font-bold uppercase leading-[1.14] rounded px-0.5 py-0.5 cursor-text transition-colors whitespace-normal break-words ${
+        isUnresolved
+          ? "text-rose-700 bg-rose-50 border border-dashed border-rose-300"
+          : "text-black hover:bg-amber-50/80"
+      }`}
+    >
+      {lines.map((ln, idx) => (
+        <React.Fragment key={idx}>
+          {idx > 0 && <br />}
+          {ln || "NHẬP HỌ TÊN..."}
+        </React.Fragment>
+      ))}
+    </div>
+  );
 }
 
 export default function TrainingCardsClient() {
@@ -144,6 +278,7 @@ export default function TrainingCardsClient() {
     totalStudents: number;
     matchedPhotoCount: number;
     convertedNewCount: number;
+    unresolvedNameCount?: number;
     warning?: string;
   } | null>(null);
 
@@ -256,6 +391,7 @@ export default function TrainingCardsClient() {
           totalStudents: data.totalStudents,
           matchedPhotoCount: data.matchedPhotoCount,
           convertedNewCount: data.convertedNewCount,
+          unresolvedNameCount: data.unresolvedNameCount || 0,
           warning: data.warning,
         });
 
@@ -342,6 +478,7 @@ export default function TrainingCardsClient() {
         totalStudents: data.totalStudents,
         matchedPhotoCount: data.matchedPhotoCount,
         convertedNewCount: data.convertedNewCount,
+        unresolvedNameCount: data.unresolvedNameCount || 0,
         warning: data.warning,
       });
 
@@ -452,10 +589,48 @@ export default function TrainingCardsClient() {
   ) => {
     setStudents((prev) =>
       prev.map((s) =>
-        `${s.stt}__${s.maDangKy}` === rowKey ? { ...s, [field]: value } : s
+        `${s.stt}__${s.maDangKy}` === rowKey
+          ? {
+              ...s,
+              [field]: value,
+              ...(field === "hoTen"
+                ? { isUnresolvedName: isRegistrationCodeLikeClient(value) }
+                : {}),
+            }
+          : s
       )
     );
   };
+
+  const commitStudentNameToServer = useCallback(
+    async (student: StudentCardItem, nextName: string) => {
+      const cleaned = String(nextName || "").replace(/\s+/g, " ").trim().toUpperCase();
+      if (
+        !courseMeta?.nasFolderCode ||
+        !student.maDangKy ||
+        !cleaned ||
+        isRegistrationCodeLikeClient(cleaned)
+      ) {
+        return;
+      }
+      try {
+        const fd = new FormData();
+        fd.set("action", "save_student_info");
+        fd.set("folderCode", courseMeta.nasFolderCode);
+        fd.set("maDangKy", student.maDangKy);
+        fd.set("stt", String(student.stt));
+        fd.set("hoTen", cleaned);
+        fd.set("hang", overrideHang.trim() || student.hang || "B");
+        await fetch("/api/training-cards/course", {
+          method: "POST",
+          body: fd,
+        });
+      } catch {
+        // Không chặn thao tác in nếu mạng chập chờn
+      }
+    },
+    [courseMeta?.nasFolderCode, overrideHang]
+  );
 
   const effectiveCardSize = useMemo(() => {
     if (sizePreset === "custom") {
@@ -475,6 +650,16 @@ export default function TrainingCardsClient() {
   const handlePrintA4Sheets = async () => {
     if (cardsToPrint.length === 0) {
       setErrorMsg("Vui lòng chọn ít nhất 1 học viên để in thẻ.");
+      return;
+    }
+
+    const unresolvedCards = cardsToPrint.filter(
+      (s) => s.isUnresolvedName || isRegistrationCodeLikeClient(s.hoTen)
+    );
+    if (unresolvedCards.length > 0) {
+      setErrorMsg(
+        `Phát hiện ${unresolvedCards.length} thẻ đang hiển thị Mã đăng ký FPT (${unresolvedCards[0].hoTen}) thay vì Họ tên học viên! Vui lòng bấm nút "Nạp XML BC1" (chỉ cần nạp 1 lần duy nhất, hệ thống tự động lưu tên cho tất cả các máy khác) hoặc bấm sửa trực tiếp họ tên trên thẻ trước khi in.`
+      );
       return;
     }
 
@@ -521,12 +706,15 @@ export default function TrainingCardsClient() {
               }
               const displayHang = (overrideHang.trim() || st.hang || "B").trim();
               const namePt = +(getStudentNameFontPt(st.hoTen) * scaleFactor).toFixed(1);
+              const balancedNameHtml = splitBalancedNameLines(st.hoTen)
+                .map((line) => escapeHtml(line))
+                .join("<br/>");
               const imgHtml = st.photoUrl
                 ? `<img src="${origin}${st.photoUrl}" alt="${escapeHtml(st.hoTen)}" />`
                 : `<div class="no-photo">Ảnh 3×4<br/>giáp lai</div>`;
 
               const cardInner = `
-                <div class="card-surface">
+                <div class="card-surface notranslate" translate="no">
                   <div class="card-header">
                     <div class="hdr-line1">${escapeHtml(headerLine1)}</div>
                     <div class="hdr-line2">${escapeHtml(headerLine2)}</div>
@@ -535,9 +723,7 @@ export default function TrainingCardsClient() {
                     <div class="photo-box">${imgHtml}</div>
                     <div class="info-box">
                       <div class="role-title">HỌC VIÊN TẬP LÁI XE</div>
-                      <div class="student-name" style="font-size:${namePt}pt">${escapeHtml(
-                        st.hoTen
-                      )}</div>
+                      <div class="student-name" style="font-size:${namePt}pt">${balancedNameHtml}</div>
                       <div class="class-line">Tập lái xe hạng: <span class="hang-code">${escapeHtml(
                         displayHang
                       )}</span></div>
@@ -564,9 +750,10 @@ export default function TrainingCardsClient() {
         .join("");
 
       const fullHtml = `<!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" translate="no" class="notranslate">
 <head>
   <meta charset="utf-8" />
+  <meta name="google" content="notranslate" />
   <title>Phù hiệu Học viên tập lái xe - ${escapeHtml(courseMeta?.tenKhoa || selectedMaKhoa)}</title>
   <style>
     @page {
@@ -700,7 +887,8 @@ export default function TrainingCardsClient() {
       align-items: center;
       justify-content: space-between;
       text-align: center;
-      padding: 1.4mm 0 1.0mm 0;
+      padding: 1.0mm 0 0.8mm 0;
+      gap: 0.4mm;
     }
     .role-title {
       font-size: ${roleFontPt}pt;
@@ -713,11 +901,15 @@ export default function TrainingCardsClient() {
       font-weight: 700;
       color: #000000;
       text-transform: uppercase;
-      line-height: 1.15;
-      white-space: nowrap;
+      line-height: 1.14;
+      white-space: normal;
+      word-break: normal;
+      overflow-wrap: break-word;
+      text-wrap: balance;
+      width: 100%;
       max-width: 100%;
-      overflow: hidden;
-      text-overflow: clip;
+      overflow: visible;
+      padding: 0 0.3mm;
     }
     .class-line {
       font-size: ${classFontPt}pt;
@@ -777,7 +969,7 @@ export default function TrainingCardsClient() {
   const isBlueTheme = headerTheme === "blue_banner";
 
   return (
-    <div className="space-y-4 w-full min-w-0">
+    <div translate="no" className="space-y-4 w-full min-w-0 notranslate">
       <input
         ref={xmlInputRef}
         type="file"
@@ -1496,7 +1688,7 @@ export default function TrainingCardsClient() {
                               </button>
 
                               {/* Khối chữ bên phải chuẩn cỡ 13pt / 14pt bold của Phụ lục XX TT 14/2025/TT-BXD */}
-                              <div className="flex-1 min-w-0 h-[122px] flex flex-col items-center justify-between text-center py-1">
+                              <div className="flex-1 min-w-0 h-[122px] flex flex-col items-center justify-between text-center py-0.5">
                                 <div
                                   style={{ color: isBlueTheme ? "#1C84E3" : "#000000" }}
                                   className="text-[15.5px] font-bold uppercase leading-tight whitespace-nowrap"
@@ -1504,15 +1696,18 @@ export default function TrainingCardsClient() {
                                   HỌC VIÊN TẬP LÁI XE
                                 </div>
 
-                                <input
-                                  type="text"
+                                <EditableBalancedName
                                   value={st.hoTen}
-                                  onChange={(e) =>
-                                    updateStudentField(rowKey, "hoTen", e.target.value.toUpperCase())
+                                  fontSizePx={Math.round(namePt * 1.18)}
+                                  isUnresolved={Boolean(
+                                    st.isUnresolvedName || isRegistrationCodeLikeClient(st.hoTen)
+                                  )}
+                                  onChange={(nextVal) =>
+                                    updateStudentField(rowKey, "hoTen", nextVal)
                                   }
-                                  style={{ fontSize: `${Math.round(namePt * 1.2)}px` }}
-                                  className="w-full text-center font-bold uppercase text-black leading-tight bg-transparent hover:bg-amber-50/70 focus:bg-amber-50 focus:outline-none rounded px-0.5"
-                                  title="Có thể bấm sửa trực tiếp họ tên nếu cần"
+                                  onCommit={(finalVal) =>
+                                    commitStudentNameToServer(st, finalVal)
+                                  }
                                 />
 
                                 <div className="text-[16px] font-bold text-black leading-tight whitespace-nowrap">
@@ -1579,7 +1774,16 @@ export default function TrainingCardsClient() {
                           )}
                         </td>
                         <td className="py-2 px-2 font-mono text-slate-500">{st.stt}</td>
-                        <td className="py-2 px-3 font-bold text-slate-800">{st.hoTen}</td>
+                        <td className="py-2 px-3 font-bold text-slate-800">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span>{st.hoTen}</span>
+                            {(st.isUnresolvedName || isRegistrationCodeLikeClient(st.hoTen)) && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                Chưa ghép tên (Nạp XML BC1)
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="py-2 px-3 font-mono text-slate-600">{st.maDangKy}</td>
                         <td className="py-2 px-3 font-mono text-slate-500">{st.cccd || "—"}</td>
                         <td className="py-2 px-3 font-bold text-indigo-700">
