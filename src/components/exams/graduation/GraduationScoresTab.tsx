@@ -14,6 +14,7 @@ import {
   Download,
   Send,
   AlertCircle,
+  UserX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ import {
   updateScores,
   batchImportGraduationScores,
   handoffGraduationResults,
+  markGraduationAbsentFromCheckin,
 } from "@/actions/graduation/graduation.actions";
 import { toDmyDash } from "@/lib/date-utils";
 import {
@@ -41,6 +43,8 @@ export function GraduationScoresTab() {
   const [loading, setLoading] = useState(true);
   const [importingExcel, setImportingExcel] = useState(false);
   const [syncingHandoff, setSyncingHandoff] = useState(false);
+  const [markingAbsent, setMarkingAbsent] = useState(false);
+  const [checkinCccdSet, setCheckinCccdSet] = useState<Set<string>>(new Set());
 
   const [editingCccd, setEditingCccd] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<any>({});
@@ -80,7 +84,7 @@ export function GraduationScoresTab() {
   const examDates = useMemo(
     () =>
       Array.from(new Set(scheduledStudents.map((s) => s.exam_date))).sort((a, b) =>
-        String(b).localeCompare(String(a))
+        String(b).localeCompare(String(a), "vi")
       ),
     [scheduledStudents]
   );
@@ -91,8 +95,34 @@ export function GraduationScoresTab() {
     }
   }, [examDates, filterDate, initialUrlDate]);
 
+  useEffect(() => {
+    if (!filterDate) {
+      setCheckinCccdSet(new Set());
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/graduation/checkin?examDate=${encodeURIComponent(filterDate)}`, {
+      cache: "no-store",
+    })
+      .then((r) => r.json())
+      .then((json) => {
+        if (cancelled || json?.status !== "success") return;
+        const set = new Set<string>();
+        for (const st of json.students || []) {
+          if (st.checkedIn) set.add(String(st.cccd));
+        }
+        setCheckinCccdSet(set);
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [filterDate]);
+
   const hangOptions = useMemo(() => {
-    const defaults = ["A1", "A", "B01", "B-TD", "B", "B-SS", "C1", "C"];
+    const defaults = ["B01", "B-TD", "B", "B-SS", "C1", "C"];
     const dynamic = scheduledStudents
       .filter((s) => s.hang)
       .map((s) => String(s.hang).trim());
@@ -101,7 +131,7 @@ export function GraduationScoresTab() {
 
   const filteredStudents = useMemo(() => {
     const lower = searchTerm.trim().toLowerCase();
-    return scheduledStudents.filter((s) => {
+    const list = scheduledStudents.filter((s) => {
       if (filterDate && s.exam_date !== filterDate) return false;
       if (filterHang && s.hang !== filterHang) return false;
       if (filterResult === "PASSED" && s.kq_final !== "ĐẠT") return false;
@@ -111,6 +141,7 @@ export function GraduationScoresTab() {
 
       if (lower) {
         if (
+          String(s.stt || "").toLowerCase() !== lower &&
           !s.name?.toLowerCase().includes(lower) &&
           !s.cccd?.toLowerCase().includes(lower) &&
           !s.sbd?.toLowerCase().includes(lower) &&
@@ -122,7 +153,52 @@ export function GraduationScoresTab() {
       }
       return true;
     });
+    return [...list].sort((a, b) => {
+      const sa = parseInt(String(a.stt || "").replace(/\D/g, ""), 10);
+      const sb = parseInt(String(b.stt || "").replace(/\D/g, ""), 10);
+      if (Number.isFinite(sa) && Number.isFinite(sb) && sa !== sb) {
+        return sa - sb;
+      }
+      if (Number.isFinite(sa) && !Number.isFinite(sb)) return -1;
+      if (!Number.isFinite(sa) && Number.isFinite(sb)) return 1;
+      return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+    });
   }, [scheduledStudents, filterDate, filterHang, filterResult, searchTerm]);
+
+  const handleMarkAbsentFromCheckin = async () => {
+    if (!filterDate) {
+      toast({
+        type: "error",
+        title: "Hãy chọn 1 kỳ thi cụ thể để gán VẮNG theo dữ liệu Check-in",
+      });
+      return;
+    }
+    if (
+      !window.confirm(
+        `Tự động gán kết quả "VẮNG" cho các học viên chưa quét CCCD Check-in (và chưa có điểm) của kỳ thi ${toDmyDash(filterDate) || filterDate}?`
+      )
+    ) {
+      return;
+    }
+    setMarkingAbsent(true);
+    const res = await markGraduationAbsentFromCheckin(filterDate);
+    setMarkingAbsent(false);
+    if (res.success) {
+      toast({
+        type: "success",
+        title:
+          res.message ||
+          `Đã gán VẮNG cho ${res.count || 0} học viên không Check-in`,
+      });
+      await loadData();
+    } else {
+      toast({
+        type: "error",
+        title: "Không thể gán VẮNG từ Check-in",
+        description: res.error,
+      });
+    }
+  };
 
   const handleEditClick = (st: any) => {
     setEditingCccd(st.cccd);
@@ -196,7 +272,7 @@ export function GraduationScoresTab() {
   const handleExportScoresExcel = () => {
     if (filteredStudents.length === 0) return;
     const rows = filteredStudents.map((st, idx) => ({
-      STT: idx + 1,
+      STT: Number(st.stt) || idx + 1,
       SBD: st.sbd || "",
       CCCD: st.cccd || "",
       "Họ và tên": st.name || "",
@@ -367,6 +443,23 @@ export function GraduationScoresTab() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {filterDate && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={markingAbsent}
+                  onClick={handleMarkAbsentFromCheckin}
+                  className="bg-white border-amber-300 text-amber-800 hover:bg-amber-50 font-bold"
+                  title="Tự động gán VẮNG cho các học viên chưa quét CCCD tại bàn Checkin Tốt nghiệp"
+                >
+                  <UserX className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {markingAbsent ? "Đang gán Vắng..." : "Gán VẮNG theo Check-in"}
+                  </span>
+                </Button>
+              )}
+
               <Button
                 type="button"
                 size="sm"
@@ -429,7 +522,7 @@ export function GraduationScoresTab() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Tìm tên, CCCD, SBD, khóa..."
+                  placeholder="Dò STT đầu hồ sơ, tên, CCCD, khóa..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="h-9 pl-9 pr-3 rounded-lg border border-slate-200/90 bg-white w-full text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-indigo-500"
@@ -544,12 +637,24 @@ export function GraduationScoresTab() {
                         !elig.isEligible ? "bg-slate-50/60" : ""
                       }`}
                     >
-                      <td className="px-3 py-3 font-medium text-slate-500 text-center whitespace-nowrap tabular-nums">
-                        {i + 1}
+                      <td className="px-3 py-3 text-center whitespace-nowrap tabular-nums">
+                        <span className="inline-flex items-center justify-center min-w-[32px] px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 font-mono font-extrabold text-xs">
+                          {st.stt || i + 1}
+                        </span>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-bold text-slate-800 flex flex-wrap items-center gap-1.5">
                           <span>{st.name}</span>
+                          {filterDate &&
+                            (checkinCccdSet.has(st.cccd) ? (
+                              <span className="text-[10.5px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-extrabold">
+                                ✓ Đã Check-in
+                              </span>
+                            ) : (
+                              <span className="text-[10.5px] bg-slate-100 text-slate-500 border border-slate-200 px-1.5 py-0.5 rounded font-semibold">
+                                Chưa Check-in
+                              </span>
+                            ))}
                           {!elig.isEligible ? (
                             <span
                               title={`Thiếu: ${elig.missingReasons.join(", ")}`}

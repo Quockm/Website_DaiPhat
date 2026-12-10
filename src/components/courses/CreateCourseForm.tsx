@@ -8,9 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getConfigRates, getAvailableResources, createCourse, getCurrentCapacity } from '@/actions/courses';
-import { Check, Info, Loader2, Truck, UserCircle2, Activity, Search } from 'lucide-react';
+import { Check, FileText, Info, Loader2, Truck, UserCircle2, Activity, Search } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
+import CourseDecisionExportModal from '@/components/courses/CourseDecisionExportModal';
 
 export default function CreateCourseForm() {
   const router = useRouter();
@@ -45,6 +46,8 @@ export default function CreateCourseForm() {
   const [selectedCars, setSelectedCars] = useState<string[]>([]);
   const [selectedTeachers, setSelectedTeachers] = useState<number[]>([]);
   const [showAllCars, setShowAllCars] = useState(false);
+  const [autoExportDecision, setAutoExportDecision] = useState(true);
+  const [decisionExportMaKhoa, setDecisionExportMaKhoa] = useState<string | null>(null);
   
   const [searchCar, setSearchCar] = useState('');
   const [searchStdCar, setSearchStdCar] = useState('');
@@ -81,6 +84,11 @@ export default function CreateCourseForm() {
   // Khóa Mô tô không bắt buộc gán đủ LuuLuong/5 giáo viên như Ô tô
   const requiredCarCount = isMoto ? 0 : requiredCount;
   const requiredTeacherCount = isMoto ? 0 : requiredCount;
+  const isEnoughCarsAndTeachers = isMoto
+    ? selectedTeachers.length > 0
+    : requiredCount > 0 &&
+      selectedCars.length >= requiredCarCount &&
+      selectedTeachers.length >= requiredTeacherCount;
 
   const loadResources = async () => {
     setLoading(true);
@@ -135,17 +143,22 @@ export default function CreateCourseForm() {
       return;
     }
     setLoading(true);
+    const cleanMaKhoa = formData.MaKhoa.trim();
     const res = await createCourse({
       ...formData,
-      MaKhoa: formData.MaKhoa.trim(),
+      MaKhoa: cleanMaKhoa,
       TenKhoa: formData.TenKhoa.trim(),
       cars: isMoto ? [] : selectedCars,
       teachers: selectedTeachers
     });
     setLoading(false);
     if (res.success) {
-      alert("Khởi tạo khóa học thành công! Khóa học đang ở trạng thái chờ duyệt. Vui lòng vào Danh Sách Chờ Duyệt để mở tuyển sinh.");
-      router.push('/courses/approval');
+      if (isEnoughCarsAndTeachers) {
+        setDecisionExportMaKhoa(cleanMaKhoa);
+      } else {
+        alert("Khởi tạo khóa học thành công! Khóa học đang ở trạng thái chờ duyệt. (Bạn có thể gán đủ Xe & Giáo viên ở mục Phân công để xuất Quyết định mở khóa).");
+        router.push('/courses/approval');
+      }
     } else {
       alert("Lỗi: " + res.error);
     }
@@ -736,6 +749,31 @@ export default function CreateCourseForm() {
                 );
               })}
             </div>
+
+            {isEnoughCarsAndTeachers && (
+              <div className="mt-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-xs sm:text-sm text-emerald-900">
+                  <FileText className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <div>
+                    <div className="font-extrabold">
+                      Đã chọn đủ {isMoto ? `${selectedTeachers.length} Giáo viên` : `${selectedCars.length}/${requiredCarCount} Xe và ${selectedTeachers.length}/${requiredTeacherCount} Giáo viên`} cho khóa {formData.MaKhoa || formData.TenKhoa}
+                    </div>
+                    <div className="text-xs text-emerald-700">
+                      Hệ thống sẽ tự động ghép cặp Biển số xe &ndash; Giáo viên &ndash; Chỉ tiêu và xuất Quyết định mở khóa (.docx) ngay sau khi bấm Mở Khóa.
+                    </div>
+                  </div>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-900 bg-white px-3 py-1.5 rounded-lg border border-emerald-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoExportDecision}
+                    onChange={(e) => setAutoExportDecision(e.target.checked)}
+                    className="rounded text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Tự động tải file Word (.docx)
+                </label>
+              </div>
+            )}
           </div>
         )}
       </CardContent>
@@ -769,10 +807,25 @@ export default function CreateCourseForm() {
             className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs rounded-lg"
           >
             {loading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
-            Mở Khóa
+            {isEnoughCarsAndTeachers ? "Mở Khóa & Xuất Quyết Định (.docx)" : "Mở Khóa"}
           </Button>
         )}
       </CardFooter>
+
+      <CourseDecisionExportModal
+        open={Boolean(decisionExportMaKhoa)}
+        maKhoa={decisionExportMaKhoa}
+        autoDownloadOnLoad={autoExportDecision}
+        doneButtonLabel="Sang Danh Sách Khóa Chờ Duyệt"
+        onDone={() => {
+          setDecisionExportMaKhoa(null);
+          router.push('/courses/approval');
+        }}
+        onClose={() => {
+          setDecisionExportMaKhoa(null);
+          router.push('/courses/approval');
+        }}
+      />
     </Card>
   );
 }

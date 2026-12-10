@@ -44,6 +44,7 @@ export function parseDateParts(
     const day = input.getDate();
     const month = input.getMonth() + 1;
     const year = input.getFullYear();
+    if (!isValidCalendarDate(day, month, year)) return null;
     return {
       day,
       month,
@@ -56,6 +57,41 @@ export function parseDateParts(
 
   const raw = String(input).trim();
   if (!raw || raw === "-") return null;
+
+  // Hỗ trợ chuỗi JS Date.toString() (VD: "Wed Jan 01 2025 07:00:00 GMT+0700 (Giờ Đông Dương)")
+  const MONTHS_EN: Record<string, number> = {
+    jan: 1,
+    feb: 2,
+    mar: 3,
+    apr: 4,
+    may: 5,
+    jun: 6,
+    jul: 7,
+    aug: 8,
+    sep: 9,
+    oct: 10,
+    nov: 11,
+    dec: 12,
+  };
+  const jsDateMatch = raw.match(
+    /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?([A-Za-z]{3})\s+(\d{1,2}),?\s+(\d{4})\b/i
+  );
+  if (jsDateMatch) {
+    const m = MONTHS_EN[jsDateMatch[1].toLowerCase()];
+    const d = parseInt(jsDateMatch[2], 10);
+    const y = parseInt(jsDateMatch[3], 10);
+    if (m && isValidCalendarDate(d, m, y)) {
+      return {
+        day: d,
+        month: m,
+        year: y,
+        dd: String(d).padStart(2, "0"),
+        mm: String(m).padStart(2, "0"),
+        yyyy: String(y),
+      };
+    }
+    if (y < 1900) return null;
+  }
 
   // Bỏ phần giờ phía sau nếu là ISO datetime (VD: "2026-08-20T00:00:00.000Z")
   const dateToken = raw.split(/[T\s]/)[0].trim();

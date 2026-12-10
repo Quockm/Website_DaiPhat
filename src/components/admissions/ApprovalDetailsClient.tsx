@@ -3,8 +3,9 @@
 import { useState, useTransition } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Car, Users, UserSquare2, Loader2, AlertCircle } from "lucide-react";
+import { CheckCircle2, Car, Users, UserSquare2, Loader2, AlertCircle, FileText } from "lucide-react";
 import { updateSubApproval, approveCourse } from "@/actions/admissions";
+import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
 
 function formatDisplayDate(val?: string | null) {
   if (!val || val === '-') return '-';
@@ -23,6 +24,7 @@ export default function ApprovalDetailsClient({
   const { course, cars, teachers, students } = data;
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState("");
+  const [openDecisionModal, setOpenDecisionModal] = useState(false);
 
   const handleSubApprove = (type: 'XE' | 'GV' | 'HOSO') => {
     if (!confirm("Xác nhận duyệt danh sách này?")) return;
@@ -259,21 +261,42 @@ export default function ApprovalDetailsClient({
         </Card>
       </div>
 
-      <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-end gap-2.5 shrink-0">
-        {onClose && (
-          <Button variant="outline" onClick={onClose}>
-            Đóng
+      <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div>
+          {(isMoto ? teachers.length > 0 : cars.length > 0 && teachers.length > 0) && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpenDecisionModal(true)}
+              className="gap-1.5 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold"
+            >
+              <FileText className="w-4 h-4" />
+              Xuất QĐ Kế Hoạch Mở Khóa (.docx)
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-2.5">
+          {onClose && (
+            <Button variant="outline" onClick={onClose}>
+              Đóng
+            </Button>
+          )}
+          <Button 
+            onClick={handleApproveCourse}
+            disabled={!canApproveCourse || isPending}
+            className={`gap-2 text-white font-bold shadow-xs rounded-lg ${canApproveCourse ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-slate-400 cursor-not-allowed'}`}
+          >
+            {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+            {hasStudents ? "DUYỆT VÀO ĐÀO TẠO" : "DUYỆT MỞ TUYỂN SINH"}
           </Button>
-        )}
-        <Button 
-          onClick={handleApproveCourse}
-          disabled={!canApproveCourse || isPending}
-          className={`gap-2 text-white font-bold shadow-xs rounded-lg ${canApproveCourse ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-slate-400 cursor-not-allowed'}`}
-        >
-          {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-          {hasStudents ? "DUYỆT VÀO ĐÀO TẠO" : "DUYỆT MỞ TUYỂN SINH"}
-        </Button>
+        </div>
       </div>
+
+      <CourseDecisionExportModal
+        open={openDecisionModal}
+        maKhoa={course?.id || null}
+        onClose={() => setOpenDecisionModal(false)}
+      />
     </div>
   );
 }

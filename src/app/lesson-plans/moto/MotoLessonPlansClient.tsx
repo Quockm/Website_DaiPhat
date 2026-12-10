@@ -5,6 +5,7 @@ import { getStudents } from "@/actions/students";
 import { getTeachers } from "@/actions/teachers";
 import { getLessonPlanCourseMeta } from "@/actions/records";
 import { DateInput } from "@/components/ui/date-input";
+import { toDmyDash } from "@/lib/date-utils";
 import {
   Download,
   Search,
@@ -12,7 +13,11 @@ import {
   Archive,
   CheckCircle2,
   Loader2,
+  Eye,
 } from "lucide-react";
+import MotoLessonPlanPreviewModal, {
+  type MotoPreviewTabMode,
+} from "@/components/lesson-plans/MotoLessonPlanPreviewModal";
 
 function dmyToIso(dmy: string): string {
   if (!dmy) return "";
@@ -29,9 +34,9 @@ function isoToDmy(iso: string): string {
   if (!iso) return "";
   const parts = iso.trim().split("-");
   if (parts.length === 3 && parts[0].length === 4) {
-    return `${parts[2].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[0]}`;
+    return `${parts[2].padStart(2, "0")}-${parts[1].padStart(2, "0")}-${parts[0]}`;
   }
-  return iso;
+  return iso.replace(/\//g, "-");
 }
 
 export default function MotoLessonPlansClient({
@@ -64,6 +69,10 @@ export default function MotoLessonPlansClient({
   const [exportingBia, setExportingBia] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [exportingZip, setExportingZip] = useState(false);
+  const [previewModal, setPreviewModal] = useState<{
+    open: boolean;
+    mode: MotoPreviewTabMode;
+  }>({ open: false, mode: "GA_DOCX" });
 
   const [allTeachers, setAllTeachers] = useState<any[]>([]);
   const [onlyMotoTeachers, setOnlyMotoTeachers] = useState(true);
@@ -99,8 +108,7 @@ export default function MotoLessonPlansClient({
           return false;
         if (q && !c.MaKhoa.toLowerCase().includes(q)) return false;
         return true;
-      })
-      .sort((a, b) => b.MaKhoa.localeCompare(a.MaKhoa));
+      });
   }, [courses, category, search]);
 
   const selectedCourseObj = useMemo(
@@ -182,9 +190,9 @@ export default function MotoLessonPlansClient({
       return next;
     };
     const fmt = (dt: Date) =>
-      `${String(dt.getDate()).padStart(2, "0")}/${String(
+      `${String(dt.getDate()).padStart(2, "0")}-${String(
         dt.getMonth() + 1
-      ).padStart(2, "0")}/${dt.getFullYear()}`;
+      ).padStart(2, "0")}-${dt.getFullYear()}`;
 
     const isA1 = effectiveHang === "A1";
     const ltDays = isA1 ? 1 : 2;
@@ -398,32 +406,41 @@ export default function MotoLessonPlansClient({
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => setPreviewModal({ open: true, mode: "GA_DOCX" })}
+              className="h-8 px-3 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+              Nhập liệu &amp; Xem Preview
+            </button>
+
+            <button
+              type="button"
               disabled={!selectedCourse || exportingWord}
-              onClick={handleExportWord}
+              onClick={() => setPreviewModal({ open: true, mode: "GA_DOCX" })}
               className="h-8 px-3 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 text-slate-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              {exportingWord ? "Đang xuất..." : "Giáo án Word"}
+              Giáo án Word
             </button>
 
             <button
               type="button"
               disabled={!selectedCourse || exportingBia}
-              onClick={handleExportBia}
+              onClick={() => setPreviewModal({ open: true, mode: "BIA_DOCX" })}
               className="h-8 px-3 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 text-slate-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              {exportingBia ? "Đang xuất..." : "Bìa Word"}
+              Bìa Word
             </button>
 
             <button
               type="button"
               disabled={!selectedCourse || exportingExcel}
-              onClick={handleExportExcel}
+              onClick={() => setPreviewModal({ open: true, mode: "SLL_XLSX" })}
               className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5 shrink-0" />
-              {exportingExcel ? "Đang xuất..." : "Sổ lên lớp"}
+              Sổ lên lớp
             </button>
 
             <button
@@ -614,7 +631,7 @@ export default function MotoLessonPlansClient({
                       {hv.HoTen}
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap tabular-nums">
-                      {hv.NgaySinh || "—"}
+                      {toDmyDash(hv.NgaySinh, true) || hv.NgaySinh || "—"}
                     </td>
                     <td className="px-4 py-2 font-mono text-xs whitespace-nowrap">
                       {hv.CCCD || "—"}
@@ -666,6 +683,33 @@ export default function MotoLessonPlansClient({
           </div>
         )}
       </div>
+
+      <MotoLessonPlanPreviewModal
+        open={previewModal.open}
+        initialMode={previewModal.mode}
+        initialValues={{
+          maKhoa: selectedCourse,
+          hang: effectiveHang,
+          lop: className || selectedCourse,
+          quyetDinh: quyetDinh || selectedCourse,
+          gvLT,
+          gvTH,
+          khaiGiangDmy: isoToDmy(khaiGiangIso),
+          beGiangDmy: isoToDmy(beGiangIso),
+          ngayThiDmy: isoToDmy(ngayThiIso),
+          tuNgay:
+            scheduleRows.filter((r) => r.type === "TH")[0]?.date ||
+            isoToDmy(khaiGiangIso),
+          denNgay:
+            scheduleRows.filter((r) => r.type === "TH").slice(-1)[0]?.date ||
+            isoToDmy(beGiangIso),
+          dates: scheduleRows.map((r) => r.date),
+          students,
+          teacherNames,
+        }}
+        onClose={() => setPreviewModal((p) => ({ ...p, open: false }))}
+        onZipSaved={(zipUrl) => setSavedZipUrl(zipUrl)}
+      />
     </div>
   );
 }

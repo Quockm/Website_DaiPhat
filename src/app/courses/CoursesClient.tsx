@@ -190,10 +190,12 @@ function matchesPhaseFilter(status: string, phaseFilter: string): boolean {
 export default function CoursesClient({
   initialCourses,
   initialCenter = "Đại Phát",
+  canManageCourse = false,
   hideHeader = false,
 }: {
   initialCourses: Course[];
   initialCenter?: string;
+  canManageCourse?: boolean;
   title?: string;
   description?: string;
   hideHeader?: boolean;
@@ -412,7 +414,7 @@ export default function CoursesClient({
         }
       }
     }
-    return Array.from(ymSet).sort((a, b) => b.localeCompare(a));
+    return Array.from(ymSet).sort((a, b) => b.localeCompare(a, "vi"));
   }, [
     normalizedAllCourses,
     activeTab,
@@ -927,23 +929,25 @@ export default function CoursesClient({
                           <span>Mã: {course.id}</span>
                           <span className="font-sans text-slate-400">&bull; {course.trungTam}</span>
                         </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setEditingCourse(course)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold transition-colors cursor-pointer"
-                          >
-                            <Edit className="w-3 h-3 shrink-0" />
-                            <span>Sửa ngày</span>
-                          </button>
-                          <Link
-                            href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[11px] font-bold transition-colors"
-                          >
-                            <Car className="w-3 h-3 shrink-0" />
-                            <span>Phân công Xe &amp; GV</span>
-                          </Link>
-                        </div>
+                        {canManageCourse && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingCourse(course)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold transition-colors cursor-pointer"
+                            >
+                              <Edit className="w-3 h-3 shrink-0" />
+                              <span>Sửa ngày</span>
+                            </button>
+                            <Link
+                              href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[11px] font-bold transition-colors"
+                            >
+                              <Car className="w-3 h-3 shrink-0" />
+                              <span>Phân công Xe &amp; GV</span>
+                            </Link>
+                          </div>
+                        )}
                         <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
                           {isOto && (
                             <div>
@@ -1266,23 +1270,27 @@ export default function CoursesClient({
                                   <span className="text-[10px] font-medium text-slate-400">
                                     &bull; {course.trungTam}
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingCourse(course)}
-                                    title="Chỉnh sửa lịch ngày khai giảng, bế giảng, thi & giai đoạn học"
-                                    className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold transition-colors cursor-pointer"
-                                  >
-                                    <Edit className="w-2.5 h-2.5 shrink-0" />
-                                    <span>Sửa ngày</span>
-                                  </button>
-                                  <Link
-                                    href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
-                                    title="Phân công Xe & Giáo viên cho khóa đào tạo"
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[10px] font-bold transition-colors"
-                                  >
-                                    <Car className="w-2.5 h-2.5 shrink-0" />
-                                    <span>Phân công</span>
-                                  </Link>
+                                  {canManageCourse && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingCourse(course)}
+                                        title="Chỉnh sửa lịch ngày khai giảng, bế giảng, thi & giai đoạn học"
+                                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold transition-colors cursor-pointer"
+                                      >
+                                        <Edit className="w-2.5 h-2.5 shrink-0" />
+                                        <span>Sửa ngày</span>
+                                      </button>
+                                      <Link
+                                        href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
+                                        title="Phân công Xe & Giáo viên cho khóa đào tạo"
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[10px] font-bold transition-colors"
+                                      >
+                                        <Car className="w-2.5 h-2.5 shrink-0" />
+                                        <span>Phân công</span>
+                                      </Link>
+                                    </>
+                                  )}
                                 </div>
                               </div>
                             </td>

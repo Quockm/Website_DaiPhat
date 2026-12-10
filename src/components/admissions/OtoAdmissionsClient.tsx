@@ -171,7 +171,7 @@ export default function OtoAdmissionsClient({
       map.set(mk, prev);
     }
     return Array.from(map.entries())
-      .sort((a, b) => b[0].localeCompare(a[0]))
+      .sort((a, b) => b[0].localeCompare(a[0], "vi"))
       .map(([key, info]) => ({ key, ...info }));
   }, [centerCourses]);
 

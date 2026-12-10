@@ -8,14 +8,137 @@ import { toDmyDash, toDmySlash, toIsoYmd } from "@/lib/date-utils";
 import {
   evaluateAutoGraduationOutcome,
   isMotoGraduationClass,
+  isTienThanhGraduationCenter,
 } from "@/lib/graduation-logic";
 
 function revalidateGraduationPaths() {
   revalidatePath("/exams/graduation/upload");
   revalidatePath("/exams/graduation/eligibility");
+  revalidatePath("/exams/graduation/minutes");
   revalidatePath("/exams/graduation/students");
+  revalidatePath("/exams/graduation/checkin");
   revalidatePath("/exams/graduation/scores");
   revalidatePath("/exams/graduation/stats");
+}
+
+/**
+ * Chuẩn hóa và lưu cố định cột STT (1..N) cho toàn bộ học viên Ô tô Đại Phát của một Ngày thi Tốt nghiệp.
+ */
+export async function resequenceGraduationExamDateSttInternal(
+  pool: sql.ConnectionPool,
+  rawExamDate: string,
+  forceResequence = false
+): Promise<number> {
+  const cleanDate = toIsoYmd(rawExamDate, true) || String(rawExamDate || "").trim();
+  if (!cleanDate) return 0;
+
+  const res = await pool
+    .request()
+    .input("ed", sql.VarChar(30), cleanDate)
+    .query(`
+      SELECT id, LTRIM(RTRIM(ISNULL(cccd, ''))) AS cccd, LTRIM(RTRIM(ISNULL(stt, ''))) AS stt,
+             ISNULL(name, N'') AS name, ISNULL(school, N'Đại Phát') AS school, ISNULL(hang, '') AS hang
+      FROM dbo.graduation_students
+      WHERE LTRIM(RTRIM(ISNULL(exam_date, ''))) = @ed
+      ORDER BY
+        CASE WHEN TRY_CAST(LTRIM(RTRIM(stt)) AS INT) > 0 THEN 0 ELSE 1 END ASC,
+        TRY_CAST(LTRIM(RTRIM(stt)) AS INT) ASC,
+        ISNULL(name, N'') ASC,
+        id ASC
+    `);
+
+  const rows = res.recordset.filter(
+    (r: any) =>
+      !isMotoGraduationClass(r.hang, "") &&
+      !isTienThanhGraduationCenter(r.school, "")
+  );
+  if (rows.length === 0) return 0;
+
+  if (forceResequence) {
+    rows.sort((a: any, b: any) => {
+      const byName = String(a.name || "").localeCompare(String(b.name || ""), "vi");
+      if (byName !== 0) return byName;
+      return Number(a.id) - Number(b.id);
+    });
+  }
+
+  const used = new Set<number>();
+  const assignments: Array<{ id: number; cccd: string; nextStt: number }> = [];
+
+  if (!forceResequence) {
+    const needsAssign: any[] = [];
+    for (const r of rows) {
+      const n = parseInt(String(r.stt || ""), 10);
+      if (Number.isFinite(n) && n > 0 && n <= rows.length && !used.has(n)) {
+        used.add(n);
+      } else {
+        needsAssign.push(r);
+      }
+    }
+    let cursor = 1;
+    for (const r of needsAssign) {
+      while (used.has(cursor)) cursor++;
+      used.add(cursor);
+      assignments.push({ id: Number(r.id), cccd: r.cccd, nextStt: cursor });
+    }
+  } else {
+    rows.forEach((r: any, idx: number) => {
+      const target = idx + 1;
+      if (String(r.stt) !== String(target)) {
+        assignments.push({ id: Number(r.id), cccd: r.cccd, nextStt: target });
+      }
+    });
+  }
+
+  for (const item of assignments) {
+    await pool
+      .request()
+      .input("id", sql.Int, item.id)
+      .input("stt", sql.VarChar(20), String(item.nextStt))
+      .query(`UPDATE dbo.graduation_students SET stt = @stt WHERE id = @id`);
+  }
+
+  await pool
+    .request()
+    .input("ed", sql.VarChar(30), cleanDate)
+    .query(`
+      IF OBJECT_ID('dbo.graduation_checkin_records', 'U') IS NOT NULL
+      BEGIN
+        UPDATE c
+        SET c.stt = TRY_CAST(g.stt AS INT)
+        FROM dbo.graduation_checkin_records c
+        INNER JOIN dbo.graduation_students g
+          ON LTRIM(RTRIM(g.cccd)) = LTRIM(RTRIM(c.cccd))
+         AND LTRIM(RTRIM(ISNULL(g.exam_date, ''))) = c.exam_date
+        WHERE c.exam_date = @ed AND TRY_CAST(g.stt AS INT) > 0;
+      END
+    `)
+    .catch(() => null);
+
+  return rows.length;
+}
+
+export async function normalizeGraduationExamDateStt(
+  examDate: string,
+  forceResequence = true
+) {
+  try {
+    await requireModulePermission(["tot_nghiep", "checkin_tot_nghiep"]);
+    const pool = await getDbConnection("DP_SH_System");
+    const total = await resequenceGraduationExamDateSttInternal(
+      pool,
+      examDate,
+      forceResequence
+    );
+    revalidateGraduationPaths();
+    return {
+      success: true,
+      total,
+      message: `Đã chuẩn hóa STT liên tục (1..${total}) cho kỳ thi Tốt nghiệp ${toDmyDash(examDate) || examDate}.`,
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message };
+  }
 }
 
 export async function getGraduationStudents() {
@@ -76,12 +199,20 @@ export async function getGraduationStudents() {
           ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
           OR LTRIM(RTRIM(k.TenKhoa)) = LTRIM(RTRIM(h.MaKhoa))
         WHERE LTRIM(RTRIM(h.CCCD)) = LTRIM(RTRIM(g.cccd))
-        ORDER BY h.Id DESC
+        ORDER BY h.NgayNhap DESC, h.MaDK DESC
       ) hv
+      WHERE UPPER(LTRIM(RTRIM(ISNULL(NULLIF(LTRIM(RTRIM(g.hang)), ''), ISNULL(hv.Hang, ''))))) NOT LIKE 'A%'
       ORDER BY TRY_CAST(g.stt AS INT) ASC, g.id DESC
     `);
 
-    return { success: true, data: result.recordset };
+    return {
+      success: true,
+      data: result.recordset.filter(
+        (r: any) =>
+          !isMotoGraduationClass(r.hang, r.khoa) &&
+          !isTienThanhGraduationCenter(r.school, r.khoa)
+      ),
+    };
   } catch (error: any) {
     console.error("Lỗi khi lấy danh sách học viên tốt nghiệp:", error);
     return { success: false, error: error.message };
@@ -115,20 +246,29 @@ export async function getCoursesForGraduationPull() {
         AND LTRIM(RTRIM(k.MaKhoa)) <> N''
         AND LTRIM(RTRIM(k.MaKhoa)) <> N'HANG_CHO'
         AND LTRIM(RTRIM(k.MaKhoa)) <> N'79106K26B00XX'
+        AND LTRIM(RTRIM(k.MaKhoa)) NOT LIKE N'79162%'
+        AND UPPER(LTRIM(RTRIM(ISNULL(k.Hang, N'')))) NOT LIKE N'A%'
+        AND ISNULL(LTRIM(RTRIM(k.TinhTrang)), N'Đang đào tạo') NOT IN (N'Đang tuyển sinh', N'Mới tạo', N'Chờ duyệt')
       ORDER BY k.Id DESC
     `);
 
     return {
       success: true,
-      courses: res.recordset.map((r: any) => ({
-        maKhoa: r.maKhoa,
-        tenKhoa: r.tenKhoa,
-        hang: r.hang,
-        trungTam: r.trungTam,
-        beGiang: toDmyDash(r.beGiang || "", true),
-        totNghiep: toDmyDash(r.totNghiep || "", true),
-        siSo: Number(r.siSo) || 0,
-      })),
+      courses: res.recordset
+        .filter(
+          (r: any) =>
+            !isMotoGraduationClass(r.hang, r.maKhoa) &&
+            !isTienThanhGraduationCenter(r.trungTam, r.maKhoa)
+        )
+        .map((r: any) => ({
+          maKhoa: r.maKhoa,
+          tenKhoa: r.tenKhoa,
+          hang: r.hang,
+          trungTam: r.trungTam,
+          beGiang: toDmyDash(r.beGiang || "", true),
+          totNghiep: toDmyDash(r.totNghiep || "", true),
+          siSo: Number(r.siSo) || 0,
+        })),
     };
   } catch (err: any) {
     return { success: false, courses: [], error: err.message };
@@ -169,6 +309,19 @@ export async function pullCourseToGraduationEligibility(
     const course = courseRes.recordset[0];
     if (!course) {
       return { success: false, error: `Không tìm thấy khóa ${cleanMaKhoa}.` };
+    }
+
+    if (isMotoGraduationClass(course.Hang, course.MaKhoa)) {
+      return {
+        success: false,
+        error: `Khóa ${course.TenKhoa} thuộc hạng Mô tô (${course.Hang}). Phân hệ Tốt nghiệp chỉ áp dụng cho hạng Ô tô — vui lòng kéo khóa Mô tô trực tiếp ở phân hệ Sát hạch!`,
+      };
+    }
+    if (isTienThanhGraduationCenter(course.TrungTam, course.MaKhoa)) {
+      return {
+        success: false,
+        error: `Khóa ${course.TenKhoa} thuộc cơ sở Tiến Thành. Phân hệ Thi Tốt nghiệp chỉ áp dụng cho học viên Ô tô của Đại Phát!`,
+      };
     }
 
     const studentsRes = await dpPool
@@ -317,6 +470,7 @@ export async function addGraduationStudents(
     const pool = await getDbConnection("DP_SH_System");
     let addedCount = 0;
     let updatedCount = 0;
+    let skippedMotoCount = 0;
 
     const cleanSchedule = targetExamDate
       ? toIsoYmd(targetExamDate, true) || targetExamDate.trim()
@@ -326,11 +480,16 @@ export async function addGraduationStudents(
       const cleanCccd = String(st.cccd || "").trim();
       if (!cleanCccd) continue;
 
+      if (isMotoGraduationClass(st.hang, "")) {
+        skippedMotoCount++;
+        continue;
+      }
+
       const rowExamDate = st.exam_date
         ? toIsoYmd(String(st.exam_date), true) || String(st.exam_date).trim()
         : cleanSchedule;
 
-      const isMoto = isMotoGraduationClass(st.hang, "");
+      const isMoto = false;
 
       const checkRes = await pool
         .request()
@@ -409,10 +568,18 @@ export async function addGraduationStudents(
       }
     }
 
+    if (cleanSchedule) {
+      await resequenceGraduationExamDateSttInternal(pool, cleanSchedule, false);
+    }
+
     revalidateGraduationPaths();
+    const motoNotice =
+      skippedMotoCount > 0
+        ? ` (Đã bỏ qua ${skippedMotoCount} hồ sơ hạng Mô tô — Mô tô chuyển thẳng sang Sát hạch)`
+        : "";
     return {
       success: true,
-      message: `Đã xử lý ${students.length} học viên (Thêm mới: ${addedCount}, Cập nhật: ${updatedCount}).`,
+      message: `Đã xử lý danh sách Ô tô: Thêm mới ${addedCount}, Cập nhật ${updatedCount} học viên.${motoNotice}`,
     };
   } catch (error: any) {
     console.error("Lỗi khi thêm danh sách thi tốt nghiệp:", error);
@@ -834,6 +1001,7 @@ export async function assignExamDates(cccds: string[], examDate: string) {
       `);
     }
 
+    await resequenceGraduationExamDateSttInternal(pool, cleanDate, false);
     revalidateGraduationPaths();
     return { success: true };
   } catch (error: any) {
@@ -859,7 +1027,7 @@ export async function bulkUnassignExamDates(cccds: string[]) {
         .input("cccd", sql.VarChar(30), cccd)
         .query(`
           UPDATE graduation_students 
-          SET exam_date = NULL, updated_at = GETDATE()
+          SET exam_date = NULL, stt = '', updated_at = GETDATE()
           WHERE LTRIM(RTRIM(cccd)) = @cccd
         `);
     }
@@ -869,5 +1037,74 @@ export async function bulkUnassignExamDates(cccds: string[]) {
   } catch (error: any) {
     console.error("Lỗi khi hủy lịch thi:", error);
     return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Liên thông từ Check-in Tốt nghiệp sang Nhập điểm:
+ * Tự động đánh dấu VẮNG cho các học viên Ô tô Đại Phát trong kỳ thi chưa có điểm/kết quả và KHÔNG Check-in.
+ */
+export async function markGraduationAbsentFromCheckin(examDate: string) {
+  try {
+    await requireModulePermission(["tot_nghiep", "checkin_tot_nghiep"]);
+    const cleanDate = toIsoYmd(examDate, true) || String(examDate || "").trim();
+    if (!cleanDate) {
+      return {
+        success: false,
+        error: "Vui lòng chọn Ngày thi Tốt nghiệp cần đối soát Vắng.",
+      };
+    }
+
+    const pool = await getDbConnection("DP_SH_System");
+    const res = await pool
+      .request()
+      .input("ed", sql.VarChar(30), cleanDate)
+      .query(`
+        IF OBJECT_ID('dbo.graduation_checkin_records', 'U') IS NULL
+        BEGIN
+          SELECT 0 AS has_table;
+        END
+        ELSE
+        BEGIN
+          UPDATE g
+          SET g.kq_final = N'VẮNG',
+              g.updated_at = GETDATE()
+          FROM dbo.graduation_students g
+          LEFT JOIN dbo.graduation_checkin_records c
+            ON c.exam_date = @ed
+           AND LTRIM(RTRIM(c.cccd)) = LTRIM(RTRIM(g.cccd))
+           AND ISNULL(c.checked_in, 0) = 1
+          WHERE LTRIM(RTRIM(ISNULL(g.exam_date, ''))) = @ed
+            AND c.cccd IS NULL
+            AND ISNULL(LTRIM(RTRIM(g.kq_final)), N'') = N''
+            AND ISNULL(LTRIM(RTRIM(g.diem_luat)), '') = ''
+            AND ISNULL(LTRIM(RTRIM(g.diem_mo_phong)), '') = ''
+            AND ISNULL(LTRIM(RTRIM(g.diem_hinh)), '') = ''
+            AND ISNULL(LTRIM(RTRIM(g.diem_duong)), '') = '';
+          SELECT @@ROWCOUNT AS affected;
+        END
+      `);
+
+    const row0 = res.recordset?.[0] || {};
+    if (row0.has_table === 0) {
+      return {
+        success: false,
+        error:
+          "Kỳ thi này chưa phát sinh dữ liệu Check-in Tốt nghiệp để đối soát Vắng.",
+      };
+    }
+
+    const count = Number(row0.affected) || 0;
+    revalidateGraduationPaths();
+    return {
+      success: true,
+      count,
+      message:
+        count > 0
+          ? `Đã tự động gán kết quả VẮNG cho ${count} học viên không Check-in trong kỳ thi ${toDmyDash(cleanDate) || cleanDate}.`
+          : "Không có học viên nào cần gán VẮNG (tất cả HV chưa có điểm đều đã Check-in hoặc đã có kết quả).",
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message };
   }
 }

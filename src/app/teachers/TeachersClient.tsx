@@ -22,9 +22,10 @@ type Props = {
     expiredCount?: number;
   };
   selectedCenter?: string;
+  initialExpiry?: string;
 };
 
-export default function TeachersClient({ initialTeachers, initialTotal, initialPages, initialStats, selectedCenter }: Props) {
+export default function TeachersClient({ initialTeachers, initialTotal, initialPages, initialStats, selectedCenter, initialExpiry = "all" }: Props) {
   const [teachers, setTeachers] = useState<TeacherData[]>(initialTeachers);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(initialPages);
@@ -33,7 +34,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
-  const [expiryStatus, setExpiryStatus] = useState("all");
+  const [expiryStatus, setExpiryStatus] = useState(initialExpiry || "all");
   const [loading, setLoading] = useState(false);
   
   // Edit State

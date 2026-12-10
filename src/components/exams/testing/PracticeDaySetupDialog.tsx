@@ -101,8 +101,8 @@ export default function PracticeDaySetupDialog({
       .filter((c) => c.exam_site_id === numId)
       .sort(
         (a, b) =>
-          (a.so_xe || "").localeCompare(b.so_xe || "", undefined, { numeric: true }) ||
-          a.bien_so.localeCompare(b.bien_so)
+          (a.so_xe || "").localeCompare(b.so_xe || "", "vi", { numeric: true }) ||
+          a.bien_so.localeCompare(b.bien_so, "vi")
       );
   }, [allCars, siteId]);
 

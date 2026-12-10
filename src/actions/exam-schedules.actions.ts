@@ -242,7 +242,15 @@ async function syncKqshOutcomesAcrossTables(
 
     // 2. Xử lý phân nhánh ĐẠT vs VẮNG/RỚT
     if (evalRes.status === "ĐẠT") {
-      // Ghi nhận Ngày thi đạt Sát hạch vào hồ sơ gốc App_HocVien_V2
+      // Ghi nhận Ngày thi đạt Sát hạch & chuyển sang hàng chờ Cấp bằng GPLX vào hồ sơ gốc App_HocVien_V2
+      await dpPool
+        .request()
+        .query(`
+          IF COL_LENGTH('dbo.App_HocVien_V2', 'TrangThaiCapBang') IS NULL
+            ALTER TABLE dbo.App_HocVien_V2 ADD TrangThaiCapBang NVARCHAR(30) NULL;
+        `)
+        .catch(() => null);
+
       await dpPool
         .request()
         .input("cccd", sql.NVarChar(30), cccd)
@@ -250,7 +258,8 @@ async function syncKqshOutcomesAcrossTables(
         .query(`
           UPDATE dbo.App_HocVien_V2
           SET SH_KetQua = N'ĐẠT',
-              NgayThiDat_SH = @ngayDat
+              NgayThiDat_SH = @ngayDat,
+              TrangThaiCapBang = COALESCE(NULLIF(TrangThaiCapBang, N''), N'CHO_CAP')
           WHERE LTRIM(RTRIM(CCCD)) = @cccd
         `)
         .catch(() => null);

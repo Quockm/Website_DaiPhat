@@ -68,13 +68,13 @@ export const ROLE_META: Record<
   "Lưu trữ": {
     label: "Hồ sơ & Lưu trữ Văn thư",
     defaultBoPhan: "Bộ phận Lưu trữ",
-    summary: "Quản lý tủ hồ sơ Vắng rớt, Sổ sách - Quyết định - Công văn, Lưu trữ NAS & Bàn giao hồ sơ Xe/Giáo viên.",
+    summary: "Quản lý tủ hồ sơ Vắng rớt, Sổ sách - Quyết định - Công văn, Lưu trữ NAS, Bàn giao Xe/GV & Cấp bằng GPLX.",
     badgeClass: "bg-teal-50 text-teal-700 border-teal-200",
   },
   "Tư vấn": {
-    label: "Tư vấn & CSKH Zalo OA",
+    label: "Tư vấn & Hỗ trợ Zalo OA",
     defaultBoPhan: "Bộ phận Tư vấn",
-    summary: "Trực Hộp thư Zalo OA, câu hỏi FAQ Trợ lý AI, gửi chiến dịch thông báo ZNS và tiếp nhận hồ sơ tuyển sinh.",
+    summary: "Trực Hộp thư hỗ trợ học viên Zalo OA, quản lý FAQ Trợ lý AI, xử lý phản hồi Ticket học Online, tra cứu tiến độ học viên và gửi ZNS.",
     badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
   },
 };
@@ -100,151 +100,175 @@ export const CUSTOMER_CARE_ROLES = [
   "Tư vấn",
 ];
 
+export const RBAC_DEPARTMENT_GROUPS = [
+  "Bàn làm việc chung",
+  "Tuyển sinh & Sân tập",
+  "Phòng Đào tạo",
+  "Khảo thí & Sát hạch",
+  "Phòng Kế toán",
+  "Văn thư & Lưu trữ",
+  "Tư vấn & CSKH (Zalo OA)",
+  "Quản trị Hệ thống",
+] as const;
+
 export const DEFAULT_ROLE_MATRIX: RoleMatrixDefinition[] = [
-  // 1. Nhóm Tuyển sinh & Đào tạo
+  // 0. Bàn làm việc chung (Dùng chung toàn Trung tâm)
+  {
+    id: "tra_cuu_hoc_vien",
+    name: "Tra cứu & Theo dõi Học viên",
+    group: "Bàn làm việc chung",
+    description: "Tra cứu tiến độ học tập, thi Tốt nghiệp/Sát hạch, công nợ, HĐĐT và trạng thái cấp bằng GPLX của học viên",
+    roles: [
+      "Admin",
+      "Đào tạo",
+      "Khảo thí",
+      "Tuyển sinh Văn phòng",
+      "Tuyển sinh Sân",
+      "Kế toán",
+      "Lưu trữ",
+      "Tư vấn",
+    ],
+  },
+
+  // 1. Bộ phận Tuyển sinh & Điều phối Sân tập
   {
     id: "tuyen_sinh",
     name: "Tuyển sinh",
-    group: "Tuyển sinh & Đào tạo",
-    description: "Hàng chờ, Tuyển sinh Mô tô / Ô tô, Danh sách học viên tuyển sinh",
-    roles: ["Admin", "Đào tạo", "Tuyển sinh Văn phòng", "Tuyển sinh Sân", "Kế toán", "Tư vấn"],
+    group: "Tuyển sinh & Sân tập",
+    description: "Hàng chờ, Tuyển sinh Mô tô / Ô tô, Danh sách học viên tuyển sinh (khi khóa đang tuyển sinh)",
+    roles: ["Admin", "Đào tạo", "Tuyển sinh Văn phòng", "Tuyển sinh Sân", "Kế toán"],
   },
+  {
+    id: "thue_xe",
+    name: "Điều phối Sân tập & Thuê xe",
+    group: "Tuyển sinh & Sân tập",
+    description: "Lịch thuê xe tập sân, Check-in QR & Lịch tập xe sân sát hạch",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Kế toán", "Tuyển sinh Sân"],
+  },
+
+  // 2. Phòng Đào tạo
   {
     id: "dao_tao_khoa",
     name: "Tạo khóa, Duyệt khóa & Phân bổ",
-    group: "Tuyển sinh & Đào tạo",
-    description: "Mở khóa mới, Phê duyệt danh sách khóa, Phân công Xe & Giáo viên",
+    group: "Phòng Đào tạo",
+    description: "Mở khóa mới, Phê duyệt danh sách khóa, Chỉnh sửa khóa, Phân công Xe & Giáo viên",
     roles: ["Admin", "Đào tạo"],
   },
   {
     id: "dao_tao",
-    name: "Tiến độ Đào tạo & Theo dõi HV",
-    group: "Tuyển sinh & Đào tạo",
-    description: "Xem tiến độ đào tạo các khóa, Tra cứu & theo dõi hồ sơ học viên",
+    name: "Tiến độ Đào tạo Khóa học",
+    group: "Phòng Đào tạo",
+    description: "Xem danh sách khóa đào tạo và theo dõi tiến độ tổng hợp từng khóa",
     roles: ["Admin", "Đào tạo", "Khảo thí", "Kế toán", "Lưu trữ"],
   },
   {
     id: "tao_the_dao_tao",
     name: "Tạo Thẻ Đào Tạo Học Viên",
-    group: "Tuyển sinh & Đào tạo",
+    group: "Phòng Đào tạo",
     description: "Quét ảnh học viên từ NAS & xuất in Thẻ học viên tập lái A4 (9 thẻ)",
     roles: ["Admin", "Đào tạo", "Khảo thí", "Lưu trữ"],
   },
   {
-    id: "theo_doi_so_sach",
-    name: "Theo dõi Sổ Sách Khóa Học",
-    group: "Tuyển sinh & Đào tạo",
-    description: "Theo dõi tiến độ Quyết định, Báo cáo BC1/BC2, Giáo án, 4 Sổ sách, Hợp đồng & Thẻ ĐT của từng khóa",
-    roles: ["Admin", "Đào tạo", "Khảo thí", "Tuyển sinh Văn phòng", "Kế toán", "Lưu trữ"],
+    id: "tao_ma_qr",
+    name: "Tạo mã QR (Hồ sơ SH & VietQR)",
+    group: "Phòng Đào tạo",
+    description: "Ghép danh sách lệ phí & đầu mối/giáo viên, giải mã file Word VietQR, kiểm định CCCD và xuất PDF thu phí theo Giáo viên",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Kế toán", "Lưu trữ"],
   },
-  {
-    id: "thue_xe",
-    name: "Thuê xe (Tập sân & Sân thi)",
-    group: "Tuyển sinh & Đào tạo",
-    description: "Lịch thuê xe tập sân, Check-in QR & Lịch tập xe sân sát hạch",
-    roles: ["Admin", "Đào tạo", "Khảo thí", "Kế toán", "Tuyển sinh Sân"],
-  },
-  {
-    id: "hoa_don_dien_tu",
-    name: "Hoá đơn điện tử",
-    group: "Tuyển sinh & Đào tạo",
-    description: "Quản lý xuất hoá đơn điện tử học viên Mô tô & Ô tô",
-    roles: ["Admin", "Kế toán", "Đào tạo", "Tuyển sinh Văn phòng", "Lưu trữ"],
-  },
-
-  // 2. Nhóm Khảo thí & Hậu kiểm
-  {
-    id: "quan_ly_ky_thi",
-    name: "Quản lý kỳ thi",
-    group: "Khảo thí & Hậu kiểm",
-    description: "Lịch thi tổng hợp & Lịch tập / Kiểm tra xe định kỳ",
-    roles: ["Admin", "Đào tạo", "Khảo thí"],
-  },
-  {
-    id: "tot_nghiep",
-    name: "Tốt nghiệp",
-    group: "Khảo thí & Hậu kiểm",
-    description: "Upload dữ liệu, Xét điều kiện, Danh sách dự thi & Điểm thi Tốt nghiệp",
-    roles: ["Admin", "Đào tạo", "Khảo thí"],
-  },
-  {
-    id: "sat_hach",
-    name: "Sát hạch",
-    group: "Khảo thí & Hậu kiểm",
-    description: "Xét điều kiện, Giám sát phòng thi & Nhập điểm / Thống kê Sát hạch",
-    roles: ["Admin", "Đào tạo", "Khảo thí"],
-  },
-  {
-    id: "vang_rot",
-    name: "Vắng Rớt",
-    group: "Khảo thí & Hậu kiểm",
-    description: "Hồ sơ Vắng rớt Tốt nghiệp, Sát hạch & Quản lý ngăn xếp tủ lưu trữ",
-    roles: ["Admin", "Đào tạo", "Khảo thí", "Lưu trữ", "Kế toán"],
-  },
-
-  // 3. Nhóm Chăm sóc khách hàng (Zalo OA)
-  {
-    id: "zalo_inbox",
-    name: "Hộp thư Tư vấn",
-    group: "Chăm sóc khách hàng",
-    description: "Nhắn tin tư vấn trực tiếp học viên qua Zalo Official Account",
-    roles: ["Admin", "Đào tạo", "Tuyển sinh Văn phòng", "Tuyển sinh Sân", "Tư vấn"],
-  },
-  {
-    id: "zalo_ai_bot",
-    name: "Trợ lý AI Tự động",
-    group: "Chăm sóc khách hàng",
-    description: "Cấu hình kịch bản FAQ & Chatbot AI trả lời tự động Zalo OA",
-    roles: ["Admin", "Đào tạo", "Tuyển sinh Văn phòng", "Tư vấn"],
-  },
-  {
-    id: "zalo_zns",
-    name: "Thông báo Zalo ZNS",
-    group: "Chăm sóc khách hàng",
-    description: "Gửi ZNS Trúng tuyển, Học Online Ô tô, Chiến dịch Mô tô & Nhắc lịch thi",
-    roles: ["Admin", "Đào tạo", "Khảo thí", "Tuyển sinh Văn phòng", "Tư vấn"],
-  },
-  {
-    id: "zalo_oa",
-    name: "Quản lý Zalo OA",
-    group: "Chăm sóc khách hàng",
-    description: "Hàng đợi gửi tin tự động & Báo cáo lịch sử gửi tin ZNS",
-    roles: ["Admin", "Đào tạo", "Khảo thí", "Tuyển sinh Văn phòng", "Tư vấn"],
-  },
-  {
-    id: "zalo_config",
-    name: "Cấu hình & Webhook Zalo",
-    group: "Chăm sóc khách hàng",
-    description: "Quản lý OAuth Token, Secret Key & Webhook Zalo OA",
-    roles: ["Admin"],
-  },
-
-  // 4. Nhóm Nguồn lực, Sổ sách & Hệ thống
   {
     id: "giao_vien",
-    name: "Giáo viên",
-    group: "Nguồn lực & Hệ thống",
+    name: "Đội ngũ Giáo viên",
+    group: "Phòng Đào tạo",
     description: "Danh sách giáo viên, Hồ sơ lưu trữ & Bàn giao giáo viên",
     roles: ["Admin", "Đào tạo", "Lưu trữ"],
   },
   {
     id: "phuong_tien",
-    name: "Phương tiện",
-    group: "Nguồn lực & Hệ thống",
+    name: "Phương tiện & Thiết bị DAT",
+    group: "Phòng Đào tạo",
     description: "Danh sách xe tập lái, Thiết bị DAT, Lưu trữ & Bàn giao xe",
     roles: ["Admin", "Đào tạo", "Lưu trữ"],
   },
+
+  // 3. Bộ phận Khảo thí & Sát hạch
+  {
+    id: "quan_ly_ky_thi",
+    name: "Lịch thi & Kiểm tra xe",
+    group: "Khảo thí & Sát hạch",
+    description: "Lịch thi tổng hợp & Lịch tập / Kiểm tra xe định kỳ",
+    roles: ["Admin", "Đào tạo", "Khảo thí"],
+  },
+  {
+    id: "tot_nghiep",
+    name: "Tốt nghiệp (Ô tô)",
+    group: "Khảo thí & Sát hạch",
+    description: "Upload dữ liệu, Xét điều kiện, Biên bản, Danh sách dự thi & Điểm thi Tốt nghiệp (chỉ áp dụng hạng Ô tô Đại Phát)",
+    roles: ["Admin", "Đào tạo", "Khảo thí"],
+  },
+  {
+    id: "checkin_tot_nghiep",
+    name: "Checkin Tốt Nghiệp & In Bill",
+    group: "Khảo thí & Sát hạch",
+    description: "Máy quét CCCD xuất Biên lai nhiệt thu phí ngày thi TN & Máy duyệt hồ sơ dò theo STT / thi song song Luật - Hình",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Tuyển sinh Sân", "Kế toán"],
+  },
+  {
+    id: "checkin_sat_hach",
+    name: "Checkin Sát Hạch & Trạm Quét",
+    group: "Khảo thí & Sát hạch",
+    description: "Bàn điều phối Check-in ngày thi Sát hạch trực tiếp & Trạm quét cổng LT/TH",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Tuyển sinh Sân"],
+  },
+  {
+    id: "sat_hach",
+    name: "Sát hạch",
+    group: "Khảo thí & Sát hạch",
+    description: "Xét điều kiện (Ô tô Đạt TN & Mô tô), Biên bản & Thẻ thi SH, Nhật ký Check-in & Kết quả KQSH",
+    roles: ["Admin", "Đào tạo", "Khảo thí"],
+  },
+  {
+    id: "cap_bang",
+    name: "Cấp bằng & Bàn giao GPLX",
+    group: "Khảo thí & Sát hạch",
+    description: "Quản lý danh sách Đạt Sát hạch chờ Sở cấp bằng, cập nhật Số GPLX và bàn giao bằng cho học viên",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Lưu trữ", "Kế toán"],
+  },
+  {
+    id: "vang_rot",
+    name: "Hồ sơ Vắng / Rớt",
+    group: "Khảo thí & Sát hạch",
+    description: "Hồ sơ Vắng rớt Tốt nghiệp, Sát hạch & Quản lý ngăn xếp tủ lưu trữ",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Lưu trữ", "Kế toán"],
+  },
+
+  // 4. Phòng Kế toán
+  {
+    id: "hoa_don_dien_tu",
+    name: "Hoá đơn điện tử",
+    group: "Phòng Kế toán",
+    description: "Quản lý xuất hoá đơn điện tử học viên Mô tô & Ô tô và đối soát tài chính",
+    roles: ["Admin", "Kế toán", "Đào tạo", "Tuyển sinh Văn phòng"],
+  },
+
+  // 5. Bộ phận Văn thư & Lưu trữ
+  {
+    id: "theo_doi_so_sach",
+    name: "Theo dõi Sổ Sách Khóa Học",
+    group: "Văn thư & Lưu trữ",
+    description: "Theo dõi tiến độ Quyết định, Báo cáo BC1/BC2, Giáo án, 4 Sổ sách, Hợp đồng & Thẻ ĐT của từng khóa",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Tuyển sinh Văn phòng", "Kế toán", "Lưu trữ"],
+  },
   {
     id: "so_sach",
-    name: "Sổ sách",
-    group: "Nguồn lực & Hệ thống",
-    description: "Quyết định khóa, Công văn, Giáo án Mô tô/Ô tô, Hợp đồng ĐT & Sổ lên lớp",
+    name: "Sổ sách, Hợp đồng & Báo cáo",
+    group: "Văn thư & Lưu trữ",
+    description: "Lưu trữ Báo cáo BC1/BC2, Công văn chung, Giáo án Mô tô/Ô tô, Hợp đồng ĐT & Sổ lên lớp",
     roles: ["Admin", "Đào tạo", "Kế toán", "Lưu trữ", "Tuyển sinh Văn phòng"],
   },
   {
     id: "o_nas",
-    name: "Ổ NAS",
-    group: "Nguồn lực & Hệ thống",
+    name: "Ổ NAS — Backup Server D",
+    group: "Văn thư & Lưu trữ",
     description: "Truy cập Backup Server D & Kho tệp NAS (kèm kiểm duyệt IP/MAC từng máy)",
     roles: [
       "Admin",
@@ -257,10 +281,49 @@ export const DEFAULT_ROLE_MATRIX: RoleMatrixDefinition[] = [
       "Tư vấn",
     ],
   },
+
+  // 6. Bộ phận Tư vấn & CSKH (Zalo OA)
+  {
+    id: "zalo_inbox",
+    name: "Hộp thư Tư vấn",
+    group: "Tư vấn & CSKH (Zalo OA)",
+    description: "Nhắn tin tư vấn trực tiếp học viên qua Zalo Official Account",
+    roles: ["Admin", "Đào tạo", "Tuyển sinh Văn phòng", "Tuyển sinh Sân", "Tư vấn"],
+  },
+  {
+    id: "zalo_ai_bot",
+    name: "Trợ lý AI Tự động",
+    group: "Tư vấn & CSKH (Zalo OA)",
+    description: "Cấu hình kịch bản FAQ & Chatbot AI trả lời tự động Zalo OA",
+    roles: ["Admin", "Đào tạo", "Tuyển sinh Văn phòng", "Tư vấn"],
+  },
+  {
+    id: "zalo_zns",
+    name: "Thông báo Zalo ZNS",
+    group: "Tư vấn & CSKH (Zalo OA)",
+    description: "Gửi ZNS Trúng tuyển, Học Online Ô tô, Chiến dịch Mô tô & Nhắc lịch thi",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Tuyển sinh Văn phòng", "Tư vấn"],
+  },
+  {
+    id: "zalo_oa",
+    name: "Quản lý Zalo OA",
+    group: "Tư vấn & CSKH (Zalo OA)",
+    description: "Hàng đợi gửi tin tự động & Báo cáo lịch sử gửi tin ZNS",
+    roles: ["Admin", "Đào tạo", "Khảo thí", "Tuyển sinh Văn phòng", "Tư vấn"],
+  },
+  {
+    id: "zalo_config",
+    name: "Cấu hình & Webhook Zalo",
+    group: "Tư vấn & CSKH (Zalo OA)",
+    description: "Quản lý OAuth Token, Secret Key & Webhook Zalo OA",
+    roles: ["Admin"],
+  },
+
+  // 7. Quản trị Hệ thống
   {
     id: "cau_hinh",
     name: "Cấu hình hệ thống",
-    group: "Nguồn lực & Hệ thống",
+    group: "Quản trị Hệ thống",
     description: "Quản lý tài khoản, Tham số học phí, CSDL & Ma trận phân quyền RBAC (Khóa cố định Admin)",
     roles: ["Admin"],
     adminOnly: true,
@@ -342,6 +405,9 @@ export function resolveModuleIdForPath(rawPath: string): string | null {
   if (pathname.startsWith("/courses/training-cards")) {
     return "tao_the_dao_tao";
   }
+  if (pathname.startsWith("/courses/qr-generator")) {
+    return "tao_ma_qr";
+  }
   if (pathname.startsWith("/courses/records-tracking")) {
     return "theo_doi_so_sach";
   }
@@ -353,7 +419,10 @@ export function resolveModuleIdForPath(rawPath: string): string | null {
   ) {
     return "dao_tao_khoa";
   }
-  if (pathname.startsWith("/courses") || pathname.startsWith("/students")) {
+  if (pathname.startsWith("/students")) {
+    return "tra_cuu_hoc_vien";
+  }
+  if (pathname.startsWith("/courses")) {
     return "dao_tao";
   }
 
@@ -374,8 +443,17 @@ export function resolveModuleIdForPath(rawPath: string): string | null {
   ) {
     return "quan_ly_ky_thi";
   }
+  if (pathname.startsWith("/exams/checkin")) {
+    return "checkin_sat_hach";
+  }
+  if (pathname.startsWith("/exams/graduation/checkin")) {
+    return "__GRAD_CHECKIN_OR_TN__";
+  }
   if (pathname.startsWith("/exams/graduation")) {
     return "tot_nghiep";
+  }
+  if (pathname.startsWith("/exams/testing/licenses")) {
+    return "cap_bang";
   }
   if (pathname.startsWith("/exams/testing")) {
     return "sat_hach";
@@ -407,6 +485,9 @@ export function resolveModuleIdForPath(rawPath: string): string | null {
     return "o_nas";
   }
 
+  if (pathname.startsWith("/records/exam-archive")) {
+    return "__EXAM_ARCHIVE_ANY__";
+  }
   if (pathname.startsWith("/records") || pathname.startsWith("/lesson-plans")) {
     return "so_sach";
   }
@@ -497,6 +578,15 @@ export function canAccessPath(
   if (!role || role === "Guest") return false;
   if (role === "Admin") return true;
 
+  // Các lối tắt chuyên biệt của khu vực Phòng Kế toán (?dept=ke-toan) chỉ hiển thị cho vai trò Kế toán (và Admin) để không nhân đôi menu ở phòng ban khác
+  if (rawPath.includes("?")) {
+    const [, qs] = rawPath.split("?");
+    const sp = new URLSearchParams(qs || "");
+    if (sp.get("dept") === "ke-toan" && role !== "Kế toán") {
+      return false;
+    }
+  }
+
   const moduleId = resolveModuleIdForPath(rawPath);
   if (!moduleId) return false;
   if (moduleId === "__PUBLIC_AUTH__") return true;
@@ -513,6 +603,19 @@ export function canAccessPath(
     return (
       isRoleAllowedForModule(role, "giao_vien", customMatrix) ||
       isRoleAllowedForModule(role, "phuong_tien", customMatrix)
+    );
+  }
+  if (moduleId === "__EXAM_ARCHIVE_ANY__") {
+    return (
+      isRoleAllowedForModule(role, "so_sach", customMatrix) ||
+      isRoleAllowedForModule(role, "tot_nghiep", customMatrix) ||
+      isRoleAllowedForModule(role, "sat_hach", customMatrix)
+    );
+  }
+  if (moduleId === "__GRAD_CHECKIN_OR_TN__") {
+    return (
+      isRoleAllowedForModule(role, "checkin_tot_nghiep", customMatrix) ||
+      isRoleAllowedForModule(role, "tot_nghiep", customMatrix)
     );
   }
 
@@ -553,17 +656,67 @@ export function canAccessApiPath(
     return isRoleAllowedForModule(role, "tao_the_dao_tao", customMatrix);
   }
 
+  if (pathname.startsWith("/api/qr-generator")) {
+    return (
+      isRoleAllowedForModule(role, "tao_ma_qr", customMatrix) ||
+      isRoleAllowedForModule(role, "dao_tao", customMatrix)
+    );
+  }
+
+  if (
+    pathname.startsWith("/api/graduation/checkin") ||
+    pathname.startsWith("/api/graduation/minutes/photo")
+  ) {
+    return (
+      isRoleAllowedForModule(role, "checkin_tot_nghiep", customMatrix) ||
+      isRoleAllowedForModule(role, "tot_nghiep", customMatrix) ||
+      isRoleAllowedForModule(role, "dao_tao", customMatrix)
+    );
+  }
+
+  if (pathname.startsWith("/api/graduation/")) {
+    return (
+      isRoleAllowedForModule(role, "tot_nghiep", customMatrix) ||
+      isRoleAllowedForModule(role, "checkin_tot_nghiep", customMatrix) ||
+      isRoleAllowedForModule(role, "dao_tao", customMatrix) ||
+      isRoleAllowedForModule(role, "so_sach", customMatrix)
+    );
+  }
+
+  if (pathname.startsWith("/api/testing/checkin")) {
+    return (
+      isRoleAllowedForModule(role, "checkin_sat_hach", customMatrix) ||
+      isRoleAllowedForModule(role, "sat_hach", customMatrix)
+    );
+  }
+
+  if (pathname.startsWith("/api/testing/minutes/portrait")) {
+    return (
+      isRoleAllowedForModule(role, "checkin_sat_hach", customMatrix) ||
+      isRoleAllowedForModule(role, "sat_hach", customMatrix) ||
+      isRoleAllowedForModule(role, "cap_bang", customMatrix)
+    );
+  }
+
   if (pathname.startsWith("/api/testing/")) {
-    return isRoleAllowedForModule(role, "sat_hach", customMatrix);
+    return (
+      isRoleAllowedForModule(role, "sat_hach", customMatrix) ||
+      isRoleAllowedForModule(role, "cap_bang", customMatrix)
+    );
   }
 
   if (
     pathname.startsWith("/api/decisions/") ||
+    pathname.startsWith("/api/exam-archive/") ||
     pathname.startsWith("/api/documents/") ||
     pathname.startsWith("/api/export/contracts") ||
     pathname.startsWith("/api/logs/prints")
   ) {
-    return isRoleAllowedForModule(role, "so_sach", customMatrix);
+    return (
+      isRoleAllowedForModule(role, "so_sach", customMatrix) ||
+      isRoleAllowedForModule(role, "tot_nghiep", customMatrix) ||
+      isRoleAllowedForModule(role, "sat_hach", customMatrix)
+    );
   }
 
   if (
@@ -575,7 +728,10 @@ export function canAccessApiPath(
 
   if (pathname.startsWith("/api/export/")) {
     return (
+      isRoleAllowedForModule(role, "dao_tao_khoa", customMatrix) ||
       isRoleAllowedForModule(role, "dao_tao", customMatrix) ||
+      isRoleAllowedForModule(role, "tuyen_sinh", customMatrix) ||
+      isRoleAllowedForModule(role, "hoa_don_dien_tu", customMatrix) ||
       isRoleAllowedForModule(role, "tot_nghiep", customMatrix) ||
       isRoleAllowedForModule(role, "sat_hach", customMatrix) ||
       isRoleAllowedForModule(role, "so_sach", customMatrix)

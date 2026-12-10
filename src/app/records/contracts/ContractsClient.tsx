@@ -14,13 +14,17 @@ import {
   Save,
   CheckCircle2,
   ExternalLink,
+  Eye,
+  FileSignature,
 } from "lucide-react";
 import Link from "next/link";
+import ContractPreviewExportModal from "@/components/contracts/ContractPreviewExportModal";
 
 interface Course {
   MaKhoa: string;
   HangXe: string;
   KhaiGiang: string | null;
+  BeGiang?: string | null;
   SiSo?: number;
 }
 
@@ -92,6 +96,32 @@ export default function ContractsClient({
   const [otoPtTemplate, setOtoPtTemplate] = useState(
     TEMPLATES_PHIEUTHU_OTO[0].file
   );
+
+  // Hộp thoại Nhập liệu & Xem Preview trước khi xuất
+  const [previewModalState, setPreviewModalState] = useState<{
+    open: boolean;
+    template: string;
+    student: Student | null;
+    studentIdx: number;
+  }>({
+    open: false,
+    template: "",
+    student: null,
+    studentIdx: 0,
+  });
+
+  const openPreviewForStudent = (
+    student: Student | null,
+    templateFile: string,
+    idx = 0
+  ) => {
+    setPreviewModalState({
+      open: true,
+      template: templateFile,
+      student,
+      studentIdx: idx,
+    });
+  };
 
   const filteredCourses = useMemo(() => {
     const q = courseSearch.trim().toLowerCase();
@@ -395,8 +425,23 @@ export default function ContractsClient({
             </select>
           </div>
 
-          {/* Nút tải hàng loạt cả khóa */}
+          {/* Nút Nhập liệu & Xem Preview + tải hàng loạt cả khóa */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                openPreviewForStudent(
+                  filteredStudents[0] || students[0] || null,
+                  activeHdTemplate,
+                  0
+                )
+              }
+              className="h-8 px-3 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+              Nhập liệu &amp; Xem Preview
+            </button>
+
             <button
               type="button"
               disabled={students.length === 0 || exportingKey !== null}
@@ -559,7 +604,7 @@ export default function ContractsClient({
                   <th className="px-3.5 py-2.5 whitespace-nowrap">Học phí</th>
                   <th className="px-3.5 py-2.5 whitespace-nowrap">Đã in</th>
                   <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                    In cá nhân
+                    Xem Preview &amp; Xuất
                   </th>
                 </tr>
               </thead>
@@ -665,14 +710,16 @@ export default function ContractsClient({
                             type="button"
                             disabled={exportingKey !== null}
                             onClick={() =>
-                              handleExportSingle(s, activeHdTemplate)
+                              openPreviewForStudent(s, activeHdTemplate, idx)
                             }
-                            className={`h-7 px-2 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap ${
+                            className={`h-7 px-2.5 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
                               hasHd
-                                ? "bg-slate-50 text-slate-400 border-slate-200"
+                                ? "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                                 : "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
                             }`}
+                            title="Mở cửa sổ Nhập liệu & Xem trước Hợp đồng"
                           >
+                            <Eye className="w-3 h-3" />
                             HĐ
                           </button>
 
@@ -680,13 +727,17 @@ export default function ContractsClient({
                             <button
                               type="button"
                               disabled={exportingKey !== null}
-                              onClick={() => handleExportSingle(s, otoPtTemplate)}
-                              className={`h-7 px-2 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap ${
+                              onClick={() =>
+                                openPreviewForStudent(s, otoPtTemplate, idx)
+                              }
+                              className={`h-7 px-2.5 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
                                 hasPt
-                                  ? "bg-slate-50 text-slate-400 border-slate-200"
+                                  ? "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                                   : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                               }`}
+                              title="Mở cửa sổ Nhập liệu & Xem trước Phiếu thu"
                             >
+                              <Eye className="w-3 h-3" />
                               Phiếu thu
                             </button>
                           )}
@@ -695,14 +746,16 @@ export default function ContractsClient({
                             type="button"
                             disabled={exportingKey !== null}
                             onClick={() =>
-                              handleExportSingle(s, activeTlTemplate)
+                              openPreviewForStudent(s, activeTlTemplate, idx)
                             }
-                            className={`h-7 px-2 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap ${
+                            className={`h-7 px-2.5 rounded-md text-xs font-semibold border cursor-pointer whitespace-nowrap inline-flex items-center gap-1 ${
                               hasTl
-                                ? "bg-slate-50 text-slate-400 border-slate-200"
+                                ? "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                                 : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200"
                             }`}
+                            title="Mở cửa sổ Nhập liệu & Xem trước Biên bản thanh lý"
                           >
+                            <Eye className="w-3 h-3" />
                             Thanh lý
                           </button>
                         </div>
@@ -725,6 +778,30 @@ export default function ContractsClient({
           </div>
         )}
       </div>
+
+      <ContractPreviewExportModal
+        open={previewModalState.open}
+        initialTemplate={previewModalState.template || activeHdTemplate}
+        initialStudent={previewModalState.student}
+        initialStudentIndex={previewModalState.studentIdx}
+        courseStudents={filteredStudents.length > 0 ? filteredStudents : students}
+        courseMeta={{
+          maKhoa: selectedCourse,
+          hangXe:
+            courses.find((c) => c.MaKhoa === selectedCourse)?.HangXe ||
+            (activeTab === "MOTO" ? "A1" : "B"),
+          khaiGiang:
+            courses.find((c) => c.MaKhoa === selectedCourse)?.KhaiGiang || "",
+          beGiang:
+            courses.find((c) => c.MaKhoa === selectedCourse)?.BeGiang || "",
+        }}
+        onClose={() =>
+          setPreviewModalState((prev) => ({ ...prev, open: false }))
+        }
+        onExportedOrSaved={() => {
+          if (selectedCourse) loadCourseStudents(selectedCourse);
+        }}
+      />
     </div>
   );
 }

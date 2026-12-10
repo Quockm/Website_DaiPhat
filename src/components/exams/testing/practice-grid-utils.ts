@@ -20,7 +20,7 @@ export function groupCarsByHang(cars: ExamCar[]): [string, ExamCar[]][] {
   return Array.from(map.entries()).sort((a, b) => {
     const ia = HANG_XE_ORDER.indexOf(a[0]);
     const ib = HANG_XE_ORDER.indexOf(b[0]);
-    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib) || a[0].localeCompare(b[0]);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib) || a[0].localeCompare(b[0], "vi");
   });
 }
 

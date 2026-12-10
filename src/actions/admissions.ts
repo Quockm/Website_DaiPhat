@@ -307,6 +307,7 @@ export async function addStudent(data: {
   dauMoi?: string;
 }) {
   try {
+    await requireModulePermission("tuyen_sinh");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureAdmissionColumns(pool);
     const recorder = await getCurrentAdmissionRecorder();
@@ -429,28 +430,57 @@ export async function updateAdmissionStudent(data: {
   ghiChu?: string;
 }) {
   try {
+    const session = await requireModulePermission(["tuyen_sinh", "dao_tao_khoa"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const stRes = await pool.request()
       .input('CheckMaDK', sql.NVarChar, data.maDK)
       .query(`
-        SELECT TOP 1 ISNULL(k.Hang, N'') as Hang, ISNULL(k.TinhTrang, N'') as TinhTrang
+        SELECT TOP 1
+          LTRIM(RTRIM(ISNULL(h.MaKhoa, N''))) as MaKhoa,
+          ISNULL(h.HoTen, N'') as OldHoTen,
+          ISNULL(h.NgaySinh, N'') as OldNgaySinh,
+          ISNULL(h.CCCD, N'') as OldCCCD,
+          ISNULL(h.SDT, N'') as OldSDT,
+          ISNULL(k.Hang, N'') as Hang,
+          ISNULL(k.TinhTrang, N'') as TinhTrang
         FROM App_HocVien_V2 h
         LEFT JOIN App_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
         WHERE h.MaDK = @CheckMaDK
       `);
+
+    let lockIdentityFieldsForAccountant = false;
     if (stRes.recordset.length > 0) {
-      const { Hang, TinhTrang } = stRes.recordset[0];
-      if ((Hang === 'A1' || Hang === 'A') && TinhTrang !== 'Đang tuyển sinh') {
-        return { success: false, error: `Khóa đang ở trạng thái "${TinhTrang}", không được phép chỉnh sửa học viên!` };
+      const row = stRes.recordset[0];
+      const isQueue = row.MaKhoa === WAITING_QUEUE_CODE;
+      const isOpenAdmission = row.TinhTrang === 'Đang tuyển sinh' || row.TinhTrang === 'Mới tạo';
+      const isTrainingManager = session.role === 'Admin' || session.role === 'Đào tạo';
+      const isAccountant = session.role === 'Kế toán';
+
+      if (!isQueue && !isOpenAdmission && !isTrainingManager) {
+        if (isAccountant) {
+          // Kế toán chỉ được cập nhật thu học phí / công nợ / ghi chú khi khóa đã sang Đào tạo quản lý
+          lockIdentityFieldsForAccountant = true;
+        } else {
+          return {
+            success: false,
+            error: `Khóa đã bàn giao sang Phòng Đào tạo quản lý (${row.TinhTrang || 'Đã chốt'}), bộ phận Tuyển sinh không được phép chỉnh sửa học viên!`,
+          };
+        }
       }
     }
 
+    const existingRow = stRes.recordset[0];
+    const nextHoTen = lockIdentityFieldsForAccountant && existingRow ? existingRow.OldHoTen : data.hoTen.trim();
+    const nextNgaySinh = lockIdentityFieldsForAccountant && existingRow ? existingRow.OldNgaySinh : toDmyDash(data.ngaySinh);
+    const nextCccd = lockIdentityFieldsForAccountant && existingRow ? existingRow.OldCCCD : data.cccd.trim();
+    const nextSdt = lockIdentityFieldsForAccountant && existingRow ? existingRow.OldSDT : data.soDienThoai.trim();
+
     await pool.request()
       .input('MaDK', sql.NVarChar, data.maDK)
-      .input('HoTen', sql.NVarChar, data.hoTen.trim())
-      .input('NgaySinh', sql.NVarChar, toDmyDash(data.ngaySinh))
-      .input('CCCD', sql.NVarChar, data.cccd.trim())
-      .input('SDT', sql.NVarChar, data.soDienThoai.trim())
+      .input('HoTen', sql.NVarChar, nextHoTen)
+      .input('NgaySinh', sql.NVarChar, nextNgaySinh)
+      .input('CCCD', sql.NVarChar, nextCccd)
+      .input('SDT', sql.NVarChar, nextSdt)
       .input('NguoiNop', sql.NVarChar, data.nguoiNop || '')
       .input('TienThu', sql.NVarChar, data.tienThu || '')
       .input('HinhThucThu', sql.NVarChar, data.hinhThucThu || '')
@@ -489,19 +519,29 @@ export async function updateAdmissionStudent(data: {
 
 export async function deleteAdmissionStudent(maDK: string) {
   try {
+    const session = await requireModulePermission(["tuyen_sinh", "dao_tao_khoa"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const stRes = await pool.request()
       .input('CheckMaDK', sql.NVarChar, maDK)
       .query(`
-        SELECT TOP 1 ISNULL(k.Hang, N'') as Hang, ISNULL(k.TinhTrang, N'') as TinhTrang
+        SELECT TOP 1
+          LTRIM(RTRIM(ISNULL(h.MaKhoa, N''))) as MaKhoa,
+          ISNULL(k.Hang, N'') as Hang,
+          ISNULL(k.TinhTrang, N'') as TinhTrang
         FROM App_HocVien_V2 h
         LEFT JOIN App_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
         WHERE h.MaDK = @CheckMaDK
       `);
     if (stRes.recordset.length > 0) {
-      const { Hang, TinhTrang } = stRes.recordset[0];
-      if ((Hang === 'A1' || Hang === 'A') && TinhTrang !== 'Đang tuyển sinh') {
-        return { success: false, error: `Khóa đang ở trạng thái "${TinhTrang}", không được phép xóa học viên!` };
+      const { MaKhoa, TinhTrang } = stRes.recordset[0];
+      const isQueue = MaKhoa === WAITING_QUEUE_CODE;
+      const isOpenAdmission = TinhTrang === 'Đang tuyển sinh' || TinhTrang === 'Mới tạo';
+      const isTrainingManager = session.role === 'Admin' || session.role === 'Đào tạo';
+      if (!isQueue && !isOpenAdmission && !isTrainingManager) {
+        return {
+          success: false,
+          error: `Khóa đã bàn giao sang Phòng Đào tạo quản lý (${TinhTrang || 'Đã chốt'}), không được phép xóa học viên!`,
+        };
       }
     }
 
@@ -572,6 +612,7 @@ export async function getNewlyCreatedCourses() {
 
 export async function submitCourseForApproval(maKhoa: string) {
   try {
+    await requireModulePermission("tuyen_sinh");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await pool.request()
       .input('MaKhoa', sql.NVarChar, maKhoa)
@@ -673,6 +714,19 @@ export async function approveCourse(maKhoa: string) {
       }
     }
 
+    let missingCccdCount = 0;
+    if (nextStatus === 'Đang đào tạo') {
+      const missRes = await pool.request()
+        .input('MaKhoa', sql.NVarChar, maKhoa)
+        .query(`
+          SELECT COUNT(*) AS cnt
+          FROM App_HocVien_V2
+          WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+            AND (CCCD IS NULL OR LTRIM(RTRIM(CCCD)) = N'')
+        `);
+      missingCccdCount = Number(missRes.recordset[0]?.cnt) || 0;
+    }
+
     await pool.request()
       .input('MaKhoa', sql.NVarChar, maKhoa)
       .input('NextStatus', sql.NVarChar, nextStatus)
@@ -684,11 +738,16 @@ export async function approveCourse(maKhoa: string) {
         WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
       `);
 
+    const warningSuffix =
+      missingCccdCount > 0
+        ? ` (Lưu ý: còn ${missingCccdCount} học viên chưa bổ sung số CCCD — cần cập nhật trước kỳ thi).`
+        : '';
+
     const { emitSystemNotification } = await import('@/lib/system-notifications');
     await emitSystemNotification({
       category: 'pending_review',
       title: `Đã phê duyệt khóa ${maKhoa} → ${nextStatus}`,
-      message: `Khóa đào tạo [${maKhoa}] đã được phê duyệt chuyển sang trạng thái '${nextStatus}'.`,
+      message: `Khóa đào tạo [${maKhoa}] đã được phê duyệt chuyển sang trạng thái '${nextStatus}'.${warningSuffix}`,
       linkUrl: `/courses/${encodeURIComponent(maKhoa.trim())}`,
       moduleIds: ['dao_tao_khoa', 'dao_tao', 'tuyen_sinh'],
     });
@@ -700,7 +759,7 @@ export async function approveCourse(maKhoa: string) {
     revalidatePath('/admissions/moto');
     revalidatePath('/admissions/oto');
     revalidatePath('/courses');
-    return { success: true, nextStatus };
+    return { success: true, nextStatus, missingCccdCount };
   } catch (err: any) {
     return { success: false, error: err.message };
   }
@@ -885,6 +944,7 @@ export async function getNguoiNopSuggestions() {
 
 export async function getWaitingListStudents(trungTam?: string, hangXe?: string) {
   try {
+    await requireModulePermission("tuyen_sinh");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureAdmissionColumns(pool);
 
@@ -951,6 +1011,7 @@ export async function addWaitingStudent(data: {
     return { success: false, error: 'Vui lòng nhập đầy đủ Họ tên, Ngày sinh, SĐT và Số CCCD!' };
   }
   try {
+    await requireModulePermission("tuyen_sinh");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureAdmissionColumns(pool);
     const recorder = await getCurrentAdmissionRecorder();
@@ -1045,6 +1106,7 @@ export async function assignWaitingStudentsToCourse(
   }
 
   try {
+    await requireModulePermission("tuyen_sinh");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureAdmissionColumns(pool);
 

@@ -32,6 +32,7 @@ interface CourseOption {
   tenKhoa: string;
   nasFolderCode: string;
   hang: string;
+  isMoto?: boolean;
   trungTam: string;
   tinhTrang: string;
   ngayKhaiGiang: string;
@@ -112,6 +113,17 @@ function isRegistrationCodeLikeClient(value?: string | null): boolean {
   if (/^\d{4,6}[-_]\d{6,8}[-_]\d{2,8}$/i.test(s)) return true;
   if (/^\d{5}K\d{2}[A-Z0-9_-]*$/i.test(s)) return true;
   return false;
+}
+
+function isMotoFolderClient(name: string): boolean {
+  const code = String(name || "").trim().toUpperCase();
+  if (!code) return false;
+  if (/^79162K/i.test(code)) return true;
+  if (/^\d{5}K\d{2}A/i.test(code)) return true;
+  if (/^DK\d+[-_]A1?\b/i.test(code)) return true;
+  if (/\bA1?[-_]K\d+/i.test(code)) return true;
+  if (/[-_](A1|A2|A|AM|A1M)$/i.test(code)) return true;
+  return /\b(MOTO|XE\s*MAY)\b/i.test(stripAccents(code));
 }
 
 /**
@@ -255,10 +267,12 @@ function EditableBalancedName({
 export default function TrainingCardsClient() {
   const [courses, setCourses] = useState<CourseOption[]>([]);
   const [nasOnlyFolders, setNasOnlyFolders] = useState<string[]>([]);
+  const [nasFolderItems, setNasFolderItems] = useState<Array<{ name: string; isMoto: boolean }>>([]);
   const [loadingInit, setLoadingInit] = useState(true);
   const [nasOnline, setNasOnline] = useState(true);
 
   // Bộ lọc chọn khóa
+  const [vehicleTab, setVehicleTab] = useState<"OTO" | "MOTO">("OTO");
   const [centerFilter, setCenterFilter] = useState<string>("ALL");
   const [hangFilter, setHangFilter] = useState<string>("ALL");
   const [courseSearch, setCourseSearch] = useState<string>("");
@@ -274,6 +288,8 @@ export default function TrainingCardsClient() {
     nasFolderCode: string;
     nasFolderPath: string;
     trungTam: string;
+    hang?: string;
+    isMoto?: boolean;
     xmlSourceFile: string | null;
     nasFolderFound: boolean;
     totalStudents: number;
@@ -330,7 +346,15 @@ export default function TrainingCardsClient() {
         const data = await res.json();
         if (res.ok && data.ok) {
           setCourses(data.courses || []);
-          setNasOnlyFolders(data.nasOnlyFolders || []);
+          const rawFolders: string[] = data.nasOnlyFolders || [];
+          setNasOnlyFolders(rawFolders);
+          setNasFolderItems(
+            data.nasFolderItems ||
+              rawFolders.map((name) => ({
+                name,
+                isMoto: isMotoFolderClient(name),
+              }))
+          );
           setNasOnline(Boolean(data.nasOnline));
           if (data.nasError) setErrorMsg(data.nasError);
         } else {
@@ -344,9 +368,43 @@ export default function TrainingCardsClient() {
     })();
   }, []);
 
+  const isCourseMoto = useCallback((c: CourseOption) => {
+    if (typeof c.isMoto === "boolean") return c.isMoto;
+    const h = String(c.hang || "").trim().toUpperCase();
+    return (
+      h === "A" ||
+      h === "A1" ||
+      h === "A2" ||
+      h.startsWith("A") ||
+      isMotoFolderClient(c.maKhoa)
+    );
+  }, []);
+
+  const { otoCount, motoCount, nasOtoCount, nasMotoCount } = useMemo(() => {
+    let o = 0;
+    let m = 0;
+    for (const c of courses) {
+      if (isCourseMoto(c)) m++;
+      else o++;
+    }
+    let no = 0;
+    let nm = 0;
+    const folderList =
+      nasFolderItems.length > 0
+        ? nasFolderItems
+        : nasOnlyFolders.map((name) => ({ name, isMoto: isMotoFolderClient(name) }));
+    for (const f of folderList) {
+      if (f.isMoto) nm++;
+      else no++;
+    }
+    return { otoCount: o, motoCount: m, nasOtoCount: no, nasMotoCount: nm };
+  }, [courses, nasFolderItems, nasOnlyFolders, isCourseMoto]);
+
   const filteredCourseOptions = useMemo(() => {
     const q = stripAccents(courseSearch.trim());
     return courses.filter((c) => {
+      const moto = isCourseMoto(c);
+      if (vehicleTab === "MOTO" ? !moto : moto) return false;
       if (centerFilter !== "ALL" && c.trungTam !== centerFilter) return false;
       if (hangFilter !== "ALL" && c.hang !== hangFilter) return false;
       if (q) {
@@ -355,13 +413,19 @@ export default function TrainingCardsClient() {
       }
       return true;
     });
-  }, [courses, centerFilter, hangFilter, courseSearch]);
+  }, [courses, vehicleTab, isCourseMoto, centerFilter, hangFilter, courseSearch]);
 
   const filteredNasRawFolders = useMemo(() => {
     const q = stripAccents(courseSearch.trim());
-    if (!q) return nasOnlyFolders;
-    return nasOnlyFolders.filter((f) => stripAccents(f).includes(q));
-  }, [nasOnlyFolders, courseSearch]);
+    const folderList =
+      nasFolderItems.length > 0
+        ? nasFolderItems
+        : nasOnlyFolders.map((name) => ({ name, isMoto: isMotoFolderClient(name) }));
+    return folderList
+      .filter((f) => (vehicleTab === "MOTO" ? f.isMoto : !f.isMoto))
+      .map((f) => f.name)
+      .filter((f) => !q || stripAccents(f).includes(q));
+  }, [nasFolderItems, nasOnlyFolders, vehicleTab, courseSearch]);
 
   const loadCourseCards = useCallback(
     async (maKhoa: string, forceRefresh = false) => {
@@ -382,12 +446,21 @@ export default function TrainingCardsClient() {
         }
 
         setSelectedMaKhoa(data.maKhoa || maKhoa);
+        if (typeof data.isMoto === "boolean") {
+          const nextTab: "OTO" | "MOTO" = data.isMoto ? "MOTO" : "OTO";
+          setVehicleTab((prev) => {
+            if (prev !== nextTab) setHangFilter("ALL");
+            return nextTab;
+          });
+        }
         setCourseMeta({
           maKhoa: data.maKhoa,
           tenKhoa: data.tenKhoa,
           nasFolderCode: data.nasFolderCode,
           nasFolderPath: data.nasFolderPath,
           trungTam: data.trungTam,
+          hang: data.hang,
+          isMoto: Boolean(data.isMoto),
           xmlSourceFile: data.xmlSourceFile,
           nasFolderFound: data.nasFolderFound,
           totalStudents: data.totalStudents,
@@ -475,6 +548,8 @@ export default function TrainingCardsClient() {
         nasFolderCode: data.nasFolderCode,
         nasFolderPath: data.nasFolderPath,
         trungTam: data.trungTam,
+        hang: data.hang,
+        isMoto: Boolean(data.isMoto),
         xmlSourceFile: file.name,
         nasFolderFound: data.nasFolderFound,
         totalStudents: data.totalStudents,
@@ -522,6 +597,8 @@ export default function TrainingCardsClient() {
         nasFolderCode: data.nasFolderCode,
         nasFolderPath: data.nasFolderPath,
         trungTam: data.trungTam,
+        hang: data.hang,
+        isMoto: Boolean(data.isMoto),
         xmlSourceFile: `File HV: ${file.name}`,
         nasFolderFound: data.nasFolderFound,
         totalStudents: data.totalStudents,
@@ -671,7 +748,13 @@ export default function TrainingCardsClient() {
         fd.set("maDangKy", student.maDangKy);
         fd.set("stt", String(student.stt));
         fd.set("hoTen", cleaned);
-        fd.set("hang", overrideHang.trim() || student.hang || "B");
+        fd.set(
+          "hang",
+          overrideHang.trim() ||
+            student.hang ||
+            courseMeta?.hang ||
+            (vehicleTab === "MOTO" ? "A1" : "B")
+        );
         await fetch("/api/training-cards/course", {
           method: "POST",
           body: fd,
@@ -680,7 +763,7 @@ export default function TrainingCardsClient() {
         // Không chặn thao tác in nếu mạng chập chờn
       }
     },
-    [courseMeta?.nasFolderCode, overrideHang]
+    [courseMeta?.nasFolderCode, courseMeta?.hang, overrideHang, vehicleTab]
   );
 
   const effectiveCardSize = useMemo(() => {
@@ -755,7 +838,12 @@ export default function TrainingCardsClient() {
               if (!st) {
                 return `<div class="grid-cell empty-cell"></div>`;
               }
-              const displayHang = (overrideHang.trim() || st.hang || "B").trim();
+                            const displayHang = (
+                overrideHang.trim() ||
+                st.hang ||
+                courseMeta?.hang ||
+                (vehicleTab === "MOTO" ? "A1" : "B")
+              ).trim();
               const namePt = +(getStudentNameFontPt(st.hoTen) * scaleFactor).toFixed(1);
               const balancedNameHtml = splitBalancedNameLines(st.hoTen)
                 .map((line) => escapeHtml(line))
@@ -1068,10 +1156,10 @@ export default function TrainingCardsClient() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
-                Tạo Thẻ Đào Tạo Học Viên Ô Tô (9 Thẻ / Trang A4)
+                Tạo Thẻ Đào Tạo Học Viên Ô Tô &amp; Mô Tô (9 Thẻ / Trang A4)
               </h1>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
-                Chỉ áp dụng Khóa Ô tô (Không tạo thẻ Mô tô)
+                Hỗ trợ Khóa Ô tô (B, B01, C1, C) &amp; Mô tô (A1, A)
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -1148,7 +1236,7 @@ export default function TrainingCardsClient() {
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-              1. Chọn Khóa Ô Tô Cần Tạo Thẻ
+              1. Chọn Khóa Cần Tạo Thẻ
             </span>
 
             <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-[11px] font-bold">
@@ -1161,7 +1249,7 @@ export default function TrainingCardsClient() {
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
-                Khóa Ô tô ({courses.length})
+                {vehicleTab === "MOTO" ? `Khóa Mô tô (${motoCount})` : `Khóa Ô tô (${otoCount})`}
               </button>
               <button
                 type="button"
@@ -1172,9 +1260,42 @@ export default function TrainingCardsClient() {
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
-                Thư mục Ô tô NAS ({nasOnlyFolders.length})
+                {vehicleTab === "MOTO"
+                  ? `Thư mục Mô tô NAS (${nasMotoCount})`
+                  : `Thư mục Ô tô NAS (${nasOtoCount})`}
               </button>
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-slate-100 border border-slate-200/80">
+            <button
+              type="button"
+              onClick={() => {
+                setVehicleTab("OTO");
+                setHangFilter("ALL");
+              }}
+              className={`h-8 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                vehicleTab === "OTO"
+                  ? "bg-indigo-600 text-white shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+              }`}
+            >
+              Hệ Ô tô ({otoCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVehicleTab("MOTO");
+                setHangFilter("ALL");
+              }}
+              className={`h-8 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                vehicleTab === "MOTO"
+                  ? "bg-emerald-600 text-white shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+              }`}
+            >
+              Hệ Mô tô ({motoCount})
+            </button>
           </div>
 
           {sourceMode === "db" && (
@@ -1194,12 +1315,22 @@ export default function TrainingCardsClient() {
                 onChange={(e) => setHangFilter(e.target.value)}
                 className="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-500"
               >
-                <option value="ALL">Tất cả Hạng Ô tô</option>
-                <option value="B01">Hạng B01 (Số tự động)</option>
-                <option value="B">Hạng B (Số sàn)</option>
-                <option value="C1">Hạng C1</option>
-                <option value="C">Hạng C</option>
-                <option value="D2">Hạng D2 / D</option>
+                {vehicleTab === "MOTO" ? (
+                  <>
+                    <option value="ALL">Tất cả Hạng Mô tô</option>
+                    <option value="A1">Hạng A1 (Đến 125cc)</option>
+                    <option value="A">Hạng A (Trên 125cc / A2)</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="ALL">Tất cả Hạng Ô tô</option>
+                    <option value="B01">Hạng B01 (Số tự động)</option>
+                    <option value="B">Hạng B (Số sàn)</option>
+                    <option value="C1">Hạng C1</option>
+                    <option value="C">Hạng C</option>
+                    <option value="D2">Hạng D2 / D</option>
+                  </>
+                )}
               </select>
             </div>
           )}
@@ -1210,7 +1341,11 @@ export default function TrainingCardsClient() {
               type="text"
               value={courseSearch}
               onChange={(e) => setCourseSearch(e.target.value)}
-              placeholder="Gõ tên khóa hoặc mã khóa (VD: C1_K13, 79106K260031)..."
+              placeholder={
+                vehicleTab === "MOTO"
+                  ? "Gõ tên khóa hoặc mã khóa (VD: A1_K10, 79162K260013)..."
+                  : "Gõ tên khóa hoặc mã khóa (VD: C1_K13, 79106K260031)..."
+              }
               className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:border-indigo-500"
             />
           </div>
@@ -1540,7 +1675,7 @@ export default function TrainingCardsClient() {
                   type="text"
                   value={overrideHang}
                   onChange={(e) => setOverrideHang(e.target.value)}
-                  placeholder="C1, B, B01..."
+                  placeholder={vehicleTab === "MOTO" ? "A1, A..." : "C1, B, B01..."}
                   className="w-20 h-7 px-2 rounded-md border border-slate-200 text-xs font-bold text-indigo-700 text-center focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -1695,7 +1830,12 @@ export default function TrainingCardsClient() {
                         }
 
                         const rowKey = `${st.stt}__${st.maDangKy}`;
-                        const displayHang = (overrideHang.trim() || st.hang || "B").trim();
+                                      const displayHang = (
+                overrideHang.trim() ||
+                st.hang ||
+                courseMeta?.hang ||
+                (vehicleTab === "MOTO" ? "A1" : "B")
+              ).trim();
                         const namePt = getStudentNameFontPt(st.hoTen);
 
                         return (

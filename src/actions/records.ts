@@ -4,30 +4,13 @@ import fs from "fs";
 import path from "path";
 import sql from "mssql";
 import { getDbConnection } from "@/lib/db";
-import { getSession } from "@/lib/auth";
+import { getSession, requireModulePermission } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { toDmyDash } from "@/lib/date-utils";
 
 function formatDmy(val: any): string {
   if (!val) return "";
-  if (val instanceof Date && !isNaN(val.getTime())) {
-    const d = String(val.getDate()).padStart(2, "0");
-    const m = String(val.getMonth() + 1).padStart(2, "0");
-    return `${d}/${m}/${val.getFullYear()}`;
-  }
-  const str = String(val).trim();
-  if (!str) return "";
-  const datePart = str.split(/[T\s]/)[0].replace(/-/g, "/");
-  const parts = datePart.split("/");
-  if (parts.length === 3) {
-    if (parts[0].length === 4) {
-      return `${parts[2].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[0]}`;
-    }
-    if (parts[2].length === 4) {
-      return `${parts[0].padStart(2, "0")}/${parts[1].padStart(2, "0")}/${parts[2]}`;
-    }
-  }
-  return str;
+  return toDmyDash(val, true);
 }
 
 async function ensureRecordsColumns(pool: sql.ConnectionPool) {
@@ -53,6 +36,7 @@ export interface DecisionCourseOption {
  */
 export async function getDecisionCourses(): Promise<DecisionCourseOption[]> {
   try {
+    await requireModulePermission(["so_sach", "dao_tao", "theo_doi_so_sach"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     const res = await pool.request().query(`
       WITH AllCourseCodes AS (
@@ -95,6 +79,7 @@ export async function getLessonPlanCourseMeta(
   mode: "MOTO" | "OTO"
 ) {
   try {
+    await requireModulePermission(["so_sach", "dao_tao"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await ensureRecordsColumns(pool);
 
@@ -201,6 +186,7 @@ export async function saveOtoCourseStages(params: {
   datKT: string;
 }) {
   try {
+    await requireModulePermission(["so_sach", "dao_tao_khoa"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     const check = await pool
       .request()
@@ -246,6 +232,7 @@ export async function saveOtoCourseStages(params: {
  */
 export async function saveStudentDatSessions(maDK: string, datRecord: any) {
   try {
+    await requireModulePermission(["so_sach", "dao_tao_khoa", "dao_tao"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await ensureRecordsColumns(pool);
     await pool
@@ -262,6 +249,7 @@ export async function saveStudentDatSessions(maDK: string, datRecord: any) {
 
 export async function getCourseStudentsWithDat(maKhoa: string) {
   try {
+    await requireModulePermission(["so_sach", "dao_tao", "tra_cuu_hoc_vien"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await ensureRecordsColumns(pool);
     const res = await pool

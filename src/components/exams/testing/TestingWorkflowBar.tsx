@@ -4,11 +4,14 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Award,
   FileCheck,
   Users,
   History,
   FileSpreadsheet,
   ChevronRight,
+  Printer,
+  UserCheck,
 } from "lucide-react";
 
 const STEPS = [
@@ -25,24 +28,48 @@ const STEPS = [
     href: "/exams/testing/students",
     matchPrefixes: ["/exams/testing/students"],
     label: "2. Danh sách dự thi",
-    shortDesc: "Nạp SBD/NDSH • Đẩy DEMO1",
+    shortDesc: "Nạp SBD/NDSH • Xếp danh sách",
     icon: Users,
   },
   {
     step: 3,
-    href: "/exams/testing/supervision",
-    matchPrefixes: ["/exams/testing/supervision"],
-    label: "3. Lịch sử Check-in",
-    shortDesc: "Tự lưu giờ Check-in từ DEMO1",
-    icon: History,
+    href: "/exams/testing/minutes",
+    matchPrefixes: ["/exams/testing/minutes"],
+    label: "3. Biên bản & Thẻ thi SH",
+    shortDesc: "VietQR • Biên bản & Thẻ A4",
+    icon: Printer,
   },
   {
     step: 4,
+    href: "/exams/checkin",
+    matchPrefixes: ["/exams/checkin"],
+    label: "4. Checkin Sát Hạch",
+    shortDesc: "Duyệt nhanh Tablet • Trạm Quét",
+    icon: UserCheck,
+  },
+  {
+    step: 5,
+    href: "/exams/testing/supervision",
+    matchPrefixes: ["/exams/testing/supervision"],
+    label: "5. Nhật ký Check-in SH",
+    shortDesc: "Lịch sử giờ Check-in LT & TH",
+    icon: History,
+  },
+  {
+    step: 6,
     href: "/exams/testing/scores",
     matchPrefixes: ["/exams/testing/scores", "/exams/testing/stats"],
-    label: "4. Kết quả KQSH & Thống kê",
-    shortDesc: "File KQSH → Ngày Đạt & Kho VR",
+    label: "6. Kết quả KQSH & Thống kê",
+    shortDesc: "File KQSH → Đạt & Kho VR",
     icon: FileSpreadsheet,
+  },
+  {
+    step: 7,
+    href: "/exams/testing/licenses",
+    matchPrefixes: ["/exams/testing/licenses"],
+    label: "7. Cấp bằng GPLX",
+    shortDesc: "Số GPLX • Bàn giao HV",
+    icon: Award,
   },
 ];
 

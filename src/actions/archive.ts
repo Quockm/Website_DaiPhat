@@ -1,6 +1,7 @@
 "use server";
 
 import { getDbConnection } from "@/lib/db";
+import { requireModulePermission } from "@/lib/auth";
 import { deleteStorageFile } from "@/lib/storage";
 import { revalidatePath } from "next/cache";
 
@@ -22,6 +23,7 @@ export type CarDocRecord = {
 
 export async function getTeacherDocs(giaoVienId: number): Promise<TeacherDocRecord[]> {
   try {
+    await requireModulePermission(["giao_vien", "dao_tao_khoa"]);
     const pool = await getDbConnection('dp_system');
     const result = await pool.request()
       .input('giaoVienId', giaoVienId)
@@ -40,6 +42,7 @@ export async function getTeacherDocs(giaoVienId: number): Promise<TeacherDocReco
 
 export async function getCarDocs(phuongTienId: number): Promise<CarDocRecord[]> {
   try {
+    await requireModulePermission(["phuong_tien", "dao_tao_khoa"]);
     const pool = await getDbConnection('dp_system');
     const result = await pool.request()
       .input('phuongTienId', phuongTienId)
@@ -58,6 +61,7 @@ export async function getCarDocs(phuongTienId: number): Promise<CarDocRecord[]> 
 
 export async function saveTeacherDoc(giaoVienId: number, loaiHoSo: string, fileUrl: string) {
   try {
+    await requireModulePermission("giao_vien");
     const pool = await getDbConnection('dp_system');
     await pool.request()
       .input('giaoVienId', giaoVienId)
@@ -77,6 +81,7 @@ export async function saveTeacherDoc(giaoVienId: number, loaiHoSo: string, fileU
 
 export async function deleteTeacherDoc(id: number) {
   try {
+    await requireModulePermission("giao_vien");
     const pool = await getDbConnection('dp_system');
     const existing = await pool
       .request()
@@ -108,6 +113,7 @@ export async function deleteTeacherDoc(id: number) {
 
 export async function saveCarDoc(phuongTienId: number, loaiHoSo: string, fileUrl: string) {
   try {
+    await requireModulePermission("phuong_tien");
     const pool = await getDbConnection('dp_system');
     await pool.request()
       .input('phuongTienId', phuongTienId)
@@ -127,6 +133,7 @@ export async function saveCarDoc(phuongTienId: number, loaiHoSo: string, fileUrl
 
 export async function deleteCarDoc(id: number) {
   try {
+    await requireModulePermission("phuong_tien");
     const pool = await getDbConnection('dp_system');
     const existing = await pool
       .request()

@@ -35,6 +35,41 @@ export function isMotoGraduationClass(
   );
 }
 
+/**
+ * Kiểm tra hồ sơ / khóa có thuộc Trung tâm Tiến Thành (hoặc đơn vị ngoài Đại Phát) hay không.
+ * Quy tắc nghiệp vụ: Thi Tốt nghiệp & Check-in Tốt nghiệp CHỈ áp dụng cho học viên Ô tô của Đại Phát.
+ */
+export function isTienThanhGraduationCenter(
+  rawSchool?: string | null,
+  rawKhoa?: string | null
+): boolean {
+  const s = String(rawSchool || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .trim()
+    .toLowerCase();
+  if (s && (s.includes("tien thanh") || s === "tt" || s.includes("tt gdnn tien thanh"))) {
+    return true;
+  }
+  const k = String(rawKhoa || "").trim().toUpperCase();
+  if (k.startsWith("79162")) {
+    return true;
+  }
+  return false;
+}
+
+export function isDaiPhatOtoGraduationStudent(params: {
+  hang?: string | null;
+  khoa?: string | null;
+  school?: string | null;
+}): boolean {
+  if (isMotoGraduationClass(params.hang, params.khoa)) return false;
+  if (isTienThanhGraduationCenter(params.school, params.khoa)) return false;
+  return true;
+}
+
 export function parseFlexibleGradDate(dateStr?: string | null): Date | null {
   if (!dateStr) return null;
   const clean = String(dateStr).trim().split(/[T\s]/)[0];

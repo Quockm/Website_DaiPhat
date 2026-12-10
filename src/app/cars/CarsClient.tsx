@@ -24,6 +24,7 @@ type Props = {
     validCount?: number;
   };
   initialCenter: string;
+  initialStatus?: string;
 };
 
 function getStatus(dateStr: string | null) {
@@ -46,7 +47,7 @@ function getStatus(dateStr: string | null) {
   return "normal";
 }
 
-export default function CarsClient({ initialCars, initialTotal, initialPages, initialStats, initialCenter }: Props) {
+export default function CarsClient({ initialCars, initialTotal, initialPages, initialStats, initialCenter, initialStatus = "all" }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [cars, setCars] = useState<CarData[]>(initialCars);
@@ -61,7 +62,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
   const [teachersList, setTeachersList] = useState<{Id: number, HoTen: string}[]>([]);
   useEffect(() => { getTeachers(1, 1000).then(res => setTeachersList(res.data.map(t => ({Id: t.Id, HoTen: t.HoTen})))); }, []);
   const [category, setCategory] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(initialStatus || "all");
   const [loading, setLoading] = useState(false);
   
   // Edit State

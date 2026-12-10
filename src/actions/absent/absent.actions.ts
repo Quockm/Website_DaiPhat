@@ -1,7 +1,7 @@
 "use server";
 
 import { getDbConnection } from "@/lib/db";
-import { requireRoles } from "@/lib/auth";
+import { requireModulePermission } from "@/lib/auth";
 import sql from "mssql";
 import { revalidatePath } from "next/cache";
 import { toDmySlash, toIsoYmd } from "@/lib/date-utils";
@@ -19,7 +19,7 @@ function safeStr(val: any, maxLen: number): string {
 
 export async function getAbsentRecords(type: "TN" | "SH", search: string = "") {
   try {
-    await requireRoles(["Admin", "Đào tạo", "Khảo thí", "Lưu trữ", "Kế toán"]);
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     let query = `SELECT * FROM absent_records_inventory WHERE type = @type`;
 
@@ -45,7 +45,7 @@ export async function getAbsentRecords(type: "TN" | "SH", search: string = "") {
 
 export async function addAbsentRecord(data: any) {
   try {
-    await requireRoles(["Admin", "Đào tạo", "Khảo thí", "Lưu trữ", "Kế toán"]);
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     const req = pool.request();
 
@@ -94,6 +94,7 @@ export async function bulkCheckoutAbsentRecords(
     return { success: false, error: "Chưa chọn hồ sơ nào để xuất kho" };
   }
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     const targetSlash = target_exam_date ? safeStr(toDmySlash(target_exam_date), 20) : "";
     const targetIso = target_exam_date ? toIsoYmd(target_exam_date) : "";
@@ -234,6 +235,7 @@ export async function bulkAssignStorageLocation(ids: number[], storage_location:
     return { success: false, error: "Chưa chọn hồ sơ nào" };
   }
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     const loc = safeStr(storage_location, 255);
     for (const id of ids) {
@@ -259,6 +261,7 @@ export async function bulkAssignStorageLocation(ids: number[], storage_location:
 
 export async function returnAbsentRecord(id: number, storage_location: string) {
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     const req = pool.request();
 
@@ -292,6 +295,7 @@ export async function bulkDeleteAbsentRecords(ids: number[]) {
     return { success: false, error: "Chưa chọn hồ sơ để xóa" };
   }
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     for (const id of ids) {
       await pool
@@ -309,6 +313,7 @@ export async function bulkDeleteAbsentRecords(ids: number[]) {
 
 export async function updateAbsentRecordLocation(id: number, storage_location: string) {
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     await pool
       .request()
@@ -330,6 +335,7 @@ export async function updateAbsentRecordLocation(id: number, storage_location: s
 
 export async function updateAbsentRecord(id: number, data: any) {
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     const req = pool.request();
 
@@ -368,6 +374,7 @@ export async function updateAbsentRecord(id: number, data: any) {
 
 export async function searchStudentsByCCCD(queryStr: string, type?: "TN" | "SH") {
   try {
+    await requireModulePermission(["vang_rot", "tot_nghiep", "sat_hach", "cap_bang"]);
     const cleanQuery = queryStr ? queryStr.trim() : "";
     if (cleanQuery.length < 2) return { success: true, data: [] };
 
@@ -448,6 +455,7 @@ function summarizeShFailureReason(row: any): string {
  */
 export async function previewExamFailuresForSync(type: "TN" | "SH") {
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
 
     const existingRes = await pool
@@ -562,6 +570,7 @@ export async function syncExamFailuresToInventory(
     return { success: false, error: "Không có hồ sơ nào được chọn" };
   }
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     let inserted = 0;
 
@@ -614,6 +623,7 @@ export async function importAbsentRecordsBatch(
     return { success: false, error: "File Excel không có dòng dữ liệu hợp lệ" };
   }
   try {
+    await requireModulePermission("vang_rot");
     const pool = await getDbConnection("DP_SH_System");
     let count = 0;
     for (const r of rows) {

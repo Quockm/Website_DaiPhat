@@ -9,6 +9,7 @@ import { requireModulePermission } from "@/lib/auth";
 import { toDmyDash } from "@/lib/date-utils";
 import {
   DECISION_TEMPLATES,
+  REQUIRED_DECISION_COUNT,
   type CourseChecklistInput,
   type CourseRecordsRow,
 } from "@/lib/course-records-types";
@@ -288,11 +289,15 @@ export async function getCourseRecordsTrackingData(): Promise<CourseRecordsRow[]
       if (found) matchedDecisionIds.push(tpl.id);
     }
 
-    const decisionsCount = Math.max(
-      matchedDecisionIds.length,
-      Math.min(12, uploadedFileNames.length)
+    const requiredMatchedCount = DECISION_TEMPLATES.filter(
+      (t) => !t.optional && matchedDecisionIds.includes(t.id)
+    ).length;
+    const decisionsCount = Math.min(
+      REQUIRED_DECISION_COUNT,
+      Math.max(requiredMatchedCount, uploadedFileNames.length)
     );
     const hasBaoCaoMoKhoaFile = matchedDecisionIds.includes("Bao_Cao_Mo_Khoa");
+    const hasBc1FileUploaded = matchedDecisionIds.includes("BC1_Ho_So_Khoa");
 
     // 2. Quét bộ Giáo án ZIP trên ổ lưu trữ
     const zipPath = path.join(
@@ -308,7 +313,7 @@ export async function getCourseRecordsTrackingData(): Promise<CourseRecordsRow[]
     // 3. Đọc dữ liệu xác nhận thủ công từ App_Course_Records_Checklist
     const ck = checklistMap.get(maKhoa);
     const checklist = {
-      hasBC1: Boolean(ck?.HasBC1),
+      hasBC1: Boolean(ck?.HasBC1) || hasBc1FileUploaded,
       hasBC2: Boolean(ck?.HasBC2),
       quyetDinhVerified: Boolean(ck?.QuyetDinhVerified),
       giaoAnVerified: Boolean(ck?.GiaoAnVerified),
@@ -326,7 +331,8 @@ export async function getCourseRecordsTrackingData(): Promise<CourseRecordsRow[]
     };
 
     // 4. Đánh giá hoàn thành 6 nhóm hồ sơ - sổ sách cốt lõi của Khóa đào tạo
-    const decisionsDone = decisionsCount >= 12 || checklist.quyetDinhVerified;
+    const decisionsDone =
+      decisionsCount >= REQUIRED_DECISION_COUNT || checklist.quyetDinhVerified;
 
     const reportsDoneCount =
       (hasBaoCaoMoKhoaFile || checklist.quyetDinhVerified ? 1 : 0) +
@@ -366,7 +372,7 @@ export async function getCourseRecordsTrackingData(): Promise<CourseRecordsRow[]
 
     const missingItems: string[] = [];
     if (!decisionsDone) {
-      missingItems.push(`Quyết định (${decisionsCount}/12)`);
+      missingItems.push(`Quyết định & BC1 (${decisionsCount}/${REQUIRED_DECISION_COUNT})`);
     }
     if (!reportsDone) {
       const missingBc: string[] = [];

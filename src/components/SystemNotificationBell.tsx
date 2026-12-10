@@ -12,6 +12,8 @@ import {
   Pin,
   CheckCheck,
   AlertTriangle,
+  Clock,
+  ShieldAlert,
   Sparkles,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
@@ -148,7 +150,7 @@ export default function SystemNotificationBell({
   const { toast } = useToast();
 
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"all" | "expiry" | "events">("all");
+  const [tab, setTab] = useState<"all" | "expired" | "expiring" | "pending" | "events">("all");
   const [prefs, setPrefs] = useState<PushSettingsPrefs>(DEFAULT_PREFS);
   const [rawPinned, setRawPinned] = useState<SystemNotificationItem[]>([]);
   const [rawEvents, setRawEvents] = useState<SystemNotificationItem[]>([]);
@@ -192,26 +194,53 @@ export default function SystemNotificationBell({
         initializedRef.current = true;
         lastEventIdRef.current = latestId;
 
-        // Nhắc 1 lần khi mở phiên làm việc nếu có Xe hoặc Giáo viên sắp hết hạn / quá hạn
-        const activeCarAlerts = currentPrefs.carExpiry
-          ? pList.filter((i) => i.category === "car_expiry").length
+        // Nhắc 1 lần khi mở phiên làm việc nếu có Xe hoặc Giáo viên sắp hết hạn / quá hạn (tách riêng 2 nhóm)
+        const expCars = currentPrefs.carExpiry
+          ? pList.filter((i) => i.category === "car_expiry" && i.severity === "expired").length
           : 0;
-        const activeTeacherAlerts = currentPrefs.teacherExpiry
-          ? pList.filter((i) => i.category === "teacher_expiry").length
+        const warnCars = currentPrefs.carExpiry
+          ? pList.filter((i) => i.category === "car_expiry" && i.severity !== "expired").length
+          : 0;
+        const expTeachers = currentPrefs.teacherExpiry
+          ? pList.filter((i) => i.category === "teacher_expiry" && i.severity === "expired").length
+          : 0;
+        const warnTeachers = currentPrefs.teacherExpiry
+          ? pList.filter((i) => i.category === "teacher_expiry" && i.severity !== "expired").length
           : 0;
 
-        if (activeCarAlerts > 0 || activeTeacherAlerts > 0) {
-          const sessionKey = `dp_expiry_toast_shown_${activeCarAlerts}_${activeTeacherAlerts}`;
+        const totalExp = expCars + expTeachers;
+        const totalWarn = warnCars + warnTeachers;
+
+        if (totalExp > 0 || totalWarn > 0) {
+          const sessionKey = `dp_expiry_toast_v2_${expCars}_${warnCars}_${expTeachers}_${warnTeachers}`;
           if (!sessionStorage.getItem(sessionKey)) {
             sessionStorage.setItem(sessionKey, "1");
-            const parts: string[] = [];
-            if (activeCarAlerts > 0) parts.push(`${activeCarAlerts} xe`);
-            if (activeTeacherAlerts > 0) parts.push(`${activeTeacherAlerts} giáo viên`);
+
+            const title =
+              totalExp > 0 && totalWarn > 0
+                ? `Cảnh báo hạn: ${totalExp} đã quá hạn • ${totalWarn} sắp hết hạn`
+                : totalExp > 0
+                  ? `Cảnh báo hạn: ${totalExp} mục đã quá hạn`
+                  : `Cảnh báo hạn: ${totalWarn} mục sắp hết hạn`;
+
+            const descParts: string[] = [];
+            if (totalExp > 0) {
+              const sub: string[] = [];
+              if (expCars > 0) sub.push(`${expCars} xe`);
+              if (expTeachers > 0) sub.push(`${expTeachers} GV`);
+              descParts.push(`Đã quá hạn: ${sub.join(", ")}`);
+            }
+            if (totalWarn > 0) {
+              const sub: string[] = [];
+              if (warnCars > 0) sub.push(`${warnCars} xe`);
+              if (warnTeachers > 0) sub.push(`${warnTeachers} GV`);
+              descParts.push(`Sắp hết hạn: ${sub.join(", ")}`);
+            }
+
             toast({
-              type: "warning",
-              title: `Cảnh báo hạn: ${parts.join(" & ")} cần kiểm tra`,
-              description:
-                "Thông báo được lưu cố định tại chuông góc phải cho đến khi cập nhật hạn mới.",
+              type: totalExp > 0 ? "error" : "warning",
+              title,
+              description: `${descParts.join(" • ")}. Bấm chuông góc phải để xem chi tiết.`,
               durationMs: 6500,
             });
           }
@@ -279,6 +308,51 @@ export default function SystemNotificationBell({
     [rawPinned, prefs]
   );
 
+  const expiredItems = useMemo(
+    () =>
+      pinnedItems.filter(
+        (i) =>
+          (i.category === "car_expiry" || i.category === "teacher_expiry") &&
+          i.severity === "expired"
+      ),
+    [pinnedItems]
+  );
+
+  const expiringSoonItems = useMemo(
+    () =>
+      pinnedItems.filter(
+        (i) =>
+          (i.category === "car_expiry" || i.category === "teacher_expiry") &&
+          i.severity !== "expired"
+      ),
+    [pinnedItems]
+  );
+
+  const pendingItems = useMemo(
+    () =>
+      pinnedItems.filter(
+        (i) => i.category !== "car_expiry" && i.category !== "teacher_expiry"
+      ),
+    [pinnedItems]
+  );
+
+  const expiredCarCount = useMemo(
+    () => expiredItems.filter((i) => i.category === "car_expiry").length,
+    [expiredItems]
+  );
+  const expiredTeacherCount = useMemo(
+    () => expiredItems.filter((i) => i.category === "teacher_expiry").length,
+    [expiredItems]
+  );
+  const expiringCarCount = useMemo(
+    () => expiringSoonItems.filter((i) => i.category === "car_expiry").length,
+    [expiringSoonItems]
+  );
+  const expiringTeacherCount = useMemo(
+    () => expiringSoonItems.filter((i) => i.category === "teacher_expiry").length,
+    [expiringSoonItems]
+  );
+
   const eventItems = useMemo(
     () => rawEvents.filter((i) => isCategoryEnabledByPrefs(i.category, prefs)),
     [rawEvents, prefs]
@@ -292,8 +366,11 @@ export default function SystemNotificationBell({
     [eventItems]
   );
 
-  const badgeCount = pinnedItems.length + unreadEventIds.length;
-  const hasExpired = pinnedItems.some((p) => p.severity === "expired");
+  const expiredCount = expiredItems.length;
+  const expiringSoonCount = expiringSoonItems.length;
+  const otherAlertCount = pendingItems.length + unreadEventIds.length;
+  const badgeCount = expiredCount + expiringSoonCount + otherAlertCount;
+  const hasExpired = expiredCount > 0;
 
   const handleClickItem = async (item: SystemNotificationItem) => {
     setOpen(false);
@@ -330,8 +407,33 @@ export default function SystemNotificationBell({
 
   if (!enabled) return null;
 
-  const showPinned = tab === "all" || tab === "expiry";
-  const showEvents = tab === "all" || tab === "events";
+  const visibleExpired = tab === "all" || tab === "expired" ? expiredItems : [];
+  const visibleExpiring = tab === "all" || tab === "expiring" ? expiringSoonItems : [];
+  const visiblePending = tab === "all" || tab === "pending" ? pendingItems : [];
+  const visibleEvents = tab === "all" || tab === "events" ? eventItems : [];
+  const hasVisibleItems =
+    visibleExpired.length > 0 ||
+    visibleExpiring.length > 0 ||
+    visiblePending.length > 0 ||
+    visibleEvents.length > 0;
+
+  const tooltipSummary = (() => {
+    if (badgeCount === 0) return "Thông báo hệ thống";
+    const parts: string[] = [];
+    if (expiredCount > 0) {
+      parts.push(`Đã quá hạn: ${expiredCount} (Xe: ${expiredCarCount}, GV: ${expiredTeacherCount})`);
+    }
+    if (expiringSoonCount > 0) {
+      parts.push(`Sắp hết hạn: ${expiringSoonCount} (Xe: ${expiringCarCount}, GV: ${expiringTeacherCount})`);
+    }
+    if (pendingItems.length > 0) {
+      parts.push(`Chờ duyệt/cấp quyền: ${pendingItems.length}`);
+    }
+    if (unreadEventIds.length > 0) {
+      parts.push(`Sự kiện mới: ${unreadEventIds.length}`);
+    }
+    return parts.join(" • ");
+  })();
 
   return (
     <div ref={dropdownRef} className="relative">
@@ -341,51 +443,79 @@ export default function SystemNotificationBell({
           setOpen((v) => !v);
           if (!open) fetchNotifications();
         }}
-        className={`relative inline-flex items-center justify-center h-8 w-8 sm:w-auto sm:px-2.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer gap-1.5 ${
+        className={`relative inline-flex items-center justify-center h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer gap-1.5 ${
           badgeCount > 0
             ? hasExpired
-              ? "border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
-              : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-            : "border-slate-200/90 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900"
+              ? "px-2 border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100"
+              : expiringSoonCount > 0
+                ? "px-2 border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                : "px-2 border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"
+            : "w-8 sm:w-auto sm:px-2.5 border-slate-200/90 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900"
         }`}
-        title={
-          badgeCount > 0
-            ? `Có ${pinnedItems.length} cảnh báo hạn/chờ duyệt và ${unreadEventIds.length} thông báo mới`
-            : "Thông báo hệ thống"
-        }
+        title={tooltipSummary}
       >
         <Bell
           className={`w-4 h-4 shrink-0 ${
             badgeCount > 0
               ? hasExpired
                 ? "text-rose-600"
-                : "text-amber-600"
+                : expiringSoonCount > 0
+                  ? "text-amber-600"
+                  : "text-indigo-600"
               : "text-slate-400"
           }`}
         />
-        {badgeCount > 0 && (
+        {expiredCount > 0 && (
           <span
-            className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-white text-[10.5px] font-extrabold leading-none ${
-              hasExpired ? "bg-rose-600" : "bg-amber-600"
-            }`}
+            className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 rounded-full bg-rose-600 text-white text-[10.5px] font-extrabold leading-none tabular-nums"
+            title={`Đã quá hạn: ${expiredCount} (Xe: ${expiredCarCount}, GV: ${expiredTeacherCount})`}
           >
-            {badgeCount > 99 ? "99+" : badgeCount}
+            <span className="hidden md:inline font-semibold mr-1">Quá hạn</span>
+            <span>{expiredCount > 99 ? "99+" : expiredCount}</span>
+          </span>
+        )}
+        {expiringSoonCount > 0 && (
+          <span
+            className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 rounded-full bg-amber-500 text-white text-[10.5px] font-extrabold leading-none tabular-nums"
+            title={`Sắp hết hạn: ${expiringSoonCount} (Xe: ${expiringCarCount}, GV: ${expiringTeacherCount})`}
+          >
+            <span className="hidden md:inline font-semibold mr-1">Sắp hết hạn</span>
+            <span>{expiringSoonCount > 99 ? "99+" : expiringSoonCount}</span>
+          </span>
+        )}
+        {otherAlertCount > 0 && (
+          <span
+            className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 rounded-full bg-indigo-600 text-white text-[10.5px] font-extrabold leading-none tabular-nums"
+            title={`Chờ duyệt / sự kiện mới: ${otherAlertCount}`}
+          >
+            <span className="hidden xl:inline font-semibold mr-1">Mới</span>
+            <span>{otherAlertCount > 99 ? "99+" : otherAlertCount}</span>
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] sm:w-[420px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] z-50 overflow-hidden">
+        <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] sm:w-[460px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] z-50 overflow-hidden">
           {/* Header */}
           <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
               <Bell className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="text-xs sm:text-sm font-bold truncate">
+              <span className="text-xs sm:text-sm font-bold truncate mr-1">
                 Thông báo Hệ thống
               </span>
-              {badgeCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10.5px] font-extrabold">
-                  {badgeCount}
+              {expiredCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10.5px] font-extrabold tabular-nums">
+                  Quá hạn {expiredCount}
+                </span>
+              )}
+              {expiringSoonCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10.5px] font-extrabold tabular-nums">
+                  Sắp hết {expiringSoonCount}
+                </span>
+              )}
+              {otherAlertCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-indigo-500 text-white text-[10.5px] font-extrabold tabular-nums">
+                  Khác {otherAlertCount}
                 </span>
               )}
             </div>
@@ -404,12 +534,71 @@ export default function SystemNotificationBell({
             )}
           </div>
 
+          {/* Tóm tắt tách biệt 2 nhóm: Đã quá hạn & Sắp hết hạn */}
+          {(expiredCount > 0 || expiringSoonCount > 0) && (
+            <div className="px-3 pt-2.5 pb-1 bg-slate-50 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setTab(tab === "expired" ? "all" : "expired")}
+                className={`text-left px-3 py-2 rounded-xl border transition-all cursor-pointer ${
+                  tab === "expired"
+                    ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                    : "bg-rose-50/80 border-rose-200/90 text-rose-900 hover:bg-rose-100/70"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-bold inline-flex items-center gap-1">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    Đã quá hạn
+                  </span>
+                  <span className="text-base font-black tabular-nums leading-none">
+                    {expiredCount}
+                  </span>
+                </div>
+                <p
+                  className={`text-[10.5px] mt-1 tabular-nums ${
+                    tab === "expired" ? "text-rose-100" : "text-rose-700/90"
+                  }`}
+                >
+                  Xe: <b>{expiredCarCount}</b> • GV: <b>{expiredTeacherCount}</b>
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTab(tab === "expiring" ? "all" : "expiring")}
+                className={`text-left px-3 py-2 rounded-xl border transition-all cursor-pointer ${
+                  tab === "expiring"
+                    ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                    : "bg-amber-50/80 border-amber-200/90 text-amber-950 hover:bg-amber-100/70"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-bold inline-flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    Sắp hết hạn
+                  </span>
+                  <span className="text-base font-black tabular-nums leading-none">
+                    {expiringSoonCount}
+                  </span>
+                </div>
+                <p
+                  className={`text-[10.5px] mt-1 tabular-nums ${
+                    tab === "expiring" ? "text-amber-100" : "text-amber-800/90"
+                  }`}
+                >
+                  Xe: <b>{expiringCarCount}</b> • GV: <b>{expiringTeacherCount}</b>
+                </p>
+              </button>
+            </div>
+          )}
+
           {/* Bộ lọc nhanh */}
-          <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center gap-1.5 text-xs">
+          <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center gap-1.5 text-xs">
             <button
               type="button"
               onClick={() => setTab("all")}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer tabular-nums ${
                 tab === "all"
                   ? "bg-slate-900 text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -419,20 +608,46 @@ export default function SystemNotificationBell({
             </button>
             <button
               type="button"
-              onClick={() => setTab("expiry")}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer flex items-center gap-1 ${
-                tab === "expiry"
-                  ? "bg-amber-600 text-white"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+              onClick={() => setTab("expired")}
+              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
+                tab === "expired"
+                  ? "bg-rose-600 text-white"
+                  : "bg-white border border-rose-200 text-rose-700 hover:bg-rose-50"
               }`}
             >
-              <Pin className="w-3 h-3" />
-              <span>Hạn Xe/GV &amp; Duyệt ({pinnedItems.length})</span>
+              <ShieldAlert className="w-3 h-3" />
+              <span>Quá hạn ({expiredCount})</span>
             </button>
             <button
               type="button"
+              onClick={() => setTab("expiring")}
+              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
+                tab === "expiring"
+                  ? "bg-amber-600 text-white"
+                  : "bg-white border border-amber-200 text-amber-800 hover:bg-amber-50"
+              }`}
+            >
+              <Clock className="w-3 h-3" />
+              <span>Sắp hết hạn ({expiringSoonCount})</span>
+            </button>
+            {pendingItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTab("pending")}
+                className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
+                  tab === "pending"
+                    ? "bg-sky-600 text-white"
+                    : "bg-white border border-sky-200 text-sky-700 hover:bg-sky-50"
+                }`}
+              >
+                <Pin className="w-3 h-3" />
+                <span>Chờ duyệt ({pendingItems.length})</span>
+              </button>
+            )}
+            <button
+              type="button"
               onClick={() => setTab("events")}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer tabular-nums ${
                 tab === "events"
                   ? "bg-indigo-600 text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -456,45 +671,44 @@ export default function SystemNotificationBell({
                   Mọi cảnh báo hạn Xe, Giáo viên, khóa mới và lịch thi sẽ tự động hiện tại đây.
                 </p>
               </div>
+            ) : !hasVisibleItems ? (
+              <div className="py-10 px-4 text-center space-y-1">
+                <p className="text-xs sm:text-sm font-bold text-slate-700">
+                  Không có mục nào trong nhóm này
+                </p>
+                <p className="text-xs text-slate-400">
+                  Chọn thẻ lọc khác hoặc bấm &ldquo;Tất cả&rdquo; để xem toàn bộ thông báo.
+                </p>
+              </div>
             ) : (
               <>
-                {/* NHÓM 1: CẢNH BÁO CỐ ĐỊNH (XE & GV SẮP HẾT HẠN / KHÓA CHỜ DUYỆT) */}
-                {showPinned && pinnedItems.length > 0 && (
-                  <div className="bg-amber-50/35 divide-y divide-amber-100/80">
-                    <div className="px-3.5 py-1.5 bg-amber-100/60 text-[10.5px] font-extrabold uppercase tracking-wider text-amber-900 flex items-center justify-between">
+                {/* NHÓM 1: ĐÃ QUÁ HẠN */}
+                {visibleExpired.length > 0 && (
+                  <div className="bg-rose-50/40 divide-y divide-rose-100/80">
+                    <div className="px-3.5 py-1.5 bg-rose-100/80 text-[10.5px] font-extrabold uppercase tracking-wider text-rose-900 flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3 text-amber-700" />
-                        Ghim cố định — Chỉ tắt khi cập nhật hạn mới / duyệt xong
+                        <ShieldAlert className="w-3 h-3 text-rose-700" />
+                        Đã quá hạn — Cần gia hạn / cập nhật ngay
                       </span>
-                      <span>{pinnedItems.length}</span>
+                      <span className="tabular-nums">
+                        Xe: {expiredCarCount} • GV: {expiredTeacherCount}
+                      </span>
                     </div>
 
-                    {pinnedItems.map((item) => (
+                    {visibleExpired.map((item) => (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => handleClickItem(item)}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-amber-50/90 transition-colors flex items-start gap-3 cursor-pointer"
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-rose-50/90 transition-colors flex items-start gap-3 cursor-pointer"
                       >
                         {renderCategoryIcon(item.category, item.severity)}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`text-xs font-extrabold truncate ${
-                                item.severity === "expired"
-                                  ? "text-rose-700"
-                                  : "text-slate-900"
-                              }`}
-                            >
+                            <span className="text-xs font-extrabold truncate text-rose-700">
                               {item.title}
                             </span>
-                            <span
-                              className={`px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 ${
-                                item.severity === "expired"
-                                  ? "bg-rose-100 text-rose-700 border border-rose-200"
-                                  : "bg-amber-100 text-amber-800 border border-amber-200"
-                              }`}
-                            >
+                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 bg-rose-100 text-rose-700 border border-rose-200">
                               {item.createdAtDisplay}
                             </span>
                           </div>
@@ -507,15 +721,91 @@ export default function SystemNotificationBell({
                   </div>
                 )}
 
-                {/* NHÓM 2: THÔNG BÁO SỰ KIỆN PHÁT SINH */}
-                {showEvents && eventItems.length > 0 && (
+                {/* NHÓM 2: SẮP HẾT HẠN */}
+                {visibleExpiring.length > 0 && (
+                  <div className="bg-amber-50/35 divide-y divide-amber-100/80">
+                    <div className="px-3.5 py-1.5 bg-amber-100/70 text-[10.5px] font-extrabold uppercase tracking-wider text-amber-900 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-amber-700" />
+                        Sắp hết hạn — Chuẩn bị gia hạn
+                      </span>
+                      <span className="tabular-nums">
+                        Xe: {expiringCarCount} • GV: {expiringTeacherCount}
+                      </span>
+                    </div>
+
+                    {visibleExpiring.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleClickItem(item)}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-amber-50/90 transition-colors flex items-start gap-3 cursor-pointer"
+                      >
+                        {renderCategoryIcon(item.category, item.severity)}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold truncate text-slate-900">
+                              {item.title}
+                            </span>
+                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 bg-amber-100 text-amber-800 border border-amber-200">
+                              {item.createdAtDisplay}
+                            </span>
+                          </div>
+                          <p className="text-[11.5px] text-slate-600 mt-0.5 leading-snug">
+                            {item.message}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* NHÓM 3: CHỜ DUYỆT / CẤP QUYỀN */}
+                {visiblePending.length > 0 && (
+                  <div className="bg-sky-50/35 divide-y divide-sky-100/80">
+                    <div className="px-3.5 py-1.5 bg-sky-100/70 text-[10.5px] font-extrabold uppercase tracking-wider text-sky-900 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3 text-sky-700" />
+                        Đang chờ xét duyệt / cấp quyền
+                      </span>
+                      <span className="tabular-nums">{visiblePending.length}</span>
+                    </div>
+
+                    {visiblePending.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleClickItem(item)}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-sky-50/80 transition-colors flex items-start gap-3 cursor-pointer"
+                      >
+                        {renderCategoryIcon(item.category, item.severity)}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold truncate text-slate-900">
+                              {item.title}
+                            </span>
+                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold shrink-0 bg-sky-100 text-sky-800 border border-sky-200">
+                              {item.createdAtDisplay}
+                            </span>
+                          </div>
+                          <p className="text-[11.5px] text-slate-600 mt-0.5 leading-snug">
+                            {item.message}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* NHÓM 4: THÔNG BÁO SỰ KIỆN PHÁT SINH */}
+                {visibleEvents.length > 0 && (
                   <div className="divide-y divide-slate-100">
-                    {showPinned && pinnedItems.length > 0 && (
+                    {tab === "all" && (visibleExpired.length > 0 || visibleExpiring.length > 0 || visiblePending.length > 0) && (
                       <div className="px-3.5 py-1.5 bg-slate-100/80 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-600">
                         Hoạt động &amp; Lịch mới gần đây
                       </div>
                     )}
-                    {eventItems.map((item) => (
+                    {visibleEvents.map((item) => (
                       <button
                         key={item.id}
                         type="button"

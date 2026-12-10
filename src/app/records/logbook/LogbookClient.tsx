@@ -336,7 +336,7 @@ export default function LogbookClient({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredOverview.map((c) => {
-                  const qdDone = c.decisionsCount >= 12;
+                  const qdDone = c.decisionsCount >= 5;
                   const hdDone = c.siSo > 0 && c.contractsPrinted >= c.siSo;
                   const lpHref = c.isMoto
                     ? `/lesson-plans/moto?course=${encodeURIComponent(c.maKhoa)}`
@@ -373,7 +373,7 @@ export default function LogbookClient({
                           }`}
                         >
                           {qdDone && <CheckCircle2 className="w-3 h-3" />}
-                          {c.decisionsCount}/12 file
+                          {Math.min(5, c.decisionsCount)}/5 file
                         </span>
                       </td>
 

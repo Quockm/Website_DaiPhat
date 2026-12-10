@@ -3,7 +3,7 @@
 import { hasPermission, type RbacMatrixMap } from "@/lib/permissions";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import logoImage from "../../public/logodp.png";
 import { openCommandPalette } from "./CommandPalette";
@@ -18,7 +18,7 @@ import {
   Briefcase,
   Library,
   ChevronRight,
-  MessageSquare,
+  ChevronDown,
   MessagesSquare,
   Bot,
   BellRing,
@@ -29,6 +29,14 @@ import {
   ReceiptText,
   HardDrive,
   ClipboardCheck,
+  FolderArchive,
+  UserCheck,
+  FileSignature,
+  FileText,
+  Users,
+  Wallet,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from "lucide-react";
 
 type SubItem = {
@@ -36,6 +44,7 @@ type SubItem = {
   href: string;
   implemented?: boolean;
   exactMatchOnly?: boolean;
+  matchPrefixes?: string[];
 };
 
 type NavItem = {
@@ -46,188 +55,347 @@ type NavItem = {
   subItems?: SubItem[];
 };
 
+const ALWAYS_OPEN_SECTION = "Bàn làm việc chung";
+const COLLAPSED_STORAGE_KEY = "daiphat_sidebar_collapsed_depts_v1";
+
 const navItems: NavItem[] = [
-  { name: "Tổng quan", section: "Bàn làm việc", href: "/", icon: LayoutDashboard },
-  { name: "Lịch biểu", section: "Bàn làm việc", href: "/calendar", icon: CalendarDays },
+  // ================= 0. BÀN LÀM VIỆC CHUNG (DÙNG CHUNG MỌI PHÒNG BAN) =================
+  {
+    name: "Tổng quan",
+    section: ALWAYS_OPEN_SECTION,
+    href: "/",
+    icon: LayoutDashboard,
+  },
+  {
+    name: "Lịch biểu",
+    section: ALWAYS_OPEN_SECTION,
+    href: "/calendar",
+    icon: CalendarDays,
+  },
+  {
+    name: "Tra cứu Học viên",
+    section: ALWAYS_OPEN_SECTION,
+    href: "/students",
+    icon: Users,
+  },
+
+  // ================= 1. TUYỂN SINH & SÂN TẬP =================
   {
     name: "Tuyển sinh",
-    section: "Tuyển sinh & Đào tạo",
+    section: "Tuyển sinh & Sân tập",
     icon: UserPlus,
     subItems: [
-      { name: "Hàng Chờ Tuyển Sinh", href: "/admissions/queue", implemented: true },
-      { name: "Tuyển sinh Moto", href: "/admissions/moto", implemented: true },
-      { name: "Tuyển sinh Oto", href: "/admissions/oto", implemented: true },
-      { name: "Danh sách Tuyển Sinh", href: "/admissions/students", implemented: true },
-      { name: "Danh sách đã tạo", href: "/admissions/list", implemented: true },
+      { name: "Hàng chờ Tuyển sinh", href: "/admissions/queue", implemented: true },
+      { name: "Tuyển sinh Mô tô", href: "/admissions/moto", implemented: true },
+      { name: "Tuyển sinh Ô tô", href: "/admissions/oto", implemented: true },
+      { name: "Danh sách Tuyển sinh", href: "/admissions/students", implemented: true },
+      { name: "Đợt TS đã tạo", href: "/admissions/list", implemented: true },
     ],
   },
   {
-    name: "Đào tạo",
-    section: "Tuyển sinh & Đào tạo",
-    icon: GraduationCap,
-    subItems: [
-      { name: "Tạo khóa", href: "/courses/create", implemented: true },
-      { name: "Danh Sách Chờ Duyệt", href: "/courses/approval", implemented: true },
-      { name: "Tiến độ đào tạo", href: "/courses", implemented: true },
-      { name: "Phân công Xe & GV", href: "/allocations", implemented: true },
-      { name: "Theo dõi HV", href: "/students", implemented: true },
-      { name: "Tạo Thẻ Đào Tạo", href: "/courses/training-cards", implemented: true },
-    ],
+    name: "Hợp đồng Đào tạo",
+    section: "Tuyển sinh & Sân tập",
+    href: "/records/contracts",
+    icon: FileSignature,
   },
   {
-    name: "Theo dõi Sổ Sách",
-    section: "Tuyển sinh & Đào tạo",
-    href: "/courses/records-tracking",
-    icon: ClipboardCheck,
-  },
-  {
-    name: "Thuê xe",
-    section: "Tuyển sinh & Đào tạo",
+    name: "Điều phối Sân tập",
+    section: "Tuyển sinh & Sân tập",
     icon: KeyRound,
     subItems: [
-      { name: "Thuê xe tập sân", href: "/yard-practice", implemented: true },
-      { name: "Lịch tập xe & Sân thi", href: "/exams/testing/practice", implemented: true },
+      { name: "Thuê xe tập sân & QR", href: "/yard-practice", implemented: true },
+      { name: "Lịch tập & Sân sát hạch", href: "/exams/testing/practice", implemented: true },
+    ],
+  },
+
+  // ================= 2. PHÒNG ĐÀO TẠO =================
+  {
+    name: "Quản lý Khóa học",
+    section: "Phòng Đào tạo",
+    icon: GraduationCap,
+    subItems: [
+      { name: "Tạo khóa mới", href: "/courses/create", implemented: true },
+      { name: "Khóa chờ duyệt", href: "/courses/approval", implemented: true },
+      { name: "Tiến độ đào tạo", href: "/courses", implemented: true },
+      { name: "Phân công Xe & GV", href: "/allocations", implemented: true },
+      { name: "Tạo Thẻ Đào Tạo", href: "/courses/training-cards", implemented: true },
+      { name: "Tạo mã QR", href: "/courses/qr-generator", implemented: true },
     ],
   },
   {
+    name: "Đội ngũ Giáo viên",
+    section: "Phòng Đào tạo",
+    icon: Briefcase,
+    subItems: [
+      { name: "Danh sách Giáo viên", href: "/teachers", implemented: true, exactMatchOnly: true },
+      { name: "Bàn giao Giáo viên", href: "/teachers/handover", implemented: true },
+    ],
+  },
+  {
+    name: "Phương tiện & DAT",
+    section: "Phòng Đào tạo",
+    icon: Car,
+    subItems: [
+      { name: "Danh sách Phương tiện", href: "/cars", implemented: true, exactMatchOnly: true },
+      { name: "Thiết bị DAT", href: "/cars/dat", implemented: true },
+      { name: "Bàn giao Phương tiện", href: "/cars/handover", implemented: true },
+    ],
+  },
+  {
+    name: "Giáo án & Sổ lên lớp",
+    section: "Phòng Đào tạo",
+    icon: Library,
+    subItems: [
+      { name: "Giáo án Mô tô", href: "/lesson-plans/moto", implemented: true },
+      { name: "Giáo án Ô tô", href: "/lesson-plans/oto", implemented: true },
+      { name: "Sổ sách Đào tạo", href: "/records/logbook", implemented: true },
+    ],
+  },
+
+  // ================= 3. KHẢO THÍ & SÁT HẠCH =================
+  {
+    name: "Lịch thi & Kiểm tra xe",
+    section: "Khảo thí & Sát hạch",
+    icon: CalendarDays,
+    subItems: [
+      { name: "Lịch thi tổng hợp", href: "/exams/schedule", implemented: true },
+      { name: "Kiểm tra xe định kỳ", href: "/exams/car-inspection", implemented: true },
+    ],
+  },
+  {
+    name: "Tốt nghiệp (Ô tô)",
+    section: "Khảo thí & Sát hạch",
+    icon: GraduationCap,
+    subItems: [
+      {
+        name: "1. Upload & Xét điều kiện",
+        href: "/exams/graduation/upload",
+        implemented: true,
+        matchPrefixes: ["/exams/graduation/upload", "/exams/graduation/eligibility"],
+      },
+      {
+        name: "2. Biên bản & DS dự thi",
+        href: "/exams/graduation/minutes",
+        implemented: true,
+        matchPrefixes: ["/exams/graduation/minutes", "/exams/graduation/students"],
+      },
+      {
+        name: "3. Điểm thi & Thống kê TN",
+        href: "/exams/graduation/scores",
+        implemented: true,
+        matchPrefixes: ["/exams/graduation/scores", "/exams/graduation/stats"],
+      },
+    ],
+  },
+  {
+    name: "Checkin Tốt Nghiệp",
+    section: "Khảo thí & Sát hạch",
+    icon: ClipboardCheck,
+    subItems: [
+      {
+        name: "Máy Duyệt Hồ Sơ TN",
+        href: "/exams/graduation/checkin",
+        implemented: true,
+        exactMatchOnly: true,
+      },
+      {
+        name: "Máy Quét CCCD & In Bill",
+        href: "/exams/graduation/checkin/scanner",
+        implemented: true,
+      },
+    ],
+  },
+  {
+    name: "Checkin Sát Hạch",
+    section: "Khảo thí & Sát hạch",
+    icon: UserCheck,
+    subItems: [
+      { name: "Bàn Duyệt Check-in", href: "/exams/checkin", implemented: true, exactMatchOnly: true },
+      { name: "Trạm Quét Cổng (LT/TH)", href: "/exams/checkin/scanner", implemented: true },
+    ],
+  },
+  {
+    name: "Sát hạch & Cấp bằng",
+    section: "Khảo thí & Sát hạch",
+    icon: PencilLine,
+    subItems: [
+      {
+        name: "1. Xét ĐK & DS dự thi",
+        href: "/exams/testing/eligibility",
+        implemented: true,
+        matchPrefixes: ["/exams/testing/eligibility", "/exams/testing/students"],
+      },
+      { name: "2. Biên bản & Thẻ thi SH", href: "/exams/testing/minutes", implemented: true },
+      { name: "3. Nhật ký Check-in SH", href: "/exams/testing/supervision", implemented: true },
+      {
+        name: "4. Kết quả & Thống kê KQSH",
+        href: "/exams/testing/scores",
+        implemented: true,
+        matchPrefixes: [
+          "/exams/testing/scores",
+          "/exams/testing/stats",
+          "/exams/testing/point",
+        ],
+      },
+      { name: "5. Cấp bằng & Trả GPLX", href: "/exams/testing/licenses", implemented: true },
+    ],
+  },
+  {
+    name: "Hồ sơ Vắng / Rớt",
+    section: "Khảo thí & Sát hạch",
+    icon: UserMinus,
+    subItems: [
+      { name: "VR Tốt nghiệp", href: "/absent/graduation", implemented: true },
+      { name: "VR Sát hạch", href: "/absent/testing", implemented: true },
+      { name: "Ngăn xếp tủ Vắng/Rớt", href: "/absent/storage", implemented: true },
+    ],
+  },
+
+  // ================= 4. PHÒNG KẾ TOÁN =================
+  {
     name: "Hoá đơn điện tử",
-    section: "Tuyển sinh & Đào tạo",
+    section: "Phòng Kế toán",
     href: "/invoices",
     icon: ReceiptText,
   },
   {
-    name: "Quản lý kỳ thi",
-    section: "Khảo thí & Hậu kiểm",
-    icon: CalendarDays,
+    name: "Đối soát & Lệ phí",
+    section: "Phòng Kế toán",
+    icon: Wallet,
     subItems: [
-      { name: "Lịch thi", href: "/exams/schedule", implemented: true },
-      { name: "Lịch tập & Ktra xe", href: "/exams/car-inspection", implemented: true },
+      {
+        name: "Đối soát Học phí TS",
+        href: "/admissions/students?dept=ke-toan",
+        implemented: true,
+      },
+      {
+        name: "Lệ phí & Mã VietQR SH",
+        href: "/courses/qr-generator?dept=ke-toan",
+        implemented: true,
+      },
+    ],
+  },
+
+  // ================= 5. VĂN THƯ & LƯU TRỮ =================
+  {
+    name: "Theo dõi Sổ sách Khóa",
+    section: "Văn thư & Lưu trữ",
+    href: "/courses/records-tracking",
+    icon: ClipboardCheck,
+  },
+  {
+    name: "Lưu trữ Báo cáo",
+    section: "Văn thư & Lưu trữ",
+    icon: FolderArchive,
+    subItems: [
+      { name: "Lưu trữ BC1 (Theo Khóa)", href: "/records/exam-archive?tab=BC1", implemented: true },
+      { name: "Lưu trữ Tốt nghiệp", href: "/records/exam-archive?tab=TOT_NGHIEP", implemented: true },
+      { name: "Lưu trữ BC2", href: "/records/exam-archive?tab=BC2", implemented: true },
+      { name: "Lưu trữ Sát hạch", href: "/records/exam-archive?tab=SAT_HACH", implemented: true },
     ],
   },
   {
-    name: "Tốt nghiệp",
-    section: "Khảo thí & Hậu kiểm",
-    icon: GraduationCap,
+    name: "Hồ sơ Lưu trữ GV & Xe",
+    section: "Văn thư & Lưu trữ",
+    icon: FolderArchive,
     subItems: [
-      { name: "Upload dữ liệu", href: "/exams/graduation/upload", implemented: true },
-      { name: "Xét điều kiện dự thi", href: "/exams/graduation/eligibility", implemented: true },
-      { name: "Danh sách dự thi", href: "/exams/graduation/students", implemented: true },
-      { name: "Cập nhật điểm thi", href: "/exams/graduation/scores", implemented: true },
-      { name: "Thống kê kết quả", href: "/exams/graduation/stats", implemented: true },
+      { name: "Lưu trữ Giáo viên", href: "/archive?tab=teachers", implemented: true },
+      { name: "Lưu trữ Phương tiện", href: "/archive?tab=cars", implemented: true },
     ],
   },
   {
-    name: "Sát hạch",
-    section: "Khảo thí & Hậu kiểm",
-    icon: PencilLine,
-    subItems: [
-      { name: "Xét điều kiện dự thi", href: "/exams/testing/eligibility", implemented: true },
-      { name: "Danh sách dự thi", href: "/exams/testing/students", implemented: true },
-      { name: "Quản lý thi Sát hạch", href: "/exams/testing/supervision", implemented: true },
-      { name: "Kết quả & Thống kê KQSH", href: "/exams/testing/scores", implemented: true },
-    ],
+    name: "Công văn chung",
+    section: "Văn thư & Lưu trữ",
+    href: "/records/documents",
+    icon: FileText,
   },
   {
-    name: "Vắng Rớt",
-    section: "Khảo thí & Hậu kiểm",
-    icon: UserMinus,
-    subItems: [
-      { name: "VR TN", href: "/absent/graduation", implemented: true },
-      { name: "VR SH", href: "/absent/testing", implemented: true },
-      { name: "Quản lý ngăn xếp", href: "/absent/storage", implemented: true },
-    ],
+    name: "Ổ NAS",
+    section: "Văn thư & Lưu trữ",
+    href: "/nas",
+    icon: HardDrive,
   },
+
+  // ================= 6. TƯ VẤN & CSKH (ZALO OA) =================
   {
     name: "Hộp thư Tư vấn",
-    section: "Chăm sóc khách hàng",
+    section: "Tư vấn & CSKH (Zalo OA)",
     href: "/zalo-oa/inbox",
     icon: MessagesSquare,
   },
   {
     name: "Trợ lý AI Tự động",
-    section: "Chăm sóc khách hàng",
+    section: "Tư vấn & CSKH (Zalo OA)",
     href: "/zalo-oa/ai-bot",
     icon: Bot,
   },
   {
-    name: "Thông báo Zalo ZNS",
-    section: "Chăm sóc khách hàng",
+    name: "Chiến dịch & Quản lý ZNS",
+    section: "Tư vấn & CSKH (Zalo OA)",
     icon: BellRing,
     subItems: [
       { name: "Thông báo Trúng tuyển", href: "/zalo-oa/admission-notice", implemented: true },
       { name: "Học Online Ô tô (GĐ1)", href: "/zalo-oa/oto", implemented: true, exactMatchOnly: true },
-      { name: "Hàng chờ Ô tô GĐ2", href: "/zalo-oa/oto?tab=gd2", implemented: true },
+      { name: "Học Online Ô tô (GĐ2)", href: "/zalo-oa/oto?tab=gd2", implemented: true },
       { name: "Chiến dịch Mô tô", href: "/zalo-oa/moto", implemented: true },
       { name: "Nhắc lịch thi TN & SH", href: "/zalo-oa/exam-reminder", implemented: true },
+      { name: "Hàng đợi hẹn giờ tự động", href: "/zalo-oa/oto-queue", implemented: true },
+      { name: "Lịch sử & Báo cáo ZNS", href: "/zalo-oa/history", implemented: true },
+      { name: "Cấu hình & Webhook OA", href: "/zalo-oa/config", implemented: true },
     ],
   },
+
+  // ================= 7. QUẢN TRỊ HỆ THỐNG =================
   {
-    name: "Quản lý Zalo OA",
-    section: "Chăm sóc khách hàng",
-    icon: MessageSquare,
-    subItems: [
-      { name: "Hàng chờ GĐ2 & Hẹn giờ", href: "/zalo-oa/oto-queue", implemented: true },
-      { name: "Lịch sử & Báo cáo", href: "/zalo-oa/history", implemented: true },
-      { name: "Cấu hình & Webhook", href: "/zalo-oa/config", implemented: true },
-    ],
+    name: "Cấu hình & Phân quyền",
+    section: "Quản trị Hệ thống",
+    href: "/settings",
+    icon: Settings,
   },
-  {
-    name: "Giáo viên",
-    section: "Nguồn lực & Hệ thống",
-    icon: Briefcase,
-    subItems: [
-      { name: "Danh sách giáo viên", href: "/teachers", implemented: true, exactMatchOnly: true },
-      { name: "Lưu trữ Giáo viên", href: "/archive?tab=teachers", implemented: true },
-      { name: "Bàn giao", href: "/teachers/handover", implemented: true },
-    ],
-  },
-  {
-    name: "Phương tiện",
-    section: "Nguồn lực & Hệ thống",
-    icon: Car,
-    subItems: [
-      { name: "Danh sách phương tiện", href: "/cars", implemented: true, exactMatchOnly: true },
-      { name: "Danh sách DAT", href: "/cars/dat", implemented: true },
-      { name: "Lưu trữ Phương tiện", href: "/archive?tab=cars", implemented: true },
-      { name: "Bàn giao", href: "/cars/handover", implemented: true },
-    ],
-  },
-  {
-    name: "Sổ sách",
-    section: "Nguồn lực & Hệ thống",
-    icon: Library,
-    subItems: [
-      { name: "Quyết định khóa", href: "/records/decisions", implemented: true },
-      { name: "Công văn chung", href: "/records/documents", implemented: true },
-      { name: "Giáo án MOTO", href: "/lesson-plans/moto", implemented: true },
-      { name: "Giáo án OTO", href: "/lesson-plans/oto", implemented: true },
-      { name: "Hợp đồng ĐT", href: "/records/contracts", implemented: true },
-      { name: "Quản lý Sổ Sách", href: "/records/logbook", implemented: true },
-    ],
-  },
-  { name: "Ổ NAS", section: "Nguồn lực & Hệ thống", href: "/nas", icon: HardDrive },
-  { name: "Cấu hình", section: "Nguồn lực & Hệ thống", href: "/settings", icon: Settings },
 ];
 
-function isSubItemMatch(sub: SubItem, pathname: string, currentTab: string | null) {
+function isSubItemMatch(
+  sub: SubItem,
+  pathname: string,
+  currentTab: string | null,
+  currentDept: string | null
+) {
   if (sub.href.includes("?")) {
     const [basePath, queryStr] = sub.href.split("?");
-    const params = new URLSearchParams(queryStr);
-    const targetTab = params.get("tab");
     if (pathname !== basePath) return false;
-    const defaultTab = basePath === "/archive" ? "teachers" : "";
+    const params = new URLSearchParams(queryStr);
+    const targetDept = params.get("dept");
+    if (targetDept) {
+      return currentDept === targetDept;
+    }
+    const targetTab = params.get("tab");
+    const defaultTab =
+      basePath === "/archive"
+        ? "teachers"
+        : basePath === "/records/exam-archive"
+          ? "BC1"
+          : "";
     return (currentTab || defaultTab) === targetTab;
   }
+
+  // Nếu đang mở lối tắt có ?dept=ke-toan thì chỉ highlight mục bên Phòng Kế toán, không highlight trùng mục gốc
+  if (
+    currentDept === "ke-toan" &&
+    (sub.href === "/admissions/students" || sub.href === "/courses/qr-generator")
+  ) {
+    return false;
+  }
+
   if (sub.href === "/zalo-oa/oto") {
     return pathname === "/zalo-oa/oto" && currentTab !== "gd2";
   }
-  if (sub.href === "/exams/testing/scores") {
-    return (
-      pathname.startsWith("/exams/testing/scores") ||
-      pathname.startsWith("/exams/testing/stats") ||
-      pathname.startsWith("/exams/testing/point")
+
+  if (sub.matchPrefixes && sub.matchPrefixes.length > 0) {
+    return sub.matchPrefixes.some(
+      (prefix) => pathname === prefix || pathname.startsWith(prefix + "/")
     );
   }
+
   if (sub.href === "/courses") {
     return (
       pathname === "/courses" ||
@@ -235,24 +403,45 @@ function isSubItemMatch(sub: SubItem, pathname: string, currentTab: string | nul
         !pathname.startsWith("/courses/create") &&
         !pathname.startsWith("/courses/approval") &&
         !pathname.startsWith("/courses/training-cards") &&
+        !pathname.startsWith("/courses/qr-generator") &&
         !pathname.startsWith("/courses/records-tracking"))
     );
   }
+
   return sub.exactMatchOnly
     ? pathname === sub.href
     : pathname === sub.href || pathname.startsWith(sub.href + "/");
+}
+
+function isNavItemActive(
+  item: NavItem,
+  pathname: string,
+  currentTab: string | null,
+  currentDept: string | null
+): boolean {
+  if (item.subItems) {
+    return item.subItems.some((sub) =>
+      isSubItemMatch(sub, pathname, currentTab, currentDept)
+    );
+  }
+  if (!item.href) return false;
+  return item.href === "/"
+    ? pathname === "/"
+    : pathname === item.href || pathname.startsWith(item.href + "/");
 }
 
 function NavGroup({
   item,
   pathname,
   currentTab,
+  currentDept,
   centerSuffix,
   badgeCount,
 }: {
   item: NavItem;
   pathname: string;
   currentTab: string | null;
+  currentDept: string | null;
   centerSuffix: string;
   badgeCount?: number;
 }) {
@@ -261,6 +450,7 @@ function NavGroup({
     const centerAware = new Set([
       "/",
       "/calendar",
+      "/students",
       "/courses",
       "/courses/records-tracking",
       "/teachers",
@@ -269,19 +459,18 @@ function NavGroup({
     ]);
     return centerAware.has(href) ? `${href}${centerSuffix}` : href;
   };
-  const isActiveGroup =
-    item.subItems?.some((sub) => isSubItemMatch(sub, pathname, currentTab)) || false;
+  const isActiveGroup = isNavItemActive(item, pathname, currentTab, currentDept);
 
   const [isOpen, setIsOpen] = useState(isActiveGroup);
 
   useEffect(() => {
     if (isActiveGroup) setIsOpen(true);
-  }, [isActiveGroup, pathname, currentTab]);
+  }, [isActiveGroup, pathname, currentTab, currentDept]);
 
   const Icon = item.icon;
 
   if (!item.subItems) {
-    const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href || "");
+    const isActive = isActiveGroup;
     return (
       <Link
         href={withCenter(item.href)}
@@ -341,10 +530,10 @@ function NavGroup({
       {isOpen && (
         <div className="ml-4 pl-2.5 border-l border-slate-800 flex flex-col gap-0.5 mt-0.5 mb-1">
           {item.subItems.map((sub) => {
-            const isSubActive = isSubItemMatch(sub, pathname, currentTab);
+            const isSubActive = isSubItemMatch(sub, pathname, currentTab, currentDept);
             return (
               <Link
-                key={sub.name}
+                key={sub.href}
                 href={withCenter(sub.href)}
                 className={`relative flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] leading-snug transition-colors min-w-0 ${
                   isSubActive
@@ -374,38 +563,130 @@ export default function Sidebar({
   rbacMatrix?: RbacMatrixMap | null;
   zaloUnreadCount?: number;
 }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const searchParams = useSearchParams();
   const currentTab = searchParams?.get("tab") || null;
+  const currentDept = searchParams?.get("dept") || null;
   const currentCenter = searchParams?.get("center");
   const centerSuffix =
     currentCenter === "Tiến Thành"
       ? `?center=${encodeURIComponent("Tiến Thành")}`
       : "";
 
-  const permittedNavItems = navItems
-    .map((item) => {
-      if (item.subItems) {
-        const allowedSubs = item.subItems.filter((sub) =>
-          hasPermission(userRole, sub.href, rbacMatrix)
-        );
-        if (allowedSubs.length === 0) return null;
-        return { ...item, subItems: allowedSubs };
-      }
-      return hasPermission(userRole, item.href || item.name, rbacMatrix) ? item : null;
-    })
-    .filter((item): item is NavItem => item !== null);
+  const permittedNavItems = useMemo(
+    () =>
+      navItems
+        .map((item) => {
+          if (item.subItems) {
+            const allowedSubs = item.subItems.filter((sub) =>
+              hasPermission(userRole, sub.href, rbacMatrix)
+            );
+            if (allowedSubs.length === 0) return null;
+            return { ...item, subItems: allowedSubs };
+          }
+          return hasPermission(userRole, item.href || item.name, rbacMatrix) ? item : null;
+        })
+        .filter((item): item is NavItem => item !== null),
+    [userRole, rbacMatrix]
+  );
 
-  // Nhóm menu theo Section để dễ quét mắt (chuẩn Linear / Stripe / Vercel)
-  const sections: { title: string; items: NavItem[] }[] = [];
-  permittedNavItems.forEach((item) => {
-    let sec = sections.find((s) => s.title === item.section);
-    if (!sec) {
-      sec = { title: item.section, items: [] };
-      sections.push(sec);
+  const sections = useMemo(() => {
+    const grouped: { title: string; items: NavItem[] }[] = [];
+    permittedNavItems.forEach((item) => {
+      let sec = grouped.find((s) => s.title === item.section);
+      if (!sec) {
+        sec = { title: item.section, items: [] };
+        grouped.push(sec);
+      }
+      sec.items.push(item);
+    });
+    return grouped;
+  }, [permittedNavItems]);
+
+  const collapsibleSectionTitles = useMemo(
+    () =>
+      sections
+        .map((s) => s.title)
+        .filter((title) => title !== ALWAYS_OPEN_SECTION),
+    [sections]
+  );
+
+  const activeSectionTitle = useMemo(() => {
+    for (const sec of sections) {
+      if (
+        sec.items.some((item) =>
+          isNavItemActive(item, pathname, currentTab, currentDept)
+        )
+      ) {
+        return sec.title;
+      }
     }
-    sec.items.push(item);
-  });
+    return null;
+  }, [sections, pathname, currentTab, currentDept]);
+
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(COLLAPSED_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          setCollapsedSections(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Tự động mở khu vực Phòng ban đang chứa trang hiện tại
+  useEffect(() => {
+    if (activeSectionTitle && activeSectionTitle !== ALWAYS_OPEN_SECTION) {
+      setCollapsedSections((prev) => {
+        if (!prev[activeSectionTitle]) return prev;
+        const next = { ...prev, [activeSectionTitle]: false };
+        try {
+          localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    }
+  }, [activeSectionTitle]);
+
+  const toggleSection = (title: string) => {
+    if (title === ALWAYS_OPEN_SECTION) return;
+    setCollapsedSections((prev) => {
+      const next = { ...prev, [title]: !prev[title] };
+      try {
+        localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const anyCollapsibleOpen = collapsibleSectionTitles.some(
+    (t) => !collapsedSections[t]
+  );
+
+  const handleToggleAllSections = () => {
+    const collapseAll = anyCollapsibleOpen;
+    const next: Record<string, boolean> = {};
+    for (const title of collapsibleSectionTitles) {
+      // Khi thu gọn tất cả, vẫn giữ mở khu vực đang chứa trang hiện tại nếu muốn hoặc thu gọn gọn gàng
+      next[title] = collapseAll;
+    }
+    setCollapsedSections(next);
+    try {
+      localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div className="flex h-full w-full flex-col bg-slate-950 text-slate-300 border-r border-slate-800/80 select-none">
@@ -427,18 +708,18 @@ export default function Sidebar({
               Đại Phát
             </span>
             <span className="text-[11px] text-slate-500 font-medium truncate">
-              Quản trị Đào tạo
+              Quản trị Theo Phòng Ban
             </span>
           </div>
         </Link>
       </div>
 
-      {/* Nút mở Bảng lệnh nhanh (Command Palette) */}
-      <div className="px-3 pt-3 pb-1 shrink-0">
+      {/* Nút mở Bảng lệnh nhanh (Command Palette) + Thu gọn/Mở rộng Phòng ban */}
+      <div className="px-3 pt-3 pb-1 shrink-0 flex items-center gap-1.5">
         <button
           type="button"
           onClick={openCommandPalette}
-          className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-900 hover:border-slate-700 px-2.5 py-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+          className="flex flex-1 min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-900 hover:border-slate-700 px-2.5 py-1.5 text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-2 truncate">
             <Search className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -448,28 +729,95 @@ export default function Sidebar({
             Ctrl K
           </kbd>
         </button>
+
+        {collapsibleSectionTitles.length >= 2 && (
+          <button
+            type="button"
+            onClick={handleToggleAllSections}
+            title={
+              anyCollapsibleOpen
+                ? "Thu gọn tất cả khu vực phòng ban"
+                : "Mở rộng tất cả khu vực phòng ban"
+            }
+            className="p-1.5 rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer shrink-0"
+          >
+            {anyCollapsibleOpen ? (
+              <ChevronsDownUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronsUpDown className="w-3.5 h-3.5" />
+            )}
+          </button>
+        )}
       </div>
 
-      {/* Cây điều hướng phân nhóm */}
+      {/* Cây điều hướng phân theo Khu vực Phòng ban */}
       <div className="flex-1 overflow-y-auto overscroll-contain py-2 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
-        <nav className="flex flex-col gap-4 px-3">
-          {sections.map((section) => (
-            <div key={section.title} className="flex flex-col gap-0.5">
-              <div className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
-                {section.title}
+        <nav className="flex flex-col gap-3 px-3">
+          {sections.map((section) => {
+            const isAlwaysOpen = section.title === ALWAYS_OPEN_SECTION;
+            const isCollapsed = !isAlwaysOpen && Boolean(collapsedSections[section.title]);
+            const isSectionActive = activeSectionTitle === section.title;
+            const hasSectionUnread =
+              section.items.some((it) => it.href === "/zalo-oa/inbox") &&
+              zaloUnreadCount > 0;
+
+            return (
+              <div
+                key={section.title}
+                className={`flex flex-col gap-0.5 ${
+                  !isAlwaysOpen ? "pt-1.5 border-t border-slate-900/90" : ""
+                }`}
+              >
+                {isAlwaysOpen ? (
+                  <div className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
+                    {section.title}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(section.title)}
+                    className={`group flex items-center justify-between gap-2 px-2.5 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                      isSectionActive
+                        ? "text-indigo-300 hover:text-indigo-200"
+                        : "text-slate-500 hover:text-slate-300"
+                    }`}
+                  >
+                    <span className="truncate">{section.title}</span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {isCollapsed && hasSectionUnread && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9.5px] font-extrabold leading-none">
+                          {zaloUnreadCount > 99 ? "99+" : zaloUnreadCount}
+                        </span>
+                      )}
+                      {isCollapsed && isSectionActive && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
+                      )}
+                      <ChevronDown
+                        className={`w-3 h-3 transition-transform duration-150 ${
+                          isCollapsed ? "-rotate-90 opacity-70" : "opacity-80"
+                        }`}
+                      />
+                    </span>
+                  </button>
+                )}
+
+                {!isCollapsed &&
+                  section.items.map((item) => (
+                    <NavGroup
+                      key={`${section.title}_${item.name}`}
+                      item={item}
+                      pathname={pathname}
+                      currentTab={currentTab}
+                      currentDept={currentDept}
+                      centerSuffix={centerSuffix}
+                      badgeCount={
+                        item.href === "/zalo-oa/inbox" ? zaloUnreadCount : undefined
+                      }
+                    />
+                  ))}
               </div>
-              {section.items.map((item) => (
-                <NavGroup
-                  key={item.name}
-                  item={item}
-                  pathname={pathname}
-                  currentTab={currentTab}
-                  centerSuffix={centerSuffix}
-                  badgeCount={item.href === "/zalo-oa/inbox" ? zaloUnreadCount : undefined}
-                />
-              ))}
-            </div>
-          ))}
+            );
+          })}
         </nav>
       </div>
 

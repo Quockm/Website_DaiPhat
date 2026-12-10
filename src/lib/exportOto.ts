@@ -3,11 +3,15 @@ import path from "path";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import ExcelJS from "exceljs";
-import { parseDateParts, toDmySlash } from "@/lib/date-utils";
+import { parseDateParts, toDmyDash } from "@/lib/date-utils";
 
-function formatDocDate(val?: string | null): string {
+function formatDocDate(val?: any): string {
   if (!val) return "";
-  return toDmySlash(val, true);
+  if (val instanceof Date) return toDmyDash(val, false);
+  const s = String(val).trim();
+  if (!s) return "";
+  if (/1899|1900-01-00/i.test(s) && /GMT/i.test(s)) return "";
+  return toDmyDash(s, true);
 }
 
 function toJsDate(val?: string | null): Date | null {
@@ -33,10 +37,13 @@ function readCellText(cell: ExcelJS.Cell): string {
       return v.richText.map((rt: any) => rt.text || "").join("").trim();
     }
     if ("formula" in v || "sharedFormula" in v) {
+      if (v.result instanceof Date) {
+        return toDmyDash(v.result, false);
+      }
       return v.result != null ? String(v.result).trim() : "";
     }
     if (v instanceof Date) {
-      return toDmySlash(v, false);
+      return toDmyDash(v, false);
     }
   }
   return String(v).trim();
@@ -102,33 +109,53 @@ export function buildOtoDocxBuffer(data: any): Buffer {
   const c3Bd = formatDocDate(data.c3?.bd);
   const c3Kt = formatDocDate(data.c3?.kt);
 
-  // Giáo án thực hành Ô tô thực hiện từ chặng Thực hành (c2.bd hoặc c1.bd) đến kết thúc DAT (c3.kt)
-  const tuNgay = c2Bd || c1Bd || "";
-  const denNgay = c3Kt || c2Kt || c1Kt || "";
+  // Giáo án thực hành Ô tô thực hiện từ chặng Thực hành (c2.bd hoặc c1.bd) đến kết thúc DAT (c3.kt), cho phép ghi đè trực tiếp từ màn hình Preview
+  const tuNgay = formatDocDate(data.tu_ngay) || data.tu_ngay || c2Bd || c1Bd || "";
+  const denNgay = formatDocDate(data.den_ngay) || data.den_ngay || c3Kt || c2Kt || c1Kt || "";
   const slHv = Number(data.sl_hv) || 0;
 
-  const signParts = parseDateParts(tuNgay || c1Bd) || {
+  const signParts = parseDateParts(data.ngay_ky || tuNgay || c1Bd) || {
     dd: String(now.getDate()).padStart(2, "0"),
     mm: String(now.getMonth() + 1).padStart(2, "0"),
     yyyy: String(now.getFullYear()),
   };
   const endParts = parseDateParts(data.ngay_thi || denNgay) || signParts;
 
-  // Điền đầy đủ sĩ số có mặt / vắng mặt cho toàn bộ các bài học 1..15 (GA B có tới 13 bài, C1 có 12 bài, B(STĐ) có 11 bài)
+  const defaultCoMat =
+    data.hs_co_mat_common !== undefined && data.hs_co_mat_common !== ""
+      ? Number(data.hs_co_mat_common)
+      : slHv;
+  const defaultVang =
+    data.hs_vang_common !== undefined && data.hs_vang_common !== ""
+      ? Number(data.hs_vang_common)
+      : 0;
+  const defaultTenVang = String(data.ten_hs_vang_common || "Không").trim() || "Không";
+  const defaultNhanXet =
+    String(
+      data.nhan_xet_gv_common ||
+        "Học viên nắm vững nội dung bài học, chấp hành tốt nội quy an toàn."
+    ).trim();
+
+  // Điền đầy đủ sĩ số có mặt / vắng mặt cho toàn bộ các bài học 1..15 (hỗ trợ tùy chỉnh từng bài hoặc áp chung từ cửa sổ Preview)
   const lessonAttendance: Record<string, string | number> = {};
+  const customLessons = Array.isArray(data.customLessons) ? data.customLessons : [];
   for (let idx = 1; idx <= 15; idx++) {
-    lessonAttendance[`hs_co_mat_${idx}`] = slHv;
-    lessonAttendance[`hs_vang_${idx}`] = 0;
-    lessonAttendance[`ten_hs_vang_${idx}`] = "Không";
+    const customItem = customLessons.find((x: any) => Number(x?.idx) === idx);
+    lessonAttendance[`hs_co_mat_${idx}`] =
+      customItem?.coMat !== undefined ? customItem.coMat : defaultCoMat;
+    lessonAttendance[`hs_vang_${idx}`] =
+      customItem?.vang !== undefined ? customItem.vang : defaultVang;
+    lessonAttendance[`ten_hs_vang_${idx}`] =
+      customItem?.tenVang !== undefined ? customItem.tenVang : defaultTenVang;
     lessonAttendance[`nhan_xet_gv_${idx}`] =
-      "Học viên nắm vững nội dung bài học, chấp hành tốt nội quy an toàn.";
+      customItem?.nhanXet !== undefined ? customItem.nhanXet : defaultNhanXet;
   }
 
   const context: Record<string, any> = {
     ma_khoa: data.ma_khoa || "",
     makhoa: data.ma_khoa || "",
     ten_khoa: data.ten_khoa || data.ma_khoa || "",
-    lop: data.ten_khoa || data.ma_khoa || "",
+    lop: data.lop || data.ten_khoa || data.ma_khoa || "",
     hang: data.hang || "",
     sl_hv: slHv,
     sl_xe: data.sl_xe || Math.max(1, Math.ceil(slHv / 5)),
@@ -147,7 +174,9 @@ export function buildOtoDocxBuffer(data: any): Buffer {
     tong_hs: slHv,
     ...lessonAttendance,
     ten_giaovien: data.ten_giaovien || "",
-    ngay_ky_full: `Ngày ${signParts.dd} tháng ${signParts.mm} năm ${signParts.yyyy}`,
+    ngay_ky_full:
+      data.ngay_ky_full ||
+      `Ngày ${signParts.dd} tháng ${signParts.mm} năm ${signParts.yyyy}`,
     ngay_thi: endParts.dd,
     thang_thi: endParts.mm,
     nam_thi: endParts.yyyy,
@@ -545,13 +574,13 @@ export async function buildOtoXlsxBuffer(payload: any): Promise<Buffer> {
         const aVal = readCellText(row.getCell(1));
         if (/^\d+$/.test(aVal)) {
           const st = students[studentCursor];
-          // Với STD B (STĐ).xlsx, các ô B, C, D không có công thức tham chiếu -> điền trực tiếp
-          if (!hasFormula(row.getCell(2))) {
-            row.getCell(2).value = st?.HoTen || "";
-            row.getCell(3).value =
-              formatDocDate(st?.NgaySinh) || st?.NgaySinh || "";
-            row.getCell(4).value = st?.DiaChi || "";
-          }
+          // Điền trực tiếp Họ tên, Ngày sinh (dd-mm-yyyy), Địa chỉ để không bị dính kết quả cache Date cũ (GMT+0700 / 1899 / 00-01-1900) từ công thức mẫu
+          row.getCell(2).value = st?.HoTen || "";
+          const dobCell = row.getCell(3);
+          dobCell.value = st ? formatDocDate(st?.NgaySinh) || "" : "";
+          dobCell.numFmt = "@";
+          row.getCell(4).value = st?.DiaChi || "";
+
           // Điền tổng số km thực hành DAT nếu học viên đã tải dữ liệu DAT
           const studentDat = datRecords?.[studentCursor];
           const totalKm = sumDatKm(studentDat);
@@ -581,19 +610,62 @@ export async function buildOtoXlsxBuffer(payload: any): Promise<Buffer> {
     if (b3Text.includes("khóa")) {
       setMasterValue(shWs.getCell("B3"), `Khóa : ${ma_khoa}`);
     }
-    if (shStartDateObj && shWs.getCell("A4").value instanceof Date) {
-      setMasterValue(shWs.getCell("A4"), shStartDateObj);
+    const effectiveShStart = shStartDateObj || toJsDate(c3?.bd);
+    if (effectiveShStart && shWs.getCell("A4").value instanceof Date) {
+      setMasterValue(shWs.getCell("A4"), effectiveShStart);
       if (
         shWs.getCell("A5").address === shWs.getCell("A5").master.address &&
         shWs.getCell("A5").value instanceof Date
       ) {
-        shWs.getCell("A5").value = shStartDateObj;
+        shWs.getCell("A5").value = effectiveShStart;
       }
       if (
         shWs.getCell("A6").address === shWs.getCell("A6").master.address &&
         shWs.getCell("A6").value instanceof Date
       ) {
-        shWs.getCell("A6").value = shStartDateObj;
+        shWs.getCell("A6").value = effectiveShStart;
+      }
+    }
+
+    // Tính lại toàn bộ chuỗi công thức ngày cột A (=A4, =A5+1, sharedFormula...) để cập nhật đúng ngày khóa học & xóa triệt để cache 2025 GMT+0700
+    const rawFormulaByRow: Record<number, { refRow: number; addDays: number }> = {};
+    const dateByRow: Record<number, Date> = {};
+    for (let r = 4; r <= shWs.rowCount; r++) {
+      const cellA = shWs.getRow(r).getCell(1);
+      if (cellA.address !== cellA.master.address) continue;
+      const cv: any = cellA.value;
+      if (cv instanceof Date && !isNaN(cv.getTime())) {
+        dateByRow[r] = cv;
+        cellA.numFmt = "dd-mm-yyyy";
+      } else if (cv && typeof cv === "object" && ("formula" in cv || "sharedFormula" in cv)) {
+        let refRow: number | null = null;
+        let addDays = 0;
+        if (typeof cv.formula === "string") {
+          const fm = cv.formula.trim().match(/^A(\d+)(?:\s*\+\s*(\d+))?$/i);
+          if (fm) {
+            refRow = parseInt(fm[1], 10);
+            addDays = fm[2] ? parseInt(fm[2], 10) : 0;
+            rawFormulaByRow[r] = { refRow, addDays };
+          }
+        } else if (typeof cv.sharedFormula === "string") {
+          const sm = cv.sharedFormula.trim().match(/^A(\d+)$/i);
+          if (sm) {
+            const masterRow = parseInt(sm[1], 10);
+            const masterDef = rawFormulaByRow[masterRow];
+            if (masterDef) {
+              refRow = masterDef.refRow + (r - masterRow);
+              addDays = masterDef.addDays;
+            }
+          }
+        }
+        if (refRow !== null && dateByRow[refRow]) {
+          const nextDt = new Date(dateByRow[refRow].getTime());
+          nextDt.setDate(nextDt.getDate() + addDays);
+          dateByRow[r] = nextDt;
+          const explicitFormula = `A${refRow}${addDays ? `+${addDays}` : ""}`;
+          cellA.value = { formula: explicitFormula, result: nextDt };
+          cellA.numFmt = "dd-mm-yyyy";
+        }
       }
     }
   }
@@ -658,10 +730,60 @@ export async function buildOtoXlsxBuffer(payload: any): Promise<Buffer> {
     }
   }
 
-  // Xóa sheet rác "Sheet1" trống nếu có trong template (VD: STD C1 - 7HV.xlsx)
+  // Xóa sheet nháp "Sheet1" nếu có trong template (VD: STD C1 - 7HV.xlsx chỉ chứa 1 cột ngày nháp 2025)
   const emptySheet1 = wb.getWorksheet("Sheet1");
-  if (emptySheet1 && emptySheet1.rowCount === 0) {
+  if (
+    emptySheet1 &&
+    (emptySheet1.rowCount === 0 || emptySheet1.actualColumnCount <= 1)
+  ) {
     wb.removeWorksheet(emptySheet1.id);
+  }
+
+  // Chuẩn hóa mọi định dạng ngày tháng trên tất cả Sheet về dd-mm-yyyy & bật tính lại công thức khi mở Excel
+  (wb.calcProperties as any).fullCalcOnLoad = true;
+  const gmtDateRe =
+    /(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?[A-Za-z]{3}\s+\d{1,2},?\s+\d{4}\s+\d{2}:\d{2}:\d{2}\s+GMT[+-]\d{4}(?:\s*\([^)]*\))?/g;
+
+  for (const ws of wb.worksheets) {
+    ws.eachRow({ includeEmpty: false }, (row) => {
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        const val: any = cell.value;
+        const fmt = String(cell.numFmt || "");
+        const isDateFmt =
+          /[dmy]/i.test(fmt) &&
+          !/[#0%]/.test(fmt.replace(/yyyy|yy|mm|dd|m|d/gi, ""));
+        const hasDateResult =
+          val &&
+          typeof val === "object" &&
+          "result" in val &&
+          val.result instanceof Date;
+        if (val instanceof Date || hasDateResult || isDateFmt) {
+          if (typeof val !== "string") {
+            cell.numFmt = "dd-mm-yyyy";
+          }
+        }
+        if (typeof val === "string" && cell.address === cell.master.address) {
+          let nextStr = val;
+          if (nextStr.includes("GMT")) {
+            nextStr = nextStr.replace(gmtDateRe, (matched) =>
+              toDmyDash(matched, false)
+            );
+          }
+          const trimmed = nextStr.trim();
+          const m = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(19\d{2}|20\d{2})$/);
+          if (m) {
+            const dNum = Number(m[1]);
+            const mNum = Number(m[2]);
+            if (dNum >= 1 && dNum <= 31 && mNum >= 1 && mNum <= 12) {
+              nextStr = `${String(dNum).padStart(2, "0")}-${String(mNum).padStart(2, "0")}-${m[3]}`;
+            }
+          }
+          if (nextStr !== val) {
+            cell.value = nextStr;
+          }
+        }
+      });
+    });
   }
 
   const buffer = await wb.xlsx.writeBuffer();

@@ -30,6 +30,7 @@ import { verifyAdminPassword } from "@/actions/auth";
 import {
   ROLES,
   DEFAULT_ROLE_MATRIX,
+  RBAC_DEPARTMENT_GROUPS,
   ROLE_META,
   getDefaultRbacMatrixMap,
   setClientRbacMatrix,
@@ -38,13 +39,7 @@ import {
 import UsersTab from "./UsersTab";
 import LoginSecurityTab from "./LoginSecurityTab";
 
-const RBAC_GROUPS = [
-  "Tất cả",
-  "Tuyển sinh & Đào tạo",
-  "Khảo thí & Hậu kiểm",
-  "Chăm sóc khách hàng",
-  "Nguồn lực & Hệ thống",
-];
+const RBAC_GROUPS = ["Tất cả", ...RBAC_DEPARTMENT_GROUPS];
 
 export default function SettingsPage() {
   const router = useRouter();

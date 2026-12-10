@@ -46,7 +46,7 @@ export function GraduationStatsTab() {
     () =>
       Array.from(
         new Set(students.map((s) => s.exam_date).filter((d) => Boolean(d && String(d).trim())))
-      ).sort((a, b) => String(b).localeCompare(String(a))),
+      ).sort((a, b) => String(b).localeCompare(String(a), "vi")),
     [students]
   );
 

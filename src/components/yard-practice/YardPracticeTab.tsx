@@ -324,8 +324,8 @@ export function YardPracticeTab() {
     for (const list of map.values()) {
       list.sort(
         (a, b) =>
-          (a.so_xe || "").localeCompare(b.so_xe || "", undefined, { numeric: true }) ||
-          a.bien_so.localeCompare(b.bien_so)
+          (a.so_xe || "").localeCompare(b.so_xe || "", "vi", { numeric: true }) ||
+          a.bien_so.localeCompare(b.bien_so, "vi")
       );
     }
     return map;

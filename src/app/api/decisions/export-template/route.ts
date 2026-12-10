@@ -29,34 +29,105 @@ export async function GET(req: NextRequest) {
     let outputBuffer: Buffer = rawBuffer;
     try {
       const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
-      const [khoaRes, hvRes] = await Promise.all([
-        pool
-          .request()
-          .input("MaKhoa", sql.NVarChar, courseId)
-          .query(`
-            SELECT TOP 1
-              ISNULL(k.TenKhoa, @MaKhoa) AS TenKhoa,
-              ISNULL(k.Hang, N'') AS Hang,
-              ISNULL(NULLIF(LTRIM(RTRIM(d.NgayHoc)), N''), ISNULL(k.NgayKhaiGiang, N'')) AS KhaiGiang,
-              ISNULL(NULLIF(LTRIM(RTRIM(d.NgayKt)), N''), ISNULL(k.NgayBeGiang, N'')) AS BeGiang,
-              ISNULL(k.NgayTotNghiep, N'') AS NgayTotNghiep
-            FROM App_Khoa k
-            LEFT JOIN App_DieuChinh_Khoa d ON LTRIM(RTRIM(d.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
-            WHERE LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
-          `),
-        pool
-          .request()
-          .input("MaKhoa", sql.NVarChar, courseId)
-          .query(`
-            SELECT HoTen, NgaySinh, CCCD, SDT
-            FROM App_HocVien_V2
-            WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
-            ORDER BY HoTen ASC
-          `),
-      ]);
+      const isGraduationPeriod = /^KY_TN_/i.test(courseId);
+      const cleanPeriodDate = courseId.replace(/^KY_TN_/i, "").trim();
 
-      const k = khoaRes.recordset[0] || {};
-      const students = hvRes.recordset || [];
+      let k: Record<string, any> = {};
+      let students: Array<{ HoTen?: string; NgaySinh?: string; CCCD?: string; SDT?: string }> = [];
+
+      if (isGraduationPeriod && cleanPeriodDate) {
+        const shPool = await getDbConnection("DP_SH_System");
+        const isoGuess = cleanPeriodDate.includes("-")
+          ? cleanPeriodDate.split("-").reverse().join("-")
+          : cleanPeriodDate;
+        const dmySlash = cleanPeriodDate.replace(/-/g, "/");
+        const gRes = await shPool
+          .request()
+          .input("d1", sql.VarChar(30), cleanPeriodDate)
+          .input("d2", sql.VarChar(30), isoGuess)
+          .input("d3", sql.VarChar(30), dmySlash)
+          .query(`
+            SELECT name AS HoTen, dob AS NgaySinh, cccd AS CCCD, '' AS SDT
+            FROM dbo.graduation_students
+            WHERE LTRIM(RTRIM(ISNULL(exam_date, ''))) IN (@d1, @d2, @d3)
+            ORDER BY TRY_CAST(stt AS INT) ASC, name ASC
+          `);
+        students = gRes.recordset || [];
+
+        let matchedCoursesLabel = "";
+        let matchedHang = "Ô tô";
+        if (students.length === 0) {
+          const fallbackRes = await pool
+            .request()
+            .input("d1", sql.NVarChar(30), cleanPeriodDate)
+            .input("d2", sql.NVarChar(30), isoGuess)
+            .input("d3", sql.NVarChar(30), dmySlash)
+            .query(`
+              SELECT
+                h.HoTen,
+                h.NgaySinh,
+                h.CCCD,
+                h.SDT,
+                ISNULL(NULLIF(LTRIM(RTRIM(k.TenKhoa)), N''), k.MaKhoa) AS TenKhoa,
+                ISNULL(LTRIM(RTRIM(k.Hang)), N'') AS Hang
+              FROM dbo.App_Khoa k
+              LEFT JOIN dbo.App_HocVien_V2 h ON LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+              WHERE LTRIM(RTRIM(ISNULL(k.NgayTotNghiep, N''))) IN (@d1, @d2, @d3)
+                AND UPPER(LTRIM(RTRIM(ISNULL(k.Hang, N'')))) NOT LIKE 'A%'
+                AND UPPER(LTRIM(RTRIM(ISNULL(k.MaKhoa, N'')))) NOT LIKE '79162%'
+              ORDER BY k.MaKhoa ASC, h.HoTen ASC
+            `);
+          const rows = fallbackRes.recordset || [];
+          students = rows.filter((r: any) => Boolean(r.HoTen));
+          const uniqueCourses = Array.from(
+            new Set(rows.map((r: any) => String(r.TenKhoa || "").trim()).filter(Boolean))
+          );
+          const uniqueHangs = Array.from(
+            new Set(rows.map((r: any) => String(r.Hang || "").trim()).filter(Boolean))
+          );
+          matchedCoursesLabel = uniqueCourses.join(", ");
+          if (uniqueHangs.length > 0) matchedHang = uniqueHangs.join(", ");
+        }
+
+        k = {
+          TenKhoa: matchedCoursesLabel
+            ? `Kỳ Tốt nghiệp ${cleanPeriodDate} (${matchedCoursesLabel})`
+            : `Kỳ Tốt nghiệp ${cleanPeriodDate}`,
+          Hang: matchedHang,
+          KhaiGiang: "",
+          BeGiang: cleanPeriodDate,
+          NgayTotNghiep: cleanPeriodDate,
+        };
+      } else {
+        const [khoaRes, hvRes] = await Promise.all([
+          pool
+            .request()
+            .input("MaKhoa", sql.NVarChar, courseId)
+            .query(`
+              SELECT TOP 1
+                ISNULL(k.TenKhoa, @MaKhoa) AS TenKhoa,
+                ISNULL(k.Hang, N'') AS Hang,
+                ISNULL(NULLIF(LTRIM(RTRIM(d.NgayHoc)), N''), ISNULL(k.NgayKhaiGiang, N'')) AS KhaiGiang,
+                ISNULL(NULLIF(LTRIM(RTRIM(d.NgayKt)), N''), ISNULL(k.NgayBeGiang, N'')) AS BeGiang,
+                ISNULL(k.NgayTotNghiep, N'') AS NgayTotNghiep
+              FROM App_Khoa k
+              LEFT JOIN App_DieuChinh_Khoa d ON LTRIM(RTRIM(d.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+              WHERE LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+            `),
+          pool
+            .request()
+            .input("MaKhoa", sql.NVarChar, courseId)
+            .query(`
+              SELECT HoTen, NgaySinh, CCCD, SDT
+              FROM App_HocVien_V2
+              WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+              ORDER BY HoTen ASC
+            `),
+        ]);
+
+        k = khoaRes.recordset[0] || {};
+        students = hvRes.recordset || [];
+      }
       const now = new Date();
       const dd = String(now.getDate()).padStart(2, "0");
       const mm = String(now.getMonth() + 1).padStart(2, "0");

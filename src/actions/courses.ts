@@ -304,7 +304,7 @@ export async function updateCourseScheduleAndInfo(data: {
     toDmyDash(dateStr || "", true);
 
   try {
-    await requireModulePermission(["dao_tao_khoa", "dao_tao"]);
+    await requireModulePermission("dao_tao_khoa");
     const cleanMaKhoa = (data.MaKhoa || "").trim();
     const cleanTenKhoa = (data.TenKhoa || "").trim() || cleanMaKhoa;
     if (!cleanMaKhoa) {

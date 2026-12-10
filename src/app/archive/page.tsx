@@ -239,6 +239,14 @@ function ArchiveContent() {
                   </Link>
                 </div>
               )}
+
+              <Link
+                href="/records/exam-archive"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition-colors whitespace-nowrap"
+              >
+                <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>Lưu Trữ Báo Cáo</span>
+              </Link>
             </div>
 
             {/* Bộ chỉ số thống kê tối giản */}

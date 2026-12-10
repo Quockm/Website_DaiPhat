@@ -28,6 +28,7 @@ import {
 import { saveCourseRecordsChecklist } from "@/actions/course-records-tracking";
 import {
   DECISION_TEMPLATES,
+  REQUIRED_DECISION_COUNT,
   type CourseChecklistState,
   type CourseRecordsRow,
 } from "@/lib/course-records-types";
@@ -46,7 +47,8 @@ function recomputeRowWithChecklist(
   row: CourseRecordsRow,
   ck: CourseChecklistState
 ): CourseRecordsRow {
-  const decisionsDone = row.decisionsCount >= 12 || ck.quyetDinhVerified;
+  const decisionsDone =
+    row.decisionsCount >= REQUIRED_DECISION_COUNT || ck.quyetDinhVerified;
   const reportsDoneCount =
     (row.hasBaoCaoMoKhoaFile || ck.quyetDinhVerified ? 1 : 0) +
     (ck.hasBC1 ? 1 : 0) +
@@ -84,7 +86,10 @@ function recomputeRowWithChecklist(
   const isComplete = completedPillars === totalPillarsCount;
 
   const missingItems: string[] = [];
-  if (!decisionsDone) missingItems.push(`Quyết định (${row.decisionsCount}/12)`);
+  if (!decisionsDone)
+    missingItems.push(
+      `Quyết định & BC1 (${row.decisionsCount}/${REQUIRED_DECISION_COUNT})`
+    );
   if (!reportsDone) {
     const missingBc: string[] = [];
     if (!ck.hasBC1) missingBc.push("BC1");
@@ -362,8 +367,8 @@ export default function CourseRecordsTrackingClient({
       "Bế giảng": r.beGiang || "",
       "Tỷ lệ hoàn thiện": `${r.completionPercent}% (${r.completedPillars}/${r.isMoto ? 5 : 6})`,
       "Quyết định khóa": r.pillars.decisionsDone
-        ? `Đủ (${r.decisionsCount}/12)`
-        : `Thiếu (${r.decisionsCount}/12)`,
+        ? `Đủ (${r.decisionsCount}/${REQUIRED_DECISION_COUNT})`
+        : `Thiếu (${r.decisionsCount}/${REQUIRED_DECISION_COUNT})`,
       "Báo cáo (BC1/BC2)": `BC MK: ${
         r.hasBaoCaoMoKhoaFile || r.checklist.quyetDinhVerified ? "Có" : "Chưa"
       } | BC1: ${r.checklist.hasBC1 ? "Đủ" : "Thiếu"} | BC2: ${
@@ -669,7 +674,9 @@ export default function CourseRecordsTrackingClient({
               }`}
             >
               <option value="ALL">Lọc theo mục còn thiếu: Tất cả</option>
-              <option value="DECISIONS">⚠️ Đang thiếu Quyết định khóa (&lt; 12 file)</option>
+              <option value="DECISIONS">
+                ⚠️ Đang thiếu Quyết định khóa &amp; BC1 (&lt; {REQUIRED_DECISION_COUNT} file)
+              </option>
               <option value="REPORTS">⚠️ Đang thiếu Báo cáo (BC1 / BC2)</option>
               <option value="LESSON_PLAN">⚠️ Đang thiếu Giáo án / Phân công Xe-GV</option>
               <option value="LOGBOOKS">⚠️ Đang thiếu Sổ sách (Sổ LT / TH / ĐD / CC)</option>
@@ -755,10 +762,10 @@ export default function CourseRecordsTrackingClient({
                       Kiểm tra &amp; Bổ sung
                     </button>
                     <Link
-                      href={`/records/decisions?course=${encodeURIComponent(r.maKhoa)}`}
+                      href={`/records/exam-archive?tab=BC1&course=${encodeURIComponent(r.maKhoa)}`}
                       className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold"
                     >
-                      QĐ ({r.decisionsCount}/12)
+                      BC1 ({r.decisionsCount}/{REQUIRED_DECISION_COUNT})
                     </Link>
                     <Link
                       href={lpHref}
@@ -925,8 +932,8 @@ export default function CourseRecordsTrackingClient({
                       {/* 1. Quyết định khóa */}
                       <td className="px-3 py-3 border-b border-r border-slate-100 text-center whitespace-nowrap">
                         <Link
-                          href={`/records/decisions?course=${encodeURIComponent(r.maKhoa)}`}
-                          title="Bấm để mở trang Quyết định khóa & tải/upload biểu mẫu còn thiếu"
+                          href={`/records/exam-archive?tab=BC1&course=${encodeURIComponent(r.maKhoa)}`}
+                          title="Bấm để mở trang Lưu trữ BC1 của khóa học"
                           className={`inline-flex flex-col items-center px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors ${
                             r.pillars.decisionsDone
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
@@ -939,12 +946,12 @@ export default function CourseRecordsTrackingClient({
                             {r.pillars.decisionsDone && (
                               <CheckCircle2 className="w-3 h-3 shrink-0" />
                             )}
-                            {r.decisionsCount}/12 file
+                            {r.decisionsCount}/{REQUIRED_DECISION_COUNT} file
                           </span>
                           <span className="text-[10px] font-medium opacity-80">
                             {r.pillars.decisionsDone
-                              ? "Đã đủ QĐ"
-                              : `Thiếu ${Math.max(0, 12 - r.decisionsCount)} mẫu`}
+                              ? "Đã đủ QĐ & BC1"
+                              : `Thiếu ${Math.max(0, REQUIRED_DECISION_COUNT - r.decisionsCount)} mẫu`}
                           </span>
                         </Link>
                       </td>
@@ -1071,13 +1078,16 @@ export default function CourseRecordsTrackingClient({
                       {/* 6. Thẻ đào tạo học viên (Chỉ áp dụng Ô tô; khóa Mô tô miễn) */}
                       <td className="px-3 py-3 border-b border-r border-slate-100 text-center whitespace-nowrap">
                         {r.isMoto ? (
-                          <span
-                            className="inline-flex flex-col items-center px-2.5 py-1 rounded-lg border border-slate-200/80 bg-slate-50/70 text-slate-400 text-[11px] font-semibold select-none"
-                            title="Khóa Mô tô không tạo Thẻ đào tạo"
+                          <Link
+                            href={`/courses/training-cards?course=${encodeURIComponent(r.maKhoa)}`}
+                            title="Mở trang Tạo & In Thẻ Đào Tạo Học Viên Mô Tô A4 (khóa Mô tô được miễn trong chỉ tiêu 5 trụ cột)"
+                            className="inline-flex flex-col items-center px-2.5 py-1 rounded-lg border border-teal-200 bg-teal-50/70 text-teal-700 hover:bg-teal-100 text-[11px] font-bold transition-colors"
                           >
-                            <span>Miễn thẻ</span>
-                            <span className="text-[10px] font-normal">Hệ Mô tô</span>
-                          </span>
+                            <span>In thẻ Mô tô</span>
+                            <span className="text-[10px] font-medium opacity-80 tabular-nums">
+                              {r.siSo} HV • Miễn ĐT
+                            </span>
+                          </Link>
                         ) : (
                           <Link
                             href={`/courses/training-cards?course=${encodeURIComponent(r.maKhoa)}`}
@@ -1182,13 +1192,16 @@ export default function CourseRecordsTrackingClient({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
-                    href={`/records/decisions?course=${encodeURIComponent(
+                    href={`/records/exam-archive?tab=BC1&course=${encodeURIComponent(
                       inspectingRow.maKhoa
                     )}`}
                     className="h-8 px-3 rounded-lg bg-white hover:bg-indigo-600 hover:text-white text-slate-800 border border-indigo-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
                   >
                     <FileText className="w-3.5 h-3.5" />
-                    <span>1. Bổ sung Quyết định ({inspectingRow.decisionsCount}/12)</span>
+                    <span>
+                      1. Lưu trữ BC1 ({inspectingRow.decisionsCount}/
+                      {REQUIRED_DECISION_COUNT})
+                    </span>
                   </Link>
 
                   <Link
@@ -1233,17 +1246,17 @@ export default function CourseRecordsTrackingClient({
                     </span>
                   </Link>
 
-                  {!inspectingRow.isMoto && (
-                    <Link
-                      href={`/courses/training-cards?course=${encodeURIComponent(
-                        inspectingRow.maKhoa
-                      )}`}
-                      className="h-8 px-3 rounded-lg bg-white hover:bg-violet-600 hover:text-white text-slate-800 border border-violet-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
-                    >
-                      <IdCard className="w-3.5 h-3.5" />
-                      <span>5. Tạo Thẻ Đào Tạo Ô Tô A4</span>
-                    </Link>
-                  )}
+                  <Link
+                    href={`/courses/training-cards?course=${encodeURIComponent(
+                      inspectingRow.maKhoa
+                    )}`}
+                    className="h-8 px-3 rounded-lg bg-white hover:bg-violet-600 hover:text-white text-slate-800 border border-violet-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+                  >
+                    <IdCard className="w-3.5 h-3.5" />
+                    <span>
+                      5. Tạo Thẻ Đào Tạo {inspectingRow.isMoto ? "Mô Tô" : "Ô Tô"} A4
+                    </span>
+                  </Link>
 
                   <Link
                     href="/nas?root=backup"
@@ -1396,23 +1409,23 @@ export default function CourseRecordsTrackingClient({
                 </div>
               </div>
 
-              {/* Khối 3: Đối chiếu chi tiết 12 Văn bản Quyết định khóa trên hệ thống */}
+              {/* Khối 3: Đối chiếu chi tiết Văn bản Quyết định mở khóa & BC1 */}
               <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-indigo-600" />
                     <span>
-                      C. Chi Tiết 12 Biểu Mẫu Quyết Định Khóa Đã Tải Lên (
-                      {inspectingRow.decisionsCount}/12)
+                      C. Chi Tiết Hồ Sơ Quyết Định Mở Khóa &amp; Đào Tạo BC1 (
+                      {inspectingRow.decisionsCount}/{REQUIRED_DECISION_COUNT})
                     </span>
                   </div>
                   <Link
-                    href={`/records/decisions?course=${encodeURIComponent(
+                    href={`/records/exam-archive?tab=BC1&course=${encodeURIComponent(
                       inspectingRow.maKhoa
                     )}`}
                     className="text-xs font-bold text-indigo-600 hover:underline inline-flex items-center gap-1"
                   >
-                    <span>Mở trang Quyết định để tải mẫu &amp; upload bổ sung</span>
+                    <span>Mở Lưu trữ BC1 để tải mẫu &amp; upload bổ sung</span>
                     <ExternalLink className="w-3 h-3" />
                   </Link>
                 </div>

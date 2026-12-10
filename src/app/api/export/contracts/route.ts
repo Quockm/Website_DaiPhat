@@ -1,77 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import PizZip from "pizzip";
 import JSZip from "jszip";
-
-import Docxtemplater from "docxtemplater";
-
-function processSingleStudent(templateContent: any, student: any, extraData: any = {}) {
-  const zip = new PizZip(templateContent);
-  const docFile = zip.file("word/document.xml");
-  if (!docFile) throw new Error("Could not find word/document.xml in template");
-  let xml = docFile.asText();
-  
-  // 1. Break MERGEFIELD instructions so they don't overwrite our values if updated in Word
-  xml = xml.replace(/MERGEFIELD\s+[^<]*<\/w:instrText>/gi, '</w:instrText>');
-  zip.file("word/document.xml", xml);
-  
-  const context = {
-    "Số_HỢP_ĐỒNG": student.MaDK || "",
-    "So_HOP_DONG": student.MaDK || "",
-    "Ho_Ten": student.HoTen || "",
-    "Họ_Tên": student.HoTen || "",
-    "Họ_và_tên": student.HoTen || "",
-    "HoTen": student.HoTen || "",
-    "NgaySinh": student.NgaySinh || "",
-    "Ngày_sinh": student.NgaySinh || "",
-    "CCCD": student.CCCD || "",
-    "CMND": student.CCCD || "",
-    "F6": student.CCCD || "",
-    "SDT": student.SDT || "",
-    "SĐT": student.SDT || "",
-    "DiaChi": student.DiaChi || "",
-    "Địa_chỉ": student.DiaChi || "",
-    "Nơi_cư_trú": student.DiaChi || "",
-    "HocPhi": student.HocPhi ? student.HocPhi.toLocaleString() : "",
-    "Học_phí": student.HocPhi ? student.HocPhi.toLocaleString() : "",
-    "MaKhoa": student.MaKhoa || extraData.courseName || "",
-    "Mã Khóa": student.MaKhoa || extraData.courseName || "",
-    "Hạng": extraData.hangXe || "",
-    "Năm": new Date().getFullYear().toString(),
-    "Nam": new Date().getFullYear().toString(),
-    "N": new Date().getDate().toString().padStart(2, '0'),
-    "T": (new Date().getMonth() + 1).toString().padStart(2, '0'),
-    "STT": extraData.stt ? extraData.stt.toString() : "1"
-  };
-
-  try {
-    const nullGetter = function(part: any) { return ""; };
-
-    // 2. Process { } delimiters (standard)
-    let doc = new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter });
-    doc.render(context);
-    
-    // 3. Process « » delimiters (used by mailmerge display texts)
-    const zip2 = new PizZip(doc.getZip().generate({ type: "nodebuffer" }));
-    let doc2 = new Docxtemplater(zip2, { paragraphLoop: true, linebreaks: true, delimiters: { start: '«', end: '»' }, nullGetter });
-    doc2.render(context);
-    
-    // 4. Process [ ] delimiters (used by some custom templates)
-    const zip3 = new PizZip(doc2.getZip().generate({ type: "nodebuffer" }));
-    let doc3 = new Docxtemplater(zip3, { paragraphLoop: true, linebreaks: true, delimiters: { start: '[', end: ']' }, nullGetter });
-    doc3.render(context);
-    
-    return doc3.getZip().generate({ type: "nodebuffer", compression: "DEFLATE" });
-  } catch (error: any) {
-    console.error("Docxtemplater error:", error.properties?.errors || error);
-    return zip.generate({ type: "nodebuffer", compression: "DEFLATE" });
-  }
-}
-
 import { getDbConnection } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import sql from "mssql";
+import { renderContractDocxBuffer } from "@/lib/exportContracts";
 
 function getDocumentType(templateName: string) {
   const lower = templateName.toLowerCase();
@@ -107,7 +41,16 @@ async function logPrint(cccd: string, docType: string, templateName: string, act
 
 export async function POST(req: NextRequest) {
   try {
-    const { template, student, students, bulk, courseName, hangXe } = await req.json();
+    const {
+      template,
+      student,
+      students,
+      bulk,
+      courseName,
+      hangXe,
+      extraData,
+      allowReprint,
+    } = await req.json();
     const session = await getSession();
     const actorName = session?.fullName || session?.username || "Quản trị viên";
     
@@ -115,13 +58,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Chưa chọn biểu mẫu hợp đồng" }, { status: 400 });
     }
 
-    const templatePath = path.join(process.cwd(), "public", "templates", "contracts", template);
+    const templatePath = path.join(process.cwd(), "public", "templates", "contracts", path.basename(template));
     
     if (!fs.existsSync(templatePath)) {
       return NextResponse.json({ error: `Không tìm thấy file biểu mẫu: ${template}` }, { status: 404 });
     }
     
-    const content = fs.readFileSync(templatePath, "binary");
     const docType = getDocumentType(template);
 
     if (bulk && students && students.length > 0) {
@@ -131,13 +73,22 @@ export async function POST(req: NextRequest) {
       
       for (let i = 0; i < students.length; i++) {
         const s = students[i];
-        if (s.CCCD && await hasPrinted(s.CCCD, docType)) {
+        if (!allowReprint && s.CCCD && await hasPrinted(s.CCCD, docType)) {
           skippedCount++;
           continue;
         }
 
-        const extraData = { courseName, hangXe, stt: i + 1 };
-        const docxBuffer = processSingleStudent(content, s, extraData);
+        const mergedExtra = {
+          ...(extraData || {}),
+          courseName,
+          hangXe,
+          stt: i + 1,
+        };
+        const docxBuffer = renderContractDocxBuffer({
+          template,
+          student: s,
+          extraData: mergedExtra,
+        });
         const cleanName = (s.HoTen || "HocVien").replace(/[\\/:*?"<>|]/g, "_").trim();
         const safeCCCD = (s.CCCD || String(i + 1)).replace(/[^a-zA-Z0-9]/g, "");
         archive.file(`${String(i + 1).padStart(2, "0")}_${cleanName}_${safeCCCD}.docx`, docxBuffer);
@@ -168,15 +119,24 @@ export async function POST(req: NextRequest) {
       });
       
     } else if (student) {
-      if (student.CCCD && await hasPrinted(student.CCCD, docType)) {
+      if (!allowReprint && student.CCCD && await hasPrinted(student.CCCD, docType)) {
         return NextResponse.json(
-          { error: `Học viên ${student.HoTen} đã được in biểu mẫu này rồi. Vào mục Quản lý Sổ Sách để cấp phép in lại nếu cần.` },
+          { error: `Học viên ${student.HoTen} đã được in biểu mẫu này rồi. Bạn có thể bật "Cho phép xuất / in lại" trong cửa sổ Preview hoặc mở khóa tại Quản lý Sổ Sách.` },
           { status: 400 }
         );
       }
 
-      const extraData = { courseName, hangXe, stt: 1 };
-      const docxBuffer = processSingleStudent(content, student, extraData);
+      const mergedExtra = {
+        stt: 1,
+        courseName,
+        hangXe,
+        ...(extraData || {}),
+      };
+      const docxBuffer = renderContractDocxBuffer({
+        template,
+        student,
+        extraData: mergedExtra,
+      });
       
       if (student.CCCD) {
         await logPrint(student.CCCD, docType, template, actorName);

@@ -55,207 +55,256 @@ export default function AppShell({
   }, []);
 
   const center = searchParams?.get("center") || "Đại Phát";
+  const deptParam = searchParams?.get("dept") || "";
   let sectionGroup = "";
   let pageTitle = "Hệ thống Quản lý";
 
   if (pathname === "/") {
-    sectionGroup = "Bàn làm việc";
+    sectionGroup = "Bàn làm việc chung";
     pageTitle = `Tổng quan ${center}`;
   } else if (pathname?.startsWith("/calendar")) {
-    sectionGroup = "Bàn làm việc";
+    sectionGroup = "Bàn làm việc chung";
     pageTitle = `Lịch biểu ${center}`;
+  } else if (pathname?.startsWith("/students")) {
+    sectionGroup = "Bàn làm việc chung";
+    pageTitle = "Tra cứu Học viên";
   } else if (pathname?.startsWith("/admissions/queue")) {
-    sectionGroup = "Tuyển sinh";
-    pageTitle = "Hàng Chờ Tuyển Sinh";
+    sectionGroup = "Tuyển sinh & Sân tập";
+    pageTitle = "Hàng chờ Tuyển sinh";
   } else if (pathname?.startsWith("/admissions/list")) {
-    sectionGroup = "Tuyển sinh";
-    pageTitle = "Danh sách đã tạo";
+    sectionGroup = "Tuyển sinh & Sân tập";
+    pageTitle = "Đợt tuyển sinh đã tạo";
   } else if (pathname?.startsWith("/admissions/moto")) {
-    sectionGroup = "Tuyển sinh";
-    pageTitle = "Tuyển sinh Moto";
+    sectionGroup = "Tuyển sinh & Sân tập";
+    pageTitle = "Tuyển sinh Mô tô";
   } else if (pathname?.startsWith("/admissions/oto")) {
-    sectionGroup = "Tuyển sinh";
+    sectionGroup = "Tuyển sinh & Sân tập";
     pageTitle = "Tuyển sinh Ô tô";
   } else if (pathname?.startsWith("/admissions/students")) {
-    sectionGroup = "Tuyển sinh";
-    pageTitle = "Danh sách Tuyển Sinh";
+    sectionGroup =
+      deptParam === "ke-toan" ? "Phòng Kế toán" : "Tuyển sinh & Sân tập";
+    pageTitle =
+      deptParam === "ke-toan"
+        ? "Đối soát Học phí Tuyển sinh"
+        : "Danh sách Tuyển sinh";
   } else if (pathname?.startsWith("/admissions")) {
+    sectionGroup = "Tuyển sinh & Sân tập";
     pageTitle = "Tuyển sinh";
+  } else if (pathname?.startsWith("/records/contracts")) {
+    sectionGroup = "Tuyển sinh & Sân tập";
+    pageTitle = "Hợp đồng Đào tạo";
+  } else if (pathname?.startsWith("/yard-practice")) {
+    sectionGroup = "Tuyển sinh & Sân tập";
+    pageTitle = "Thuê xe tập sân & QR";
+  } else if (pathname?.startsWith("/exams/testing/practice")) {
+    sectionGroup = "Tuyển sinh & Sân tập";
+    pageTitle = "Lịch tập & Sân sát hạch";
   } else if (pathname?.startsWith("/courses/create")) {
-    sectionGroup = "Đào tạo";
+    sectionGroup = "Phòng Đào tạo";
     pageTitle = "Tạo khóa mới";
   } else if (pathname?.startsWith("/courses/approval")) {
-    sectionGroup = "Đào tạo";
-    pageTitle = "Danh Sách Chờ Duyệt";
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = "Khóa chờ duyệt";
   } else if (pathname?.startsWith("/courses/training-cards")) {
-    sectionGroup = "Đào tạo";
+    sectionGroup = "Phòng Đào tạo";
     pageTitle = "Tạo Thẻ Đào Tạo";
+  } else if (pathname?.startsWith("/courses/qr-generator")) {
+    sectionGroup =
+      deptParam === "ke-toan" ? "Phòng Kế toán" : "Phòng Đào tạo";
+    pageTitle =
+      deptParam === "ke-toan"
+        ? "Lệ phí & Mã VietQR Sát hạch"
+        : "Tạo mã QR";
   } else if (pathname?.startsWith("/courses/records-tracking")) {
-    sectionGroup = "Tuyển sinh & Đào tạo";
+    sectionGroup = "Văn thư & Lưu trữ";
     pageTitle = "Theo dõi Sổ Sách Khóa Học";
   } else if (pathname?.match(/^\/courses\/[^/]+$/)) {
-    sectionGroup = "Đào tạo";
+    sectionGroup = "Phòng Đào tạo";
     pageTitle = "Chi tiết khóa học";
   } else if (pathname?.startsWith("/courses")) {
-    sectionGroup = "Đào tạo";
+    sectionGroup = "Phòng Đào tạo";
     pageTitle = "Tiến độ đào tạo";
-  } else if (pathname?.startsWith("/students")) {
-    sectionGroup = "Đào tạo";
-    pageTitle = "Theo dõi Học viên";
-  } else if (pathname?.startsWith("/allocations")) {
-    sectionGroup = "Đào tạo";
+  } else if (pathname?.startsWith("/allocations") || pathname?.startsWith("/assignments")) {
+    sectionGroup = "Phòng Đào tạo";
     pageTitle = "Phân công Xe & Giáo viên";
-  } else if (pathname?.startsWith("/yard-practice")) {
-    sectionGroup = "Thuê xe";
-    pageTitle = "Thuê xe tập sân";
-  } else if (pathname?.startsWith("/exams/testing/practice")) {
-    sectionGroup = "Thuê xe";
-    pageTitle = "Lịch tập xe & Sân thi";
+  } else if (pathname?.startsWith("/teachers/handover")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = `Bàn giao Giáo viên (${center})`;
+  } else if (pathname?.startsWith("/teachers")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = `Danh sách Giáo viên (${center})`;
+  } else if (pathname?.startsWith("/cars/dat")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = "Thiết bị DAT";
+  } else if (pathname?.startsWith("/cars/handover")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = `Bàn giao Phương tiện (${center})`;
+  } else if (pathname?.startsWith("/cars")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = `Danh sách Phương tiện (${center})`;
+  } else if (pathname?.startsWith("/lesson-plans/moto")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = "Giáo án Mô tô";
+  } else if (pathname?.startsWith("/lesson-plans/oto")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = "Giáo án Ô tô";
+  } else if (pathname?.startsWith("/lesson-plans")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = "Giáo án";
+  } else if (pathname?.startsWith("/records/logbook")) {
+    sectionGroup = "Phòng Đào tạo";
+    pageTitle = "Sổ sách Đào tạo";
+  } else if (pathname?.startsWith("/exams/checkin/scanner")) {
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Trạm Quét Cổng Sát Hạch";
+  } else if (pathname?.startsWith("/exams/checkin")) {
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Checkin Sát Hạch";
   } else if (pathname?.startsWith("/exams/testing/eligibility")) {
-    sectionGroup = "Sát hạch";
-    pageTitle = "Xét điều kiện dự thi";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Xét điều kiện dự thi Sát hạch";
   } else if (pathname?.startsWith("/exams/testing/students")) {
-    sectionGroup = "Sát hạch";
-    pageTitle = "Danh sách dự thi";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Danh sách dự thi Sát hạch";
+  } else if (pathname?.startsWith("/exams/testing/minutes")) {
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Biên bản & Thẻ thi Sát hạch";
+  } else if (pathname?.startsWith("/exams/testing/licenses")) {
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Cấp bằng & Trả GPLX";
   } else if (pathname?.startsWith("/exams/testing/supervision")) {
-    sectionGroup = "Sát hạch";
+    sectionGroup = "Khảo thí & Sát hạch";
     pageTitle = "Nhật ký Check-in Sát hạch";
   } else if (pathname?.startsWith("/exams/testing/stats")) {
-    sectionGroup = "Sát hạch";
+    sectionGroup = "Khảo thí & Sát hạch";
     pageTitle = "Thống kê kết quả KQSH";
   } else if (pathname?.startsWith("/exams/testing/scores")) {
-    sectionGroup = "Sát hạch";
+    sectionGroup = "Khảo thí & Sát hạch";
     pageTitle = "Kết quả & Thống kê KQSH";
   } else if (pathname?.startsWith("/exams/testing")) {
+    sectionGroup = "Khảo thí & Sát hạch";
     pageTitle = "Sát hạch";
+  } else if (pathname?.startsWith("/exams/graduation/checkin/scanner")) {
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Máy Quét CCCD & In Bill Tốt Nghiệp";
+  } else if (pathname?.startsWith("/exams/graduation/checkin")) {
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Máy Duyệt Hồ Sơ Checkin Tốt Nghiệp";
   } else if (pathname?.startsWith("/exams/graduation/upload")) {
-    sectionGroup = "Tốt nghiệp";
-    pageTitle = "Upload dữ liệu";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Nạp dữ liệu Tốt nghiệp";
   } else if (pathname?.startsWith("/exams/graduation/eligibility")) {
-    sectionGroup = "Tốt nghiệp";
-    pageTitle = "Xét điều kiện dự thi";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Xét điều kiện Tốt nghiệp";
+  } else if (pathname?.startsWith("/exams/graduation/minutes")) {
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Biên bản Tốt nghiệp";
   } else if (pathname?.startsWith("/exams/graduation/students")) {
-    sectionGroup = "Tốt nghiệp";
-    pageTitle = "Danh sách dự thi";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Danh sách dự thi Tốt nghiệp";
   } else if (pathname?.startsWith("/exams/graduation/scores")) {
-    sectionGroup = "Tốt nghiệp";
-    pageTitle = "Cập nhật điểm thi";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Cập nhật điểm thi Tốt nghiệp";
   } else if (pathname?.startsWith("/exams/graduation/stats")) {
-    sectionGroup = "Tốt nghiệp";
-    pageTitle = "Thống kê kết quả";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Thống kê Tốt nghiệp";
   } else if (pathname?.startsWith("/exams/graduation")) {
-    pageTitle = "Tốt nghiệp";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Tốt nghiệp (Ô tô)";
   } else if (pathname?.startsWith("/exams/schedule")) {
-    sectionGroup = "Quản lý kỳ thi";
-    pageTitle = "Lịch thi";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Lịch thi tổng hợp";
   } else if (pathname?.startsWith("/exams/car-inspection")) {
-    sectionGroup = "Quản lý kỳ thi";
-    pageTitle = "Lịch tập & kiểm tra xe";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Kiểm tra xe định kỳ";
   } else if (pathname?.startsWith("/exams")) {
+    sectionGroup = "Khảo thí & Sát hạch";
     pageTitle = "Quản lý kỳ thi";
   } else if (pathname?.startsWith("/absent/graduation")) {
-    sectionGroup = "Vắng Rớt";
-    pageTitle = "VR Tốt nghiệp";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Vắng Rớt Tốt nghiệp";
   } else if (pathname?.startsWith("/absent/testing")) {
-    sectionGroup = "Vắng Rớt";
-    pageTitle = "VR Sát hạch";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Vắng Rớt Sát hạch";
   } else if (pathname?.startsWith("/absent/storage")) {
-    sectionGroup = "Vắng Rớt";
-    pageTitle = "Quản lý ngăn xếp";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Ngăn xếp tủ Vắng/Rớt";
   } else if (pathname?.startsWith("/absent")) {
-    pageTitle = "Vắng Rớt";
-  } else if (pathname?.startsWith("/teachers/handover")) {
-    sectionGroup = "Giáo viên";
-    pageTitle = `Bàn giao hồ sơ (${center})`;
-  } else if (pathname?.startsWith("/teachers")) {
-    sectionGroup = "Giáo viên";
-    pageTitle = `Danh sách giáo viên (${center})`;
-  } else if (pathname?.startsWith("/cars/dat")) {
-    sectionGroup = "Phương tiện";
-    pageTitle = "Danh sách DAT";
-  } else if (pathname?.startsWith("/cars/handover")) {
-    sectionGroup = "Phương tiện";
-    pageTitle = `Bàn giao phương tiện (${center})`;
-  } else if (pathname?.startsWith("/cars")) {
-    sectionGroup = "Phương tiện";
-    pageTitle = `Danh sách phương tiện (${center})`;
-  } else if (pathname?.startsWith("/records/contracts")) {
-    sectionGroup = "Sổ sách";
-    pageTitle = "Hợp đồng Đào tạo";
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Hồ sơ Vắng / Rớt";
+  } else if (pathname?.startsWith("/invoices")) {
+    sectionGroup = "Phòng Kế toán";
+    pageTitle = "Hoá đơn điện tử";
+  } else if (pathname?.startsWith("/records/exam-archive")) {
+    sectionGroup = "Văn thư & Lưu trữ";
+    const tab = searchParams?.get("tab") || "BC1";
+    const tabLabel =
+      tab === "TOT_NGHIEP"
+        ? "Lưu trữ Tốt nghiệp"
+        : tab === "BC2"
+          ? "Lưu trữ BC2"
+          : tab === "SAT_HACH"
+            ? "Lưu trữ Sát hạch"
+            : "Lưu trữ BC1 (Theo Khóa)";
+    pageTitle = tabLabel;
   } else if (pathname?.startsWith("/records/decisions")) {
-    sectionGroup = "Sổ sách";
-    pageTitle = "Quyết định khóa";
+    sectionGroup = "Văn thư & Lưu trữ";
+    pageTitle = "Lưu trữ BC1";
   } else if (pathname?.startsWith("/records/documents")) {
-    sectionGroup = "Sổ sách";
+    sectionGroup = "Văn thư & Lưu trữ";
     pageTitle = "Công văn chung";
-  } else if (pathname?.startsWith("/records/logbook")) {
-    sectionGroup = "Sổ sách";
-    pageTitle = "Quản lý Sổ Sách";
   } else if (pathname?.startsWith("/records")) {
-    pageTitle = "Sổ sách";
-  } else if (pathname?.startsWith("/lesson-plans/moto")) {
-    sectionGroup = "Sổ sách";
-    pageTitle = "Giáo án MOTO";
-  } else if (pathname?.startsWith("/lesson-plans/oto")) {
-    sectionGroup = "Sổ sách";
-    pageTitle = "Giáo án OTO";
-  } else if (pathname?.startsWith("/lesson-plans")) {
-    pageTitle = "Giáo án";
-  } else if (pathname?.startsWith("/zalo-oa/inbox")) {
-    sectionGroup = "Chăm sóc khách hàng";
-    pageTitle = "Hộp thư Tư vấn Zalo OA";
-  } else if (pathname?.startsWith("/zalo-oa/ai-bot")) {
-    sectionGroup = "Chăm sóc khách hàng";
-    pageTitle = "Trợ lý AI Tự động";
-  } else if (pathname?.startsWith("/zalo-oa/admission-notice")) {
-    sectionGroup = "Thông báo Zalo ZNS";
-    pageTitle = "Thông báo Trúng tuyển";
-  } else if (pathname?.startsWith("/zalo-oa/exam-reminder")) {
-    sectionGroup = "Thông báo Zalo ZNS";
-    pageTitle = "Nhắc lịch thi TN & SH";
-  } else if (pathname?.startsWith("/zalo-oa/moto")) {
-    sectionGroup = "Thông báo Zalo ZNS";
-    pageTitle = "Chiến dịch Mô tô";
-  } else if (pathname?.startsWith("/zalo-oa/oto-queue")) {
-    sectionGroup = "Quản lý Zalo OA";
-    pageTitle = "Hàng chờ GĐ2 & Hẹn giờ tự động";
-  } else if (pathname?.startsWith("/zalo-oa/oto")) {
-    sectionGroup = "Thông báo Zalo ZNS";
-    pageTitle =
-      searchParams?.get("tab") === "gd2"
-        ? "Hàng chờ Ô tô GĐ2 (Đã gửi GĐ1 → Chờ GĐ2)"
-        : "Học Online Ô tô (GĐ1 & GĐ2)";
-  } else if (pathname?.startsWith("/zalo-oa/config")) {
-    sectionGroup = "Quản lý Zalo OA";
-    pageTitle = "Cấu hình & Webhook";
-  } else if (pathname?.startsWith("/zalo-oa/history")) {
-    sectionGroup = "Quản lý Zalo OA";
-    pageTitle = "Lịch sử & Báo cáo";
-  } else if (pathname?.startsWith("/zalo-oa")) {
-    sectionGroup = "Chăm sóc khách hàng";
-    pageTitle = "Zalo OA";
+    sectionGroup = "Văn thư & Lưu trữ";
+    pageTitle = "Văn thư & Sổ sách";
   } else if (pathname?.startsWith("/archive")) {
-    sectionGroup = "Lưu trữ";
+    sectionGroup = "Văn thư & Lưu trữ";
     const tab = searchParams?.get("tab") || "teachers";
     if (tab === "cars" || tab === "car_images") {
-      pageTitle = `Phương tiện (${center})`;
+      pageTitle = `Hồ sơ lưu trữ Phương tiện (${center})`;
     } else if (tab === "staff") {
-      pageTitle = `Nhân viên (${center})`;
+      pageTitle = `Hồ sơ lưu trữ Nhân viên (${center})`;
     } else {
-      pageTitle = `Giáo viên (${center})`;
+      pageTitle = `Hồ sơ lưu trữ Giáo viên (${center})`;
     }
-  } else if (pathname?.startsWith("/settings")) {
-    sectionGroup = "Hệ thống";
-    pageTitle = "Cấu hình";
-  } else if (pathname?.startsWith("/assignments")) {
-    sectionGroup = "Đào tạo";
-    pageTitle = "Phân công nguồn lực";
-  } else if (pathname?.startsWith("/invoices")) {
-    sectionGroup = "Tuyển sinh & Kế toán";
-    pageTitle = "Hoá đơn điện tử";
   } else if (pathname?.startsWith("/nas")) {
-    sectionGroup = "Nguồn lực & Hệ thống";
-    pageTitle = "Ổ NAS";
+    sectionGroup = "Văn thư & Lưu trữ";
+    pageTitle = "Ổ NAS — Backup Server D";
+  } else if (pathname?.startsWith("/zalo-oa/inbox")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Hộp thư Tư vấn Zalo OA";
+  } else if (pathname?.startsWith("/zalo-oa/ai-bot")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Trợ lý AI Tự động";
+  } else if (pathname?.startsWith("/zalo-oa/admission-notice")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Thông báo Trúng tuyển (ZNS)";
+  } else if (pathname?.startsWith("/zalo-oa/exam-reminder")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Nhắc lịch thi TN & SH (ZNS)";
+  } else if (pathname?.startsWith("/zalo-oa/moto")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Chiến dịch ZNS Mô tô";
+  } else if (pathname?.startsWith("/zalo-oa/oto-queue")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Hàng đợi hẹn giờ ZNS tự động";
+  } else if (pathname?.startsWith("/zalo-oa/oto")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle =
+      searchParams?.get("tab") === "gd2"
+        ? "Học Online Ô tô (GĐ2 — Chờ gửi)"
+        : "Học Online Ô tô (GĐ1)";
+  } else if (pathname?.startsWith("/zalo-oa/config")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Cấu hình & Webhook Zalo OA";
+  } else if (pathname?.startsWith("/zalo-oa/history")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Lịch sử & Báo cáo ZNS";
+  } else if (pathname?.startsWith("/zalo-oa")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Zalo OA";
+  } else if (pathname?.startsWith("/settings")) {
+    sectionGroup = "Quản trị Hệ thống";
+    pageTitle = "Cấu hình & Phân quyền";
   }
 
   useEffect(() => {
@@ -271,6 +320,10 @@ export default function AppShell({
     pathname?.startsWith("/s/") ||
     pathname?.startsWith("/exams/testing/point") ||
     (pathname?.startsWith("/exams/testing/supervision") &&
+      searchParams?.get("fullscreen") === "1") ||
+    (pathname?.startsWith("/exams/checkin") &&
+      searchParams?.get("fullscreen") === "1") ||
+    (pathname?.startsWith("/exams/graduation/checkin") &&
       searchParams?.get("fullscreen") === "1")
   ) {
     return <ToastProvider>{children}</ToastProvider>;

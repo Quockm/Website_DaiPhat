@@ -2,9 +2,11 @@
 
 import sql from "mssql";
 import { getDbConnection } from "@/lib/db";
+import { requireModulePermission } from "@/lib/auth";
 
 export async function getCoursesForContracts() {
   try {
+    await requireModulePermission(["so_sach", "tuyen_sinh", "dao_tao"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     const result = await pool.request().query(`
       WITH AllCourseCodes AS (
@@ -16,6 +18,7 @@ export async function getCoursesForContracts() {
         c.MaKhoa,
         ISNULL(NULLIF(LTRIM(RTRIM(a.Hang)), N''), N'B') AS HangXe,
         ISNULL(NULLIF(LTRIM(RTRIM(k.NgayHoc)), N''), a.NgayKhaiGiang) AS KhaiGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.NgayKt)), N''), a.NgayBeGiang) AS BeGiang,
         (SELECT COUNT(*) FROM App_HocVien_V2 h WHERE LTRIM(RTRIM(h.MaKhoa)) = c.MaKhoa) AS SiSo
       FROM AllCourseCodes c
       LEFT JOIN App_Khoa a ON LTRIM(RTRIM(a.MaKhoa)) = c.MaKhoa
@@ -32,6 +35,7 @@ export async function getCoursesForContracts() {
 
 export async function getStudentsByCourse(maKhoa: string) {
   try {
+    await requireModulePermission(["so_sach", "tuyen_sinh", "dao_tao"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await pool.request().query(`
       IF COL_LENGTH('App_HocVien_V2', 'DiaChi') IS NULL
@@ -96,6 +100,7 @@ export async function updateContractStudentInfo(params: {
   hocPhi: number;
 }) {
   try {
+    await requireModulePermission(["so_sach", "tuyen_sinh"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await pool.request().query(`
       IF COL_LENGTH('App_HocVien_V2', 'DiaChi') IS NULL

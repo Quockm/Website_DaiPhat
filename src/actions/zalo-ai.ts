@@ -92,7 +92,7 @@ export async function saveZaloAiConfig(data: {
   SystemPrompt: string;
 }) {
   try {
-    await requireRoles(["Admin", "Đào tạo"]);
+    await requireModulePermission("zalo_ai_bot");
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await ensureZaloAiSchema(pool);
 
@@ -233,6 +233,7 @@ export async function updateZaloTechTicketStatus(params: {
   id: number;
   status: "PENDING" | "RESOLVED";
   resolvedNote?: string;
+  sendZaloReply?: boolean;
 }) {
   try {
     await requireModulePermission(["zalo_ai_bot", "zalo_inbox", "dao_tao"]);
@@ -241,16 +242,13 @@ export async function updateZaloTechTicketStatus(params: {
     await ensureZaloAiSchema(pool);
 
     const staffName = session?.fullName || session?.username || "Kỹ thuật";
+    const cleanNote = (params.resolvedNote || "").trim();
 
     const ticketRes = await pool
       .request()
       .input("ID", sql.Int, params.id)
       .input("Status", sql.NVarChar(30), params.status)
-      .input(
-        "Note",
-        sql.NVarChar(500),
-        (params.resolvedNote || "").trim() || null
-      )
+      .input("Note", sql.NVarChar(500), cleanNote || null)
       .input(
         "By",
         sql.NVarChar(150),
@@ -262,11 +260,15 @@ export async function updateZaloTechTicketStatus(params: {
             ResolvedNote = COALESCE(@Note, ResolvedNote),
             ResolvedBy = @By,
             ResolvedAt = CASE WHEN @Status = N'RESOLVED' THEN GETDATE() ELSE NULL END
-        OUTPUT INSERTED.ZaloUserId
+        OUTPUT INSERTED.ZaloUserId, INSERTED.CCCD, INSERTED.CourseCode, INSERTED.ResolvedNote
         WHERE ID = @ID
       `);
 
-    const zaloUserId = ticketRes.recordset[0]?.ZaloUserId;
+    const ticketRow = ticketRes.recordset[0];
+    const zaloUserId = ticketRow?.ZaloUserId;
+    let zaloNotified = false;
+    let zaloNotifyError: string | undefined;
+
     if (zaloUserId && params.status === "RESOLVED") {
       await pool
         .request()
@@ -277,11 +279,37 @@ export async function updateZaloTechTicketStatus(params: {
               UpdatedAt = GETUTCDATE()
           WHERE ZaloUserId = @UserId
         `);
+
+      if (params.sendZaloReply !== false) {
+        const finalNote =
+          cleanNote ||
+          ticketRow?.ResolvedNote ||
+          "Đã kiểm tra và kích hoạt lại tài khoản học Online";
+        const cccdText = ticketRow?.CCCD ? ` (CCCD: ${ticketRow.CCCD})` : "";
+        const replyText =
+          `Dạ bộ phận Kỹ thuật Trung tâm Đại Phát đã xử lý xong phiếu hỗ trợ Học Lý thuyết Online của anh/chị${cccdText}.\n` +
+          `• Kết quả xử lý: ${finalNote}.\n` +
+          `Anh/chị vui lòng truy cập lại https://portal.gdnndaiphat.edu.vn để đăng nhập và tiếp tục học nhé ạ!`;
+
+        try {
+          const { sendZaloChatReply } = await import("@/actions/zalo-chat");
+          const sendRes = await sendZaloChatReply({
+            zaloUserId,
+            text: replyText,
+          });
+          zaloNotified = Boolean(sendRes?.success);
+          if (!sendRes?.success && sendRes?.error) {
+            zaloNotifyError = sendRes.error;
+          }
+        } catch (notifyErr: any) {
+          zaloNotifyError = notifyErr?.message || String(notifyErr);
+        }
+      }
     }
 
     revalidatePath("/zalo-oa/ai-bot");
     revalidatePath("/zalo-oa/inbox");
-    return { success: true };
+    return { success: true, zaloNotified, zaloNotifyError };
   } catch (err: any) {
     return { success: false, error: err.message };
   }
@@ -310,6 +338,7 @@ export async function toggleConversationAi(
   enabled: boolean
 ) {
   try {
+    await requireModulePermission(["zalo_inbox", "zalo_ai_bot", "zalo_oa"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await ensureZaloAiSchema(pool);
     await pool

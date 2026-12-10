@@ -15,14 +15,50 @@ type Props = {
   initialIncomplete: number;
   initialPages: number;
   courseList: CourseOption[];
+  canEditTraining?: boolean;
+  canEditInvoice?: boolean;
 };
 
-const TextInputCell = ({ initialValue, onSave, placeholder, type = "text", wide = false }: any) => {
+function renderLicenseBadge(student: StudentData) {
+  const st = (student.TrangThaiCapBang || "").trim().toUpperCase();
+  if (st === "DA_TRA_HV") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 mt-1">
+        ✓ Đã phát bằng{student.NgayTraBang ? ` (${student.NgayTraBang})` : ""}
+      </span>
+    );
+  }
+  if (st === "DA_VE_TT") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-sky-50 text-sky-700 border border-sky-200 mt-1">
+        ● Bằng đã về TT{student.SoHieu_GPLX ? ` (${student.SoHieu_GPLX})` : ""}
+      </span>
+    );
+  }
+  if (st === "CHO_CAP") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-200 mt-1">
+        ⏳ Đạt SH • Chờ cấp bằng
+      </span>
+    );
+  }
+  return null;
+}
+
+const TextInputCell = ({ initialValue, onSave, placeholder, type = "text", wide = false, disabled = false }: any) => {
   const [val, setVal] = useState(initialValue || "");
   
   useEffect(() => {
     setVal(initialValue || "");
   }, [initialValue]);
+
+  if (disabled) {
+    return (
+      <span className={`inline-block text-xs font-medium text-slate-700 ${wide ? "mt-1 block" : ""}`}>
+        {val || "-"}
+      </span>
+    );
+  }
 
   if (type === "date") {
     return (
@@ -70,7 +106,16 @@ const TRAINING_ITEMS = [
   { key: 'DT_DAT', label: 'Thực hành DAT', shortLabel: 'DAT', icon: '🛣️', desc: 'Giám sát quãng đường & thời gian' },
 ];
 
-export default function StudentsClient({ initialStudents, initialTotal, initialCompleted, initialIncomplete, initialPages, courseList }: Props) {
+export default function StudentsClient({
+  initialStudents,
+  initialTotal,
+  initialCompleted,
+  initialIncomplete,
+  initialPages,
+  courseList,
+  canEditTraining = false,
+  canEditInvoice = false,
+}: Props) {
   const [students, setStudents] = useState<StudentData[]>(initialStudents);
   const [total, setTotal] = useState(initialTotal);
   const [completed, setCompleted] = useState(initialCompleted);
@@ -400,7 +445,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                   className="h-9 pl-9 pr-4 border border-slate-200 bg-white rounded-lg text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 w-full sm:w-64"
                 />
               </div>
-              {course !== "all" && course !== "" && (
+              {canEditTraining && course !== "all" && course !== "" && (
                 <label className="cursor-pointer h-9 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-2 transition-colors shadow-xs whitespace-nowrap" title="Chọn nhiều file để tự động nhận diện và upload cho cả Khóa">
                   <Upload className="w-4 h-4" />
                   <span>Upload Khóa</span>
@@ -411,6 +456,12 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                     onChange={handleBulkUpload} 
                   />
                 </label>
+              )}
+              {!canEditTraining && (
+                <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold whitespace-nowrap">
+                  <Eye className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Chế độ Tra cứu (Chỉ xem)</span>
+                </span>
               )}
             </div>
           </div>
@@ -452,14 +503,16 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 <div className="font-bold text-slate-900">{student.HoTen}</div>
                 <div className="text-xs text-slate-500">{student.NgaySinh} · {student.CCCD}</div>
                 <div className="text-xs text-slate-400 break-all">{student.MaDK}</div>
+                <div>{renderLicenseBadge(student)}</div>
                 <div className="text-xs font-bold text-indigo-700">Khóa: {student.MaKhoa || "-"}</div>
                 <label className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
                   <span>Hoá đơn điện tử (HĐĐT)</span>
                   <input
                     type="checkbox"
+                    disabled={!canEditInvoice}
                     checked={Boolean(student.DaXuatHDDT)}
                     onChange={(e) => handleUpdate(student.MaDK, "DaXuatHDDT", e.target.checked ? 1 : 0)}
-                    className="w-4 h-4 text-emerald-600 rounded"
+                    className="w-4 h-4 text-emerald-600 rounded disabled:opacity-60"
                   />
                 </label>
 
@@ -473,31 +526,31 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                       Tiến độ {uploadCount}/8
                     </button>
                     <label className="block text-xs font-semibold text-slate-500">Số hợp đồng
-                      <TextInputCell wide initialValue={student.SoHopDong_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "SoHopDong_Oto", v)} placeholder="Số HĐ" />
+                      <TextInputCell wide disabled={!canEditTraining} initialValue={student.SoHopDong_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "SoHopDong_Oto", v)} placeholder="Số HĐ" />
                     </label>
                     <label className="block text-xs font-semibold text-slate-500">Ngày ký hợp đồng
-                      <TextInputCell wide type="date" initialValue={student.NgayKyHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "NgayKyHD_Oto", v)} />
+                      <TextInputCell wide disabled={!canEditTraining} type="date" initialValue={student.NgayKyHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "NgayKyHD_Oto", v)} />
                     </label>
                     <label className="block text-xs font-semibold text-slate-500">Số thanh lý
-                      <TextInputCell wide initialValue={student.SoTLHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "SoTLHD_Oto", v)} placeholder="Số TLHĐ" />
+                      <TextInputCell wide disabled={!canEditTraining} initialValue={student.SoTLHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "SoTLHD_Oto", v)} placeholder="Số TLHĐ" />
                     </label>
                     <label className="block text-xs font-semibold text-slate-500">Ngày ký thanh lý
-                      <TextInputCell wide type="date" initialValue={student.NgayKyTLHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "NgayKyTLHD_Oto", v)} />
+                      <TextInputCell wide disabled={!canEditTraining} type="date" initialValue={student.NgayKyTLHD_Oto} onSave={(v: string) => handleUpdate(student.MaDK, "NgayKyTLHD_Oto", v)} />
                     </label>
                     <label className="block text-xs font-semibold text-slate-500">Ngày tốt nghiệp
-                      <TextInputCell wide type="date" initialValue={student.NgayThiDat_TN} onSave={(v: string) => handleUpdate(student.MaDK, "NgayThiDat_TN", v)} />
+                      <TextInputCell wide disabled={!canEditTraining} type="date" initialValue={student.NgayThiDat_TN} onSave={(v: string) => handleUpdate(student.MaDK, "NgayThiDat_TN", v)} />
                     </label>
                     <label className="block text-xs font-semibold text-slate-500">Ngày sát hạch
-                      <TextInputCell wide type="date" initialValue={student.NgayThiDat_SH} onSave={(v: string) => handleUpdate(student.MaDK, "NgayThiDat_SH", v)} />
+                      <TextInputCell wide disabled={!canEditTraining} type="date" initialValue={student.NgayThiDat_SH} onSave={(v: string) => handleUpdate(student.MaDK, "NgayThiDat_SH", v)} />
                     </label>
                     <label className="block text-xs font-semibold text-slate-500">Số hiệu GPLX
-                      <TextInputCell wide initialValue={student.SoHieu_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoHieu_GPLX", v)} placeholder="Số hiệu" />
+                      <TextInputCell wide disabled={!canEditTraining} initialValue={student.SoHieu_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoHieu_GPLX", v)} placeholder="Số hiệu" />
                     </label>
                     <label className="block text-xs font-semibold text-slate-500">Số vào sổ
-                      <TextInputCell wide initialValue={student.SoVaoSo_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoVaoSo_GPLX", v)} placeholder="Số vào sổ" />
+                      <TextInputCell wide disabled={!canEditTraining} initialValue={student.SoVaoSo_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoVaoSo_GPLX", v)} placeholder="Số vào sổ" />
                     </label>
                     <label className="block text-xs font-semibold text-slate-500">Số quyết định cấp
-                      <TextInputCell wide initialValue={student.SoQDCap_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoQDCap_GPLX", v)} placeholder="Số QĐ" />
+                      <TextInputCell wide disabled={!canEditTraining} initialValue={student.SoQDCap_GPLX} onSave={(v: string) => handleUpdate(student.MaDK, "SoQDCap_GPLX", v)} placeholder="Số QĐ" />
                     </label>
                   </>
                 )}
@@ -505,20 +558,20 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                 {isMoto && (
                   <div className="space-y-2 text-sm">
                     <label className="flex items-center justify-between gap-3">Hợp đồng
-                      <input type="checkbox" checked={student.HS_HopDong === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_HopDong", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded" />
+                      <input type="checkbox" disabled={!canEditTraining} checked={student.HS_HopDong === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_HopDong", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded disabled:opacity-60" />
                     </label>
                     <label className="flex items-center justify-between gap-3">Quyết định
-                      <input type="checkbox" checked={student.HS_KyTen === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_KyTen", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded" />
+                      <input type="checkbox" disabled={!canEditTraining} checked={student.HS_KyTen === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_KyTen", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded disabled:opacity-60" />
                     </label>
                     <label className="flex items-center justify-between gap-3">Giáo án
-                      <input type="checkbox" checked={student.HS_DiemDanhLT === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_DiemDanhLT", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded" />
+                      <input type="checkbox" disabled={!canEditTraining} checked={student.HS_DiemDanhLT === 1} onChange={(e) => handleUpdate(student.MaDK, "HS_DiemDanhLT", e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded disabled:opacity-60" />
                     </label>
                     <div className="text-xs font-bold">{motoDone ? "Hoàn thiện" : "Chưa đủ hồ sơ"}</div>
                     <select
-                      disabled={!motoDone}
+                      disabled={!canEditTraining || !motoDone}
                       value={student.SH_KetQua || ""}
                       onChange={(e) => handleUpdate(student.MaDK, "SH_KetQua", e.target.value)}
-                      className="w-full px-2 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                      className="w-full px-2 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100"
                     >
                       <option value="">Sát hạch</option>
                       <option value="Đậu">Đậu</option>
@@ -602,19 +655,21 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                         <div className={`font-bold ${isCompleted ? 'text-emerald-600' : 'text-slate-900'}`}>{student.HoTen}</div>
                         <div className="text-slate-500 text-xs mt-0.5 whitespace-nowrap">{student.NgaySinh} | <span className="font-mono">{student.CCCD}</span></div>
                         <div className="text-slate-400 text-xs mt-0.5 font-mono whitespace-nowrap">{student.MaDK}</div>
+                        {renderLicenseBadge(student)}
                       </td>
                       <td className="px-4 py-3 font-bold text-indigo-700 text-xs border-r border-slate-200 whitespace-nowrap">
                         {student.MaKhoa || '-'}
                       </td>
                       <td
                         className="px-3 py-3 text-center border-r border-slate-200 whitespace-nowrap"
-                        title={student.HDDT_Info || "Chưa có Hoá đơn điện tử (Click để tick/bỏ tick)"}
+                        title={student.HDDT_Info || (canEditInvoice ? "Chưa có Hoá đơn điện tử (Click để tick/bỏ tick)" : "Trạng thái Hoá đơn điện tử")}
                       >
                         <input
                           type="checkbox"
+                          disabled={!canEditInvoice}
                           checked={Boolean(student.DaXuatHDDT)}
                           onChange={(e) => handleUpdate(student.MaDK, 'DaXuatHDDT', e.target.checked ? 1 : 0)}
-                          className="w-4 h-4 accent-emerald-600 rounded cursor-pointer transition-transform hover:scale-110"
+                          className="w-4 h-4 accent-emerald-600 rounded cursor-pointer transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-60"
                         />
                       </td>
                       
@@ -643,7 +698,7 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                                     title="Click để xem và tick hoàn thành từng mục"
                                   >
                                     <FolderOpen className="w-3.5 h-3.5 flex-none" />
-                                    <span>Quản lý</span>
+                                    <span>{canEditTraining ? "Quản lý" : "Xem"}</span>
                                     <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ml-0.5 whitespace-nowrap ${
                                       isFull ? "bg-emerald-600 text-white" : isEmpty ? "bg-slate-200 text-slate-700" : "bg-amber-500 text-white"
                                     }`}>
@@ -651,56 +706,58 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                                     </span>
                                   </button>
 
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleBatchTickAll(student.MaDK, !isFull);
-                                    }}
-                                    className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
-                                      isFull
-                                        ? "bg-emerald-100 text-emerald-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 border-emerald-200"
-                                        : "bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300 border-slate-200 shadow-2xs"
-                                    }`}
-                                    title={isFull ? "Click để bỏ chọn tất cả 8 mục" : "Click để tick hoàn thành nhanh cả 8/8 mục"}
-                                  >
-                                    <Check className="w-3.5 h-3.5 stroke-[3]" />
-                                  </button>
+                                  {canEditTraining && (
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleBatchTickAll(student.MaDK, !isFull);
+                                      }}
+                                      className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+                                        isFull
+                                          ? "bg-emerald-100 text-emerald-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 border-emerald-200"
+                                          : "bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300 border-slate-200 shadow-2xs"
+                                      }`}
+                                      title={isFull ? "Click để bỏ chọn tất cả 8 mục" : "Click để tick hoàn thành nhanh cả 8/8 mục"}
+                                    >
+                                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                    </button>
+                                  )}
                                 </div>
                               );
                             })()}
                           </td>
-                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell initialValue={student.SoHopDong_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'SoHopDong_Oto', v)} placeholder="Số HĐ" /></td>
-                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell type="date" initialValue={student.NgayKyHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayKyHD_Oto', v)} /></td>
-                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell initialValue={student.SoTLHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'SoTLHD_Oto', v)} placeholder="Số TLHĐ" /></td>
-                          <td className="px-2 py-3 text-center border-r border-slate-200 bg-amber-50/5"><TextInputCell type="date" initialValue={student.NgayKyTLHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayKyTLHD_Oto', v)} /></td>
-                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell type="date" initialValue={student.NgayThiDat_TN} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayThiDat_TN', v)} /></td>
-                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell type="date" initialValue={student.NgayThiDat_SH} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayThiDat_SH', v)} /></td>
-                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell initialValue={student.SoHieu_GPLX} onSave={(v: any) => handleUpdate(student.MaDK, 'SoHieu_GPLX', v)} placeholder="Số hiệu" /></td>
-                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell initialValue={student.SoVaoSo_GPLX} onSave={(v: any) => handleUpdate(student.MaDK, 'SoVaoSo_GPLX', v)} placeholder="Số vào sổ" /></td>
-                          <td className="px-2 py-3 text-center bg-emerald-50/5"><TextInputCell initialValue={student.SoQDCap_GPLX} onSave={(v: any) => handleUpdate(student.MaDK, 'SoQDCap_GPLX', v)} placeholder="Số QĐ" /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell disabled={!canEditTraining} initialValue={student.SoHopDong_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'SoHopDong_Oto', v)} placeholder="Số HĐ" /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell disabled={!canEditTraining} type="date" initialValue={student.NgayKyHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayKyHD_Oto', v)} /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-amber-50/5"><TextInputCell disabled={!canEditTraining} initialValue={student.SoTLHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'SoTLHD_Oto', v)} placeholder="Số TLHĐ" /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-200 bg-amber-50/5"><TextInputCell disabled={!canEditTraining} type="date" initialValue={student.NgayKyTLHD_Oto} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayKyTLHD_Oto', v)} /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell disabled={!canEditTraining} type="date" initialValue={student.NgayThiDat_TN} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayThiDat_TN', v)} /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell disabled={!canEditTraining} type="date" initialValue={student.NgayThiDat_SH} onSave={(v: any) => handleUpdate(student.MaDK, 'NgayThiDat_SH', v)} /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell disabled={!canEditTraining} initialValue={student.SoHieu_GPLX} onSave={(v: any) => handleUpdate(student.MaDK, 'SoHieu_GPLX', v)} placeholder="Số hiệu" /></td>
+                          <td className="px-2 py-3 text-center border-r border-slate-100 bg-emerald-50/5"><TextInputCell disabled={!canEditTraining} initialValue={student.SoVaoSo_GPLX} onSave={(v: any) => handleUpdate(student.MaDK, 'SoVaoSo_GPLX', v)} placeholder="Số vào sổ" /></td>
+                          <td className="px-2 py-3 text-center bg-emerald-50/5"><TextInputCell disabled={!canEditTraining} initialValue={student.SoQDCap_GPLX} onSave={(v: any) => handleUpdate(student.MaDK, 'SoQDCap_GPLX', v)} placeholder="Số QĐ" /></td>
                         </>
                       )}
 
                       {isMoto && (
                         <>
                           <td className="px-4 py-3 text-center">
-                            <input type="checkbox" checked={student.HS_HopDong === 1} onChange={(e) => handleUpdate(student.MaDK, 'HS_HopDong', e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer transition-transform hover:scale-110" />
+                            <input type="checkbox" disabled={!canEditTraining} checked={student.HS_HopDong === 1} onChange={(e) => handleUpdate(student.MaDK, 'HS_HopDong', e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-60" />
                           </td>
                           <td className="px-4 py-3 text-center">
-                            <input type="checkbox" checked={student.HS_KyTen === 1} onChange={(e) => handleUpdate(student.MaDK, 'HS_KyTen', e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer transition-transform hover:scale-110" />
+                            <input type="checkbox" disabled={!canEditTraining} checked={student.HS_KyTen === 1} onChange={(e) => handleUpdate(student.MaDK, 'HS_KyTen', e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-60" />
                           </td>
                           <td className="px-4 py-3 text-center">
-                            <input type="checkbox" checked={student.HS_DiemDanhLT === 1} onChange={(e) => handleUpdate(student.MaDK, 'HS_DiemDanhLT', e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer transition-transform hover:scale-110" />
+                            <input type="checkbox" disabled={!canEditTraining} checked={student.HS_DiemDanhLT === 1} onChange={(e) => handleUpdate(student.MaDK, 'HS_DiemDanhLT', e.target.checked ? 1 : null)} className="w-4 h-4 text-indigo-600 rounded cursor-pointer transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-60" />
                           </td>
                           <td className="px-4 py-3 text-center bg-indigo-50/30 whitespace-nowrap">
                             {motoCheckAll ? <span className="bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap">Hoàn thiện</span> : <span className="text-slate-400 text-xs">-</span>}
                           </td>
                           <td className="px-4 py-3 text-center bg-slate-50/60">
                             <select 
-                              disabled={!motoCheckAll}
+                              disabled={!canEditTraining || !motoCheckAll}
                               value={student.SH_KetQua || ''}
                               onChange={(e) => handleUpdate(student.MaDK, 'SH_KetQua', e.target.value)}
-                              className={`w-20 px-2 py-1 text-xs border rounded-md font-semibold ${motoCheckAll ? 'border-amber-300 bg-white text-amber-800' : 'border-slate-200 bg-slate-100 cursor-not-allowed text-slate-400'}`}
+                              className={`w-20 px-2 py-1 text-xs border rounded-md font-semibold ${canEditTraining && motoCheckAll ? 'border-amber-300 bg-white text-amber-800' : 'border-slate-200 bg-slate-100 cursor-not-allowed text-slate-400'}`}
                             >
                               <option value="">- Chọn -</option>
                               <option value="Đậu">Đậu</option>
@@ -843,20 +900,22 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleBatchTickAll(currentStudent.MaDK, true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs transition-all cursor-pointer whitespace-nowrap"
-                  >
-                    <Check className="w-3.5 h-3.5 stroke-[3]" /> Tick hoàn thành tất cả (8/8)
-                  </button>
-                  <button
-                    onClick={() => handleBatchTickAll(currentStudent.MaDK, false)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap"
-                  >
-                    <X className="w-3.5 h-3.5" /> Bỏ chọn tất cả
-                  </button>
-                </div>
+                {canEditTraining && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleBatchTickAll(currentStudent.MaDK, true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <Check className="w-3.5 h-3.5 stroke-[3]" /> Tick hoàn thành tất cả (8/8)
+                    </button>
+                    <button
+                      onClick={() => handleBatchTickAll(currentStudent.MaDK, false)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <X className="w-3.5 h-3.5" /> Bỏ chọn tất cả
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* 8 Items Grid */}
@@ -870,8 +929,12 @@ export default function StudentsClient({ initialStudents, initialTotal, initialC
                     return (
                       <div
                         key={item.key}
-                        onClick={() => handleToggleTrainingItem(currentStudent.MaDK, item.key, val)}
-                        className={`relative cursor-pointer p-4 rounded-xl border transition-all select-none flex flex-col justify-between group ${
+                        onClick={() => {
+                          if (canEditTraining) {
+                            handleToggleTrainingItem(currentStudent.MaDK, item.key, val);
+                          }
+                        }}
+                        className={`relative ${canEditTraining ? 'cursor-pointer' : 'cursor-default'} p-4 rounded-xl border transition-all select-none flex flex-col justify-between group ${
                           isDone 
                             ? 'bg-emerald-50/70 border-emerald-300 shadow-2xs hover:border-emerald-400' 
                             : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50/70'

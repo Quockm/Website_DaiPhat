@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Car, Users, Save, AlertCircle, Plus, Trash2, X, Search, CheckCircle2 } from "lucide-react";
+import { Car, Users, Save, AlertCircle, Plus, Trash2, X, Search, CheckCircle2, FileText } from "lucide-react";
 import { updateCourseAllocations, getAllocationsData } from "@/actions/allocations";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
 
 export default function AllocationsClient({ courses }: { courses: any[] }) {
   const searchParams = useSearchParams();
@@ -28,8 +29,29 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
 
   const [showCarModal, setShowCarModal] = useState(false);
   const [showTeacherModal, setShowTeacherModal] = useState(false);
+  const [showDecisionModal, setShowDecisionModal] = useState(false);
 
   const selectedCourse = courses.find(c => c.id === selectedCourseId);
+  const isMotoCourse = ["A1", "A", "A2"].includes(
+    String(selectedCourse?.hangXe || "").toUpperCase()
+  );
+  const quotaPerCar = ["C1", "C", "D2", "D"].includes(
+    String(selectedCourse?.hangXe || "").toUpperCase()
+  )
+    ? 8
+    : 5;
+  const requiredResourceCount =
+    !selectedCourse || isMotoCourse || (selectedCourse.hv || 0) <= 0
+      ? 0
+      : Math.ceil((selectedCourse.hv || 0) / quotaPerCar);
+  const isReadyForDecision = Boolean(
+    selectedCourse &&
+      (isMotoCourse
+        ? assignedTeachers.length > 0
+        : requiredResourceCount > 0 &&
+          assignedCars.length >= requiredResourceCount &&
+          assignedTeachers.length >= requiredResourceCount)
+  );
 
   useEffect(() => {
     if (!selectedCourse) return;
@@ -78,7 +100,7 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
     setAssignedTeachers(assignedTeachers.filter(t => t.id !== id));
   };
 
-  const handleSave = async () => {
+  const handleSave = async (openDecisionAfter = false) => {
     if (!selectedCourse) return;
     
     setSaving(true);
@@ -90,6 +112,9 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
     if (res.success) {
       setMessage({ text: "Cập nhật phân công thành công!", type: "success" });
       setTimeout(() => setMessage({ text: "", type: "" }), 3000);
+      if (openDecisionAfter) {
+        setShowDecisionModal(true);
+      }
     } else {
       setMessage({ text: "Lỗi khi lưu: " + res.error, type: "error" });
     }
@@ -161,14 +186,31 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
             </select>
 
             {selectedCourse && (
-              <button 
-                onClick={handleSave}
-                disabled={saving}
-                className="h-9 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-4 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 whitespace-nowrap"
-              >
-                {saving ? <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <Save className="w-4 h-4" />}
-                Lưu Phân Công
-              </button>
+              <>
+                <button 
+                  onClick={() => handleSave(false)}
+                  disabled={saving}
+                  className="h-9 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white px-4 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 whitespace-nowrap"
+                >
+                  {saving ? <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <Save className="w-4 h-4" />}
+                  Lưu Phân Công
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving || !isReadyForDecision}
+                  onClick={() => handleSave(true)}
+                  title={
+                    isReadyForDecision
+                      ? "Lưu phân công và xuất Quyết định ban hành kế hoạch đào tạo (.docx)"
+                      : `Cần gán đủ ít nhất ${requiredResourceCount} Xe (hiện có ${assignedCars.length}) và ${requiredResourceCount} GV (hiện có ${assignedTeachers.length}) để xuất Quyết định mở khóa`
+                  }
+                  className="h-9 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white px-3.5 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs shrink-0 whitespace-nowrap"
+                >
+                  <FileText className="w-4 h-4" />
+                  Xuất QĐ Mở Khóa (.docx)
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -393,6 +435,12 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
           </div>
         </div>
       )}
+
+      <CourseDecisionExportModal
+        open={showDecisionModal}
+        maKhoa={selectedCourse?.id || null}
+        onClose={() => setShowDecisionModal(false)}
+      />
     </div>
   );
 }

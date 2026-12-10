@@ -22,7 +22,10 @@ import {
   saveStudentDatSessions,
 } from "@/actions/records";
 import { DateInput } from "@/components/ui/date-input";
-import { autoMaskDmyDash } from "@/lib/date-utils";
+import { autoMaskDmyDash, toDmyDash } from "@/lib/date-utils";
+import OtoLessonPlanPreviewModal, {
+  type OtoPreviewTabMode,
+} from "@/components/lesson-plans/OtoLessonPlanPreviewModal";
 
 type Props = {
   courses: { MaKhoa: string; Hang: string }[];
@@ -122,6 +125,10 @@ export default function LessonPlansClient({
   const [exportingWord, setExportingWord] = useState(false);
   const [exportingExcel, setExportingExcel] = useState(false);
   const [exportingZip, setExportingZip] = useState(false);
+  const [previewModal, setPreviewModal] = useState<{
+    open: boolean;
+    mode: OtoPreviewTabMode;
+  }>({ open: false, mode: "DOCX" });
 
   useEffect(() => {
     getTeachers(1, 1000, "", "all")
@@ -133,7 +140,7 @@ export default function LessonPlansClient({
           setAllTeachers(names);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const otoCourses = useMemo(() => {
@@ -160,8 +167,7 @@ export default function LessonPlansClient({
         }
         if (q && !c.MaKhoa.toLowerCase().includes(q)) return false;
         return true;
-      })
-      .sort((a, b) => b.MaKhoa.localeCompare(a.MaKhoa));
+      });
   }, [courses, category, courseSearch]);
 
   const calculateDays = (start: string, end: string) => {
@@ -265,10 +271,18 @@ export default function LessonPlansClient({
             try {
               const parsed = JSON.parse(row.DatParsedJson);
               if (parsed && Object.keys(parsed).length > 0) {
+                for (const bk of ["b7", "b8", "b9", "b10", "b11", "b12"]) {
+                  if (Array.isArray(parsed[bk])) {
+                    parsed[bk] = parsed[bk].map((it: any) => ({
+                      ...it,
+                      dateStr: toDmyDash(it?.dateStr, true) || it?.dateStr || "",
+                    }));
+                  }
+                }
                 restoredDat[row.MaDK] = parsed;
                 restoredStatus[row.MaDK] = "success";
               }
-            } catch {}
+            } catch { }
           } else if (row.DT_DAT && String(row.DT_DAT).trim()) {
             restoredStatus[row.MaDK] = "uploaded_raw";
           }
@@ -359,22 +373,22 @@ export default function LessonPlansClient({
       b9,
       b10: nightItem
         ? [
-            {
-              dateStr: nightItem.dateStr,
-              duration: nightItem.duration,
-              km: nightItem.km,
-            },
-          ]
+          {
+            dateStr: nightItem.dateStr,
+            duration: nightItem.duration,
+            km: nightItem.km,
+          },
+        ]
         : [],
       b11,
       b12: autoItem
         ? [
-            {
-              dateStr: autoItem.dateStr,
-              duration: autoItem.duration,
-              km: autoItem.km,
-            },
-          ]
+          {
+            dateStr: autoItem.dateStr,
+            duration: autoItem.duration,
+            km: autoItem.km,
+          },
+        ]
         : [],
     };
   };
@@ -466,9 +480,9 @@ export default function LessonPlansClient({
         .match(/(\d+(?:\.\d+)?)/);
       const km = kmMatch ? kmMatch[1] : "40.0";
 
-      const dateStr = `${String(dateObj.getDate()).padStart(2, "0")}/${String(
+      const dateStr = `${String(dateObj.getDate()).padStart(2, "0")}-${String(
         dateObj.getMonth() + 1
-      ).padStart(2, "0")}/${dateObj.getFullYear()}`;
+      ).padStart(2, "0")}-${dateObj.getFullYear()}`;
 
       sessions.push({
         dateStr,
@@ -529,9 +543,9 @@ export default function LessonPlansClient({
         2,
         "0"
       )}`;
-      const fDateStr = `${String(d.getDate()).padStart(2, "0")}/${String(
+      const fDateStr = `${String(d.getDate()).padStart(2, "0")}-${String(
         d.getMonth() + 1
-      ).padStart(2, "0")}/${d.getFullYear()}`;
+      ).padStart(2, "0")}-${d.getFullYear()}`;
       sessions.push({
         dateStr: fDateStr,
         duration,
@@ -547,9 +561,9 @@ export default function LessonPlansClient({
         if (year < 2020) continue;
         const d = new Date(year, parseInt(match[2], 10) - 1, parseInt(match[1], 10));
         if (!isNaN(d.getTime())) {
-          const fDateStr = `${String(d.getDate()).padStart(2, "0")}/${String(
+          const fDateStr = `${String(d.getDate()).padStart(2, "0")}-${String(
             d.getMonth() + 1
-          ).padStart(2, "0")}/${d.getFullYear()}`;
+          ).padStart(2, "0")}-${d.getFullYear()}`;
           sessions.push({
             dateStr: fDateStr,
             duration: "02:00",
@@ -579,12 +593,12 @@ export default function LessonPlansClient({
         .then((d) => {
           if (d.success && d.webViewLink) {
             updateStudentField(student.MaDK, "DT_DAT", d.webViewLink).catch(
-              () => {}
+              () => { }
             );
           }
         })
-        .catch(() => {});
-    } catch {}
+        .catch(() => { });
+    } catch { }
 
     try {
       let sessions: any[] = [];
@@ -641,7 +655,7 @@ export default function LessonPlansClient({
               (s.CCCD && text.includes(s.CCCD)) ||
               (s.HoTen && normText.includes(stripAccents(s.HoTen)))
           );
-        } catch {}
+        } catch { }
       }
 
       if (targetStudent) {
@@ -903,22 +917,31 @@ export default function LessonPlansClient({
 
             <button
               type="button"
+              onClick={() => setPreviewModal({ open: true, mode: "DOCX" })}
+              className="h-8 px-3 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+              Nhập liệu &amp; Xem Preview
+            </button>
+
+            <button
+              type="button"
               disabled={!selectedCourse || exportingWord}
-              onClick={handleExportWord}
+              onClick={() => setPreviewModal({ open: true, mode: "DOCX" })}
               className="h-8 px-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <FileText className="w-3.5 h-3.5 shrink-0" />
-              {exportingWord ? "Đang xuất..." : "Giáo án Word"}
+              Giáo án Word
             </button>
 
             <button
               type="button"
               disabled={!selectedCourse || exportingExcel}
-              onClick={handleExportExcel}
+              onClick={() => setPreviewModal({ open: true, mode: "XLSX" })}
               className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <Printer className="w-3.5 h-3.5 shrink-0" />
-              {exportingExcel ? "Đang xuất..." : "Sổ theo dõi"}
+              Sổ theo dõi
             </button>
 
             <button
@@ -1163,7 +1186,7 @@ export default function LessonPlansClient({
                         {hv.HoTen}
                       </td>
                       <td className="px-4 py-2 whitespace-nowrap tabular-nums">
-                        {hv.NgaySinh || "—"}
+                        {toDmyDash(hv.NgaySinh, true) || hv.NgaySinh || "—"}
                       </td>
                       <td className="px-4 py-2 font-mono text-xs whitespace-nowrap">
                         {hv.CCCD || "—"}
@@ -1414,6 +1437,36 @@ export default function LessonPlansClient({
           </div>
         </div>
       )}
+
+      <OtoLessonPlanPreviewModal
+        open={previewModal.open}
+        initialMode={previewModal.mode}
+        initialValues={{
+          maKhoa: selectedCourse,
+          tenKhoa: tenKhoa || selectedCourse,
+          hang:
+            courses.find((c) => c.MaKhoa === selectedCourse)?.Hang || "B-SS",
+          wordTemplate: wordTemplate || "GA B.docx",
+          excelTemplate: excelTemplate || "STD B.xlsx",
+          selectedTeacher,
+          selectedCar,
+          c1BD,
+          c1KT,
+          c1Ngay,
+          c2BD,
+          c2KT,
+          c2Ngay,
+          c3BD,
+          c3KT,
+          c3Ngay,
+          students,
+          datRecords: buildIndexedDatRecords(),
+          allTeachers,
+          carOptions,
+        }}
+        onClose={() => setPreviewModal((p) => ({ ...p, open: false }))}
+        onZipSaved={(zipUrl) => setSavedZipUrl(zipUrl)}
+      />
     </div>
   );
 }

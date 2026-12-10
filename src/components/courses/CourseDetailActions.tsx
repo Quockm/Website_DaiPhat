@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Car, ClipboardCheck, Edit } from "lucide-react";
+import { CalendarDays, Car, ClipboardCheck, Edit, FileText } from "lucide-react";
 import EditCourseModal, {
   type EditableCourseValues,
 } from "@/components/courses/EditCourseModal";
+import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
 
 export interface CourseDetailScheduleData {
   MaKH: string;
@@ -59,6 +60,7 @@ export default function CourseDetailActions({
   compact?: boolean;
 }) {
   const [editing, setEditing] = useState<EditableCourseValues | null>(null);
+  const [openDecisionModal, setOpenDecisionModal] = useState(false);
 
   if (compact) {
     return (
@@ -88,6 +90,15 @@ export default function CourseDetailActions({
           <span>Chỉnh sửa Ngày &amp; Khóa</span>
         </button>
 
+        <button
+          type="button"
+          onClick={() => setOpenDecisionModal(true)}
+          className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
+        >
+          <FileText className="w-4 h-4 shrink-0" />
+          <span>Xuất QĐ Mở Khóa (.docx)</span>
+        </button>
+
         <Link
           href={`/courses/records-tracking?course=${encodeURIComponent(course.MaKH)}`}
           className="inline-flex items-center gap-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 hover:border-indigo-300 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-2xs whitespace-nowrap"
@@ -106,6 +117,11 @@ export default function CourseDetailActions({
       </div>
 
       <EditCourseModal course={editing} onClose={() => setEditing(null)} />
+      <CourseDecisionExportModal
+        open={openDecisionModal}
+        maKhoa={course.MaKH}
+        onClose={() => setOpenDecisionModal(false)}
+      />
     </>
   );
 }

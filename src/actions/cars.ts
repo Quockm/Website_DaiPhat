@@ -167,7 +167,11 @@ export async function getCars(page = 1, pageSize = 50, search = "", category = "
           return st1 === "expired" || st2 === "expired";
         }
         if (statusFilter === "warning") {
-          return st1 === "warning" || st2 === "warning";
+          return (
+            st1 !== "expired" &&
+            st2 !== "expired" &&
+            (st1 === "warning" || st2 === "warning")
+          );
         }
         if (statusFilter === "valid") {
           return st1 === "valid" && st2 === "valid";

@@ -3,6 +3,16 @@ import path from "path";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import ExcelJS from "exceljs";
+import { parseDateParts, toDmyDash } from "@/lib/date-utils";
+
+function formatMotoDateDash(val?: any): string {
+  if (!val) return "";
+  if (val instanceof Date) return toDmyDash(val, false);
+  const s = String(val).trim();
+  if (!s) return "";
+  if (/1899|1900-01-00/i.test(s) && /GMT/i.test(s)) return "";
+  return toDmyDash(s, true) || s;
+}
 
 function getSeededRandom(seedStr: string) {
   let seed = 0;
@@ -19,12 +29,9 @@ function getSeededRandom(seedStr: string) {
 
 function getComputedDates(khai_giang: any, ngay_thi: any, dates: any) {
   const parseDateStr = (dateStr: string) => {
-    if (!dateStr) return null;
-    const parts = dateStr.split('/');
-    if (parts.length === 3) {
-      return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
-    }
-    return null;
+    const p = parseDateParts(dateStr);
+    if (!p) return null;
+    return new Date(p.year, p.month - 1, p.day);
   };
 
   const getNextWorkingDay = (date: Date) => {
@@ -41,14 +48,16 @@ function getComputedDates(khai_giang: any, ngay_thi: any, dates: any) {
   if (curr) {
     if (curr.getDay() === 0) curr = getNextWorkingDay(curr);
     for (let i = 0; i < 30; i++) {
-      const dd = String(curr.getDate()).padStart(2, '0');
-      const mm = String(curr.getMonth() + 1).padStart(2, '0');
+      const dd = String(curr.getDate()).padStart(2, "0");
+      const mm = String(curr.getMonth() + 1).padStart(2, "0");
       const yyyy = curr.getFullYear();
-      computedDates.push(`${dd}/${mm}/${yyyy}`);
+      computedDates.push(`${dd}-${mm}-${yyyy}`);
       curr = getNextWorkingDay(curr);
     }
   } else {
-    computedDates = dates || [];
+    computedDates = Array.isArray(dates)
+      ? dates.map((d: any) => formatMotoDateDash(d))
+      : [];
   }
   return computedDates;
 }
@@ -126,20 +135,25 @@ export async function generateMotoDocxBuffer(data: any): Promise<Buffer> {
     "Thực hành tốt, thái độ tích cực"
   ];
 
-  const tong_hs = students?.length || 0;
-  let ngay_thi_str = ngay_thi || "";
+  const tong_hs =
+    data.sl_hv_override !== undefined && data.sl_hv_override !== ""
+      ? Number(data.sl_hv_override)
+      : khoa?.sl_hv || students?.length || 0;
+  const tuNgayDash = formatMotoDateDash(tu_ngay);
+  const denNgayDash = formatMotoDateDash(den_ngay);
+  const ngayThiDash = formatMotoDateDash(ngay_thi);
+
+  let ngay_thi_str = ngayThiDash;
   let th_thi = "";
   let nm_thi = "";
   let ng_thi = "";
 
-  if (ngay_thi_str) {
-    const parts = ngay_thi_str.split('/');
-    if (parts.length === 3) {
-      ng_thi = parts[0];
-      th_thi = parts[1];
-      nm_thi = parts[2];
-      ngay_thi_str = `Ngày ${ng_thi} tháng ${th_thi} năm ${nm_thi}`;
-    }
+  const thiParts = parseDateParts(ngay_thi);
+  if (thiParts) {
+    ng_thi = thiParts.dd;
+    th_thi = thiParts.mm;
+    nm_thi = thiParts.yyyy;
+    ngay_thi_str = `Ngày ${ng_thi} tháng ${th_thi} năm ${nm_thi}`;
   }
 
   const context: any = {
@@ -152,11 +166,11 @@ export async function generateMotoDocxBuffer(data: any): Promise<Buffer> {
     thang_thi: th_thi,
     nam_thi: nm_thi,
     ngay_thi_full: ngay_thi_str,
-    tu_ngay: tu_ngay || "",
-    den_ngay: den_ngay || "",
+    tu_ngay: tuNgayDash,
+    den_ngay: denNgayDash,
     ngay_ky_full: ngay_ky_full || "",
     ten_giaovien: giao_vien || "",
-    lop: lop || ""
+    lop: lop || "",
   };
 
   const ma_khoa = khoa?.ma_khoa || "MOTO";
@@ -165,23 +179,39 @@ export async function generateMotoDocxBuffer(data: any): Promise<Buffer> {
   const absencesByDay = getCourseAbsences(ma_khoa, students || [], totalDays);
   const rand = getSeededRandom(ma_khoa + "_nx");
 
+  const customNhanXet = String(data.nhan_xet_gv_common || "").trim();
   for (let i = 1; i <= 20; i++) {
     let dayAbsences = absencesByDay[i - 1] || [];
-    let hs_vang = dayAbsences.length;
-    let hs_co_mat = tong_hs - hs_vang;
-    let ten_hs_vang = hs_vang > 0 ? dayAbsences.map(idx => students[idx].HoTen).join(", ") : "Không";
+    let hs_vang =
+      data.hs_vang_common !== undefined && data.hs_vang_common !== ""
+        ? Number(data.hs_vang_common)
+        : dayAbsences.length;
+    let hs_co_mat =
+      data.hs_co_mat_common !== undefined && data.hs_co_mat_common !== ""
+        ? Number(data.hs_co_mat_common)
+        : Math.max(0, tong_hs - hs_vang);
+    let ten_hs_vang =
+      data.ten_hs_vang_common !== undefined && data.ten_hs_vang_common !== ""
+        ? String(data.ten_hs_vang_common)
+        : hs_vang > 0 && students?.[0]
+          ? dayAbsences
+              .map((idx) => students[idx]?.HoTen)
+              .filter(Boolean)
+              .join(", ") || "Không"
+          : "Không";
 
-    const nx = NHAN_XET_POOL[Math.floor(rand() * NHAN_XET_POOL.length)];
+    const nx =
+      customNhanXet || NHAN_XET_POOL[Math.floor(rand() * NHAN_XET_POOL.length)];
     context[`hs_vang_${i}`] = hs_vang.toString();
     context[`hs_co_mat_${i}`] = hs_co_mat.toString();
     context[`ten_hs_vang_${i}`] = ten_hs_vang;
     context[`nhan_xet_gv_${i}`] = nx;
   }
 
-  context['hs_vang'] = context['hs_vang_1'] || "0";
-  context['hs_co_mat'] = context['hs_co_mat_1'] || tong_hs.toString();
-  context['ten_hs_vang'] = context['ten_hs_vang_1'] || "Không";
-  context['nhan_xet_gv'] = context['nhan_xet_gv_1'] || "";
+  context["hs_vang"] = context["hs_vang_1"] || "0";
+  context["hs_co_mat"] = context["hs_co_mat_1"] || tong_hs.toString();
+  context["ten_hs_vang"] = context["ten_hs_vang_1"] || "Không";
+  context["nhan_xet_gv"] = context["nhan_xet_gv_1"] || "";
 
   try {
     doc.render(context);
@@ -189,7 +219,41 @@ export async function generateMotoDocxBuffer(data: any): Promise<Buffer> {
     throw error;
   }
 
-  return doc.getZip().generate({ type: "nodebuffer", compression: "DEFLATE" });
+  // Hỗ trợ mẫu GA A1m.docx & BIA A1m/Am.docx: chuẩn hóa mọi ngày tháng sang dd-mm-yyyy
+  const outZip = doc.getZip();
+  const renderedXml = outZip.file("word/document.xml")?.asText() || "";
+  if (renderedXml) {
+    let patched = renderedXml;
+    patched = patched.replace(
+      /<w:p\b[^>]*>[\s\S]*?<\/w:p>/g,
+      (pBlk) => {
+        const plain = pBlk.replace(/<[^>]+>/g, "");
+        if (/Thực hiện từ ngày\s*[.\u2026/]+\d{0,4}/i.test(plain) && (tuNgayDash || denNgayDash)) {
+          return pBlk.replace(
+            /(<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>|)(<w:r\b[\s\S]*<\/w:r>)/,
+            `$1<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:i/><w:sz w:val="26"/></w:rPr><w:t xml:space="preserve">      Thực hiện từ ngày ${tuNgayDash || "..."} đến ngày ${denNgayDash || "..."}</w:t></w:r>`
+          );
+        }
+        if (/Ngày\s*[.\u2026]+\s*tháng\s*[.\u2026]+\s*năm\s*\d{4}/i.test(plain) && ngay_ky_full) {
+          return pBlk.replace(
+            /(<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>|)(<w:r\b[\s\S]*<\/w:r>)/,
+            `$1<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:i/><w:sz w:val="26"/></w:rPr><w:t xml:space="preserve">${ngay_ky_full}</w:t></w:r>`
+          );
+        }
+        // Chuyển dòng "Ngày thi: dd /mm /yyyy" trên BIA A1m.docx & BIA Am.docx thành chuẩn "Ngày thi: dd-mm-yyyy"
+        if (/Ngày thi:/i.test(plain) && ngayThiDash) {
+          return pBlk.replace(
+            /(<w:pPr\b[^>]*>[\s\S]*?<\/w:pPr>|)(<w:r\b[\s\S]*<\/w:r>)/,
+            `$1<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="28"/></w:rPr><w:t xml:space="preserve">Ngày thi: ${ngayThiDash}</w:t></w:r>`
+          );
+        }
+        return pBlk;
+      }
+    );
+    outZip.file("word/document.xml", patched);
+  }
+
+  return outZip.generate({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
 export async function generateMotoXlsxBuffer(data: any): Promise<Buffer> {
@@ -220,20 +284,21 @@ export async function generateMotoXlsxBuffer(data: any): Promise<Buffer> {
   const quyet_dinh = khoa?.quyet_dinh || ma_khoa;
   const sl_hv = khoa?.sl_hv || students?.length || 0;
 
+  const tuNgayDash = formatMotoDateDash(tu_ngay);
+  const denNgayDash = formatMotoDateDash(den_ngay);
+  const ngayThiDash = formatMotoDateDash(ngay_thi);
+  const khaiGiangDash = formatMotoDateDash(khai_giang || khoa?.khai_giang);
+
   const getDayName = (dateStr: string) => {
-    if (!dateStr) return "";
-    const parts = dateStr.split('/');
-    if (parts.length === 3) {
-      const d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-      if (!isNaN(d.getTime())) {
-        const day = d.getDay();
-        return day === 0 ? "CN" : `${day + 1}`;
-      }
-    }
-    return "";
+    const p = parseDateParts(dateStr);
+    if (!p) return "";
+    const d = new Date(p.year, p.month - 1, p.day);
+    if (isNaN(d.getTime())) return "";
+    const day = d.getDay();
+    return day === 0 ? "CN" : `${day + 1}`;
   };
 
-  const computedDates = getComputedDates(khai_giang || khoa?.khai_giang, ngay_thi, dates);
+  const computedDates = getComputedDates(khaiGiangDash, ngayThiDash, dates);
   const totalDays = Math.min(computedDates.length, 10);
   const absencesByDay = getCourseAbsences(ma_khoa, students || [], totalDays);
 
@@ -243,7 +308,7 @@ export async function generateMotoXlsxBuffer(data: any): Promise<Buffer> {
     sheetBia.getCell("F20").value = ""; 
     sheetBia.getCell("E22").value = ma_khoa;
     sheetBia.getCell("F22").value = ""; 
-    sheetBia.getCell("E23").value = ngay_thi || "";
+    sheetBia.getCell("E23").value = ngayThiDash;
     sheetBia.getCell("F23").value = ""; 
   }
 
@@ -274,10 +339,9 @@ export async function generateMotoXlsxBuffer(data: any): Promise<Buffer> {
         const val = String(cell.value || "");
         if (val.toLowerCase().includes("thứ")) {
           if (dateIdx < computedDates.length) {
-            const dStr = computedDates[dateIdx];
+            const dStr = formatMotoDateDash(computedDates[dateIdx]);
             const dayName = getDayName(dStr);
-            const shortDate = dStr.substring(0, 5);
-            cell.value = `Thứ ${dayName}       ${shortDate}`;
+            cell.value = `Thứ ${dayName}   ${dStr}`;
             dateIdx++;
           } else {
             cell.value = ""; 
@@ -286,10 +350,10 @@ export async function generateMotoXlsxBuffer(data: any): Promise<Buffer> {
       });
     });
 
-    sheetTKB.getCell("E2").value = tu_ngay || "";
-    sheetTKB.getCell("G2").value = den_ngay || "";
-    sheetTKB.getCell("E17").value = tu_ngay || "";
-    sheetTKB.getCell("G17").value = den_ngay || "";
+    sheetTKB.getCell("E2").value = tuNgayDash;
+    sheetTKB.getCell("G2").value = denNgayDash;
+    sheetTKB.getCell("E17").value = tuNgayDash;
+    sheetTKB.getCell("G17").value = denNgayDash;
     sheetTKB.getCell("C11").value = gv_lt || "";
     sheetTKB.getCell("C13").value = gv_th || "";
     sheetTKB.getCell("C26").value = gv_lt || "";
@@ -305,8 +369,8 @@ export async function generateMotoXlsxBuffer(data: any): Promise<Buffer> {
       for (let i = 0; i < totalDays; i++) {
         const col = 3 + i;
         const cell = row5.getCell(col);
-        cell.value = computedDates[i].substring(0, 5);
-        cell.alignment = { horizontal: "center", vertical: "middle" };
+        cell.value = formatMotoDateDash(computedDates[i]);
+        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
       }
       row5.commit();
     }
@@ -339,6 +403,53 @@ export async function generateMotoXlsxBuffer(data: any): Promise<Buffer> {
       }
 
       row.commit();
+    });
+  }
+
+  // Chuẩn hóa mọi định dạng ngày tháng trên tất cả Sheet về dd-mm-yyyy
+  (workbook.calcProperties as any).fullCalcOnLoad = true;
+  const gmtDateRe =
+    /(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+)?[A-Za-z]{3}\s+\d{1,2},?\s+\d{4}\s+\d{2}:\d{2}:\d{2}\s+GMT[+-]\d{4}(?:\s*\([^)]*\))?/g;
+
+  for (const ws of workbook.worksheets) {
+    ws.eachRow({ includeEmpty: false }, (row) => {
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        const val: any = cell.value;
+        const fmt = String(cell.numFmt || "");
+        const isDateFmt =
+          /[dmy]/i.test(fmt) &&
+          !/[#0%]/.test(fmt.replace(/yyyy|yy|mm|dd|m|d/gi, ""));
+        const hasDateResult =
+          val &&
+          typeof val === "object" &&
+          "result" in val &&
+          val.result instanceof Date;
+        if (val instanceof Date || hasDateResult || isDateFmt) {
+          if (typeof val !== "string") {
+            cell.numFmt = "dd-mm-yyyy";
+          }
+        }
+        if (typeof val === "string" && cell.address === cell.master.address) {
+          let nextStr = val;
+          if (nextStr.includes("GMT")) {
+            nextStr = nextStr.replace(gmtDateRe, (matched) =>
+              toDmyDash(matched, false)
+            );
+          }
+          const trimmed = nextStr.trim();
+          const m = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(19\d{2}|20\d{2})$/);
+          if (m) {
+            const dNum = Number(m[1]);
+            const mNum = Number(m[2]);
+            if (dNum >= 1 && dNum <= 31 && mNum >= 1 && mNum <= 12) {
+              nextStr = `${String(dNum).padStart(2, "0")}-${String(mNum).padStart(2, "0")}-${m[3]}`;
+            }
+          }
+          if (nextStr !== val) {
+            cell.value = nextStr;
+          }
+        }
+      });
     });
   }
 

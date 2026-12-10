@@ -244,7 +244,7 @@ export default function PracticeDayManagerDialog({
       entry.fee += itemFee;
     }
 
-    return Array.from(map.values()).sort((a, b) => b.fee - a.fee || b.totalHours - a.totalHours || a.name.localeCompare(b.name));
+    return Array.from(map.values()).sort((a, b) => b.fee - a.fee || b.totalHours - a.totalHours || a.name.localeCompare(b.name, "vi"));
   }, [validSchedules, effectiveRateMap]);
 
   const registrantOptions = useMemo(

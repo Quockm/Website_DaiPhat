@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   // Exclude native Node.js modules from the Next.js bundle
-  serverExternalPackages: ["mssql", "canvas", "sharp", "ssh2", "ssh2-sftp-client", "jpeg2000"],
+  serverExternalPackages: ["mssql", "canvas", "sharp", "ssh2", "ssh2-sftp-client", "jpeg2000", "@li0ard/jp2"],
 
   experimental: {
     serverActions: {

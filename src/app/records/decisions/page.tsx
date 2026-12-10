@@ -1,18 +1,14 @@
-import DecisionsClient from "./DecisionsClient";
-import { getDecisionCourses } from "@/actions/records";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function DecisionsPage({
+export default async function DecisionsRedirectPage({
   searchParams,
 }: {
   searchParams: Promise<{ course?: string }>;
 }) {
-  const [courses, sp] = await Promise.all([getDecisionCourses(), searchParams]);
-  return (
-    <DecisionsClient
-      courses={courses}
-      initialCourse={sp?.course || ""}
-    />
-  );
+  const sp = await searchParams;
+  const course = (sp?.course || "").trim();
+  if (course) {
+    redirect(`/records/exam-archive?tab=BC1&course=${encodeURIComponent(course)}`);
+  }
+  redirect("/records/exam-archive?tab=BC1");
 }

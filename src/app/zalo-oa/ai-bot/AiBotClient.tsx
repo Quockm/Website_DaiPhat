@@ -196,6 +196,12 @@ export default function AiBotClient({ initialData }: { initialData: any }) {
   const [playLoading, setPlayLoading] = useState(false);
   const playEndRef = useRef<HTMLDivElement>(null);
 
+  // Popup xử lý & phản hồi tự động Zalo OA cho Phiếu Hỗ trợ Kỹ thuật Học Online
+  const [resolvingTicket, setResolvingTicket] = useState<any | null>(null);
+  const [resolveNoteInput, setResolveNoteInput] = useState("");
+  const [resolveSendZalo, setResolveSendZalo] = useState(true);
+  const [resolvingBusy, setResolvingBusy] = useState(false);
+
   const reloadDashboard = async () => {
     const fresh = await getZaloAiDashboardData();
     setKbItems(fresh.knowledgeBase || []);
@@ -328,22 +334,39 @@ export default function AiBotClient({ initialData }: { initialData: any }) {
   };
 
   const handleToggleTechTicket = async (row: any) => {
-    const nextStatus = row.Status === "PENDING" ? "RESOLVED" : "PENDING";
-    let note = "";
-    if (nextStatus === "RESOLVED") {
-      const input = window.prompt(
-        `Ghi chú xử lý cho học viên ${row.MatchedStudentName || row.CustomerName || row.CCCD} (có thể để trống):`,
-        "Đã kiểm tra & kích hoạt/đặt lại mật khẩu mặc định 123456"
+    if (row.Status === "PENDING") {
+      setResolvingTicket(row);
+      setResolveNoteInput(
+        row.ResolvedNote ||
+          "Đã kiểm tra & kích hoạt/đặt lại mật khẩu mặc định 123456"
       );
-      if (input === null) return;
-      note = input;
+      setResolveSendZalo(Boolean(row.ZaloUserId));
+      return;
     }
     const res = await updateZaloTechTicketStatus({
       id: row.ID,
-      status: nextStatus,
-      resolvedNote: note,
+      status: "PENDING",
     });
     if (res.success) {
+      await reloadDashboard();
+    } else {
+      alert("Lỗi mở lại phiếu: " + res.error);
+    }
+  };
+
+  const handleConfirmResolveTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resolvingTicket) return;
+    setResolvingBusy(true);
+    const res = await updateZaloTechTicketStatus({
+      id: resolvingTicket.ID,
+      status: "RESOLVED",
+      resolvedNote: resolveNoteInput,
+      sendZaloReply: resolveSendZalo && Boolean(resolvingTicket.ZaloUserId),
+    });
+    setResolvingBusy(false);
+    if (res.success) {
+      setResolvingTicket(null);
       await reloadDashboard();
     } else {
       alert("Lỗi cập nhật phiếu: " + res.error);
@@ -1504,6 +1527,85 @@ export default function AiBotClient({ initialData }: { initialData: any }) {
                 className="h-8 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
                 {savingKb ? "Đang lưu..." : "Lưu kiến thức"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {resolvingTicket && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmResolveTicket}
+            className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden"
+          >
+            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-extrabold text-slate-900">
+                  Hoàn tất xử lý Phiếu Hỗ trợ Học Online #{resolvingTicket.ID}
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {resolvingTicket.MatchedStudentName ||
+                    resolvingTicket.CustomerName ||
+                    "Học viên"}{" "}
+                  &bull; CCCD: {resolvingTicket.CCCD}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResolvingTicket(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700 block">
+                  Kết quả xử lý kỹ thuật
+                </label>
+                <textarea
+                  rows={3}
+                  value={resolveNoteInput}
+                  onChange={(e) => setResolveNoteInput(e.target.value)}
+                  placeholder="VD: Đã kích hoạt lại tài khoản & đặt mật khẩu mặc định 123456"
+                  className="w-full p-2.5 border border-slate-300 rounded-lg text-xs leading-relaxed"
+                />
+              </div>
+
+              {resolvingTicket.ZaloUserId && (
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={resolveSendZalo}
+                    onChange={(e) => setResolveSendZalo(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded accent-indigo-600"
+                  />
+                  <span className="text-indigo-950 font-semibold leading-snug">
+                    Tự động gửi tin nhắn báo kết quả xử lý qua Zalo OA cho học
+                    viên để đăng nhập học lại ngay
+                  </span>
+                </label>
+              )}
+            </div>
+
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setResolvingTicket(null)}
+                className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={resolvingBusy}
+                className="h-8 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-2xs disabled:opacity-50"
+              >
+                {resolvingBusy
+                  ? "Đang lưu & gửi..."
+                  : "Xác nhận Hoàn tất"}
               </button>
             </div>
           </form>

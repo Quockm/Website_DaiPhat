@@ -46,6 +46,7 @@ function revalidateTestingPaths() {
 
 export async function getTestingStudents(scheduleId?: string) {
   try {
+    await requireModulePermission(["sat_hach", "cap_bang"]);
     const pool = await getDbConnection("DP_SH_System");
     await ensureTestingSchema(pool);
 
@@ -107,6 +108,7 @@ export async function getTestingStudents(scheduleId?: string) {
 
 export async function getTestingStudentsForSelect() {
   try {
+    await requireModulePermission(["sat_hach", "cap_bang", "vang_rot"]);
     const pool = await getDbConnection("DP_SH_System");
     const result = await pool.request().query(`
       SELECT cccd, sbd, name, hang
@@ -142,6 +144,7 @@ export async function syncGraduationToTesting() {
       FROM graduation_students g
       LEFT JOIN students s ON LTRIM(RTRIM(g.cccd)) = LTRIM(RTRIM(s.cccd))
       WHERE (LTRIM(RTRIM(UPPER(g.kq_final))) = N'ĐẠT' OR LTRIM(RTRIM(UPPER(g.kq_final))) = 'DAT')
+        AND UPPER(LTRIM(RTRIM(ISNULL(g.hang, '')))) NOT LIKE 'A%'
         AND s.cccd IS NULL
         AND g.cccd IS NOT NULL
         AND LTRIM(RTRIM(g.cccd)) != ''
@@ -157,21 +160,31 @@ export async function syncGraduationToTesting() {
 
 export async function getMotoCoursesForTesting() {
   try {
+    await requireModulePermission("sat_hach");
     const dpPool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     const res = await dpPool.request().query(`
       SELECT
-        k.MaKhoa,
-        k.TenKhoa,
-        k.Hang,
+        LTRIM(RTRIM(k.MaKhoa)) AS MaKhoa,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.TenKhoa)), N''), LTRIM(RTRIM(k.MaKhoa))) AS TenKhoa,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.Hang)), N''), N'A1') AS Hang,
+        ISNULL(LTRIM(RTRIM(k.TinhTrang)), N'') AS TinhTrang,
+        ISNULL(LTRIM(RTRIM(k.NgayKhaiGiang)), N'') AS NgayKhaiGiang,
         COUNT(h.CCCD) AS studentCount
       FROM dbo.App_Khoa k
-      LEFT JOIN dbo.App_HocVien_V2 h ON h.MaKhoa = k.MaKhoa AND ISNULL(LTRIM(RTRIM(h.CCCD)), '') != ''
-      WHERE UPPER(ISNULL(k.Hang, '')) LIKE 'A%'
-         OR k.MaKhoa LIKE '79162%'
-         OR UPPER(ISNULL(k.TenKhoa, '')) LIKE '%A1%'
-      GROUP BY k.MaKhoa, k.TenKhoa, k.Hang, k.NgayKG
+      LEFT JOIN dbo.App_HocVien_V2 h
+        ON (LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+            OR (NULLIF(LTRIM(RTRIM(k.TenKhoa)), N'') IS NOT NULL AND LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(k.TenKhoa))))
+        AND ISNULL(LTRIM(RTRIM(h.CCCD)), '') != ''
+      WHERE (
+          UPPER(LTRIM(RTRIM(ISNULL(k.Hang, '')))) LIKE 'A%'
+          OR k.MaKhoa LIKE '79162%'
+          OR UPPER(ISNULL(k.TenKhoa, '')) LIKE '%A1%'
+        )
+        AND LTRIM(RTRIM(ISNULL(k.MaKhoa, N''))) <> N'HANG_CHO'
+        AND ISNULL(LTRIM(RTRIM(k.TinhTrang)), N'Đang đào tạo') NOT IN (N'Đang tuyển sinh', N'Mới tạo', N'Chờ duyệt')
+      GROUP BY k.Id, k.MaKhoa, k.TenKhoa, k.Hang, k.TinhTrang, k.NgayKhaiGiang
       HAVING COUNT(h.CCCD) > 0
-      ORDER BY k.NgayKG DESC, k.MaKhoa DESC
+      ORDER BY k.Id DESC, k.MaKhoa DESC
     `);
     return { success: true, data: res.recordset };
   } catch (error: any) {

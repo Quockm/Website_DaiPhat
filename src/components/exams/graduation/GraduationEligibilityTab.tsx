@@ -12,6 +12,7 @@ import { getExamSchedules } from "@/actions/exam-schedules.actions";
 import { Button } from "@/components/ui/button";
 import {
   FileCheck,
+  FileText,
   AlertCircle,
   Calendar,
   CheckCircle2,
@@ -324,6 +325,19 @@ export function GraduationEligibilityTab() {
                       ? `Tick đủ ĐK (${selectedCccds.size} HV chọn)`
                       : `Tick đủ ĐK cả danh sách (${visibleStudents.length})`}
                   </span>
+                </Button>
+              )}
+
+              {summaryCounts.eligible > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => router.push("/exams/graduation/minutes")}
+                  className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200 font-bold"
+                >
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span>Biên bản TN &amp; Ảnh 3x4 ({summaryCounts.eligible})</span>
                 </Button>
               )}
 

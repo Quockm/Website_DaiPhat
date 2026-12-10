@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import Link from "next/link";
 import {
   FileText,
   Download,
@@ -12,8 +13,13 @@ import {
   Search,
   Archive,
   RefreshCw,
+  FolderArchive,
 } from "lucide-react";
 import type { DecisionCourseOption } from "@/actions/records";
+import {
+  DECISION_TEMPLATES,
+  REQUIRED_DECISION_COUNT,
+} from "@/lib/course-records-types";
 
 type DriveFile = {
   id: string;
@@ -27,32 +33,12 @@ const STAGES = [
   {
     id: "stage-1",
     shortLabel: "1. Mở khóa",
-    documents: [
-      { id: "Bao_Cao_Mo_Khoa", name: "Báo cáo mở khóa đào tạo", template: "Bao_Cao_Mo_Khoa.docx" },
-      { id: "Quyet_Dinh_Mo_Khoa", name: "Quyết định mở khóa", template: "Quyet_Dinh_Mo_Khoa.docx" },
-      { id: "Thong_Bao_Chieu_Sinh", name: "Thông báo chiêu sinh", template: "Thong_Bao_Chieu_Sinh.docx" },
-    ],
+    documents: DECISION_TEMPLATES.filter((d) => d.stage === "1. Mở khóa"),
   },
   {
     id: "stage-2",
-    shortLabel: "2. Tổ chức thi",
-    documents: [
-      { id: "11_0_Bia_Quyet_Dinh", name: "11.0 Bìa Quyết định", template: "11_0_Bia_Quyet_Dinh.docx" },
-      { id: "11_1_QD_Thanh_Lap_Hoi_Dong", name: "11.1 Quyết định thành lập Hội đồng xét HTKH", template: "11_1_QD_Thanh_Lap_Hoi_Dong.docx" },
-      { id: "11_2_QD_Ban_Chuc_Nang", name: "11.2 Quyết định Ban chức năng, phân công", template: "11_2_QD_Ban_Chuc_Nang.docx" },
-      { id: "11_4_QD_Cong_Nhan_Du_DK", name: "11.4 Quyết định công nhận đủ điều kiện thi", template: "11_4_QD_Cong_Nhan_Du_DK.docx" },
-      { id: "11_5_TB_Ky_Tot_Nghiep", name: "11.5 Thông báo kỳ tốt nghiệp", template: "11_5_TB_Ky_Tot_Nghiep.docx" },
-    ],
-  },
-  {
-    id: "stage-3",
-    shortLabel: "3. Xét tốt nghiệp",
-    documents: [
-      { id: "11_3_BB_Hop_Hoi_Dong_Lan_1", name: "11.3 Biên bản họp Hội đồng lần 1", template: "11_3_BB_Hop_Hoi_Dong_Lan_1.docx" },
-      { id: "11_6_BB_Hop_Hoi_Dong_Lan_2", name: "11.6 Biên bản họp Hội đồng lần 2", template: "11_6_BB_Hop_Hoi_Dong_Lan_2.docx" },
-      { id: "11_7_BB_Tong_Hop_Ket_Qua", name: "11.7 Biên bản tổng hợp kết quả", template: "11_7_BB_Tong_Hop_Ket_Qua.docx" },
-      { id: "11_9_QD_Cong_Nhan_Va_Cap_Giay", name: "11.8/11.9 Quyết định công nhận kết quả & cấp giấy", template: "11_9_QD_Cong_Nhan_Va_Cap_Giay.docx" },
-    ],
+    shortLabel: "2. Đào tạo & BC1",
+    documents: DECISION_TEMPLATES.filter((d) => d.stage === "2. Đào tạo & BC1"),
   },
 ];
 
@@ -156,13 +142,17 @@ export default function DecisionsClient({
   );
 
   const uploadedCount = useMemo(
-    () => allDocs.filter((d) => Boolean(getUploadedFile(d.id))).length,
+    () =>
+      allDocs.filter((d) => !d.optional && Boolean(getUploadedFile(d.id)))
+        .length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allDocs, files]
   );
-  const totalDocs = allDocs.length;
+  const totalDocs: number = REQUIRED_DECISION_COUNT;
   const progressPercent =
-    totalDocs === 0 ? 0 : Math.round((uploadedCount / totalDocs) * 100);
+    totalDocs === 0
+      ? 0
+      : Math.min(100, Math.round((uploadedCount / totalDocs) * 100));
 
   const visibleDocs = useMemo(
     () =>
@@ -237,8 +227,31 @@ export default function DecisionsClient({
         className="hidden"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept=".pdf,.doc,.docx,.xls,.xlsx"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.csv,.xml,.zip"
       />
+
+      {/* BANNER PHÂN ĐỊNH RÕ PHẠM VI BC1 vs TỐT NGHIỆP / BC2 / SÁT HẠCH */}
+      <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-slate-700 leading-relaxed">
+          <span className="font-extrabold text-indigo-900">
+            Quyết định Khóa &amp; Báo cáo Đào tạo (BC1):
+          </span>{" "}
+          Chỉ lưu các quyết định mở khóa, kế hoạch đào tạo và hồ sơ BC1 của từng
+          khóa. Hồ sơ giai đoạn cuối khóa (Tốt nghiệp, BC2, Sát hạch) được lưu
+          riêng tại kho Lưu trữ Hồ sơ Thi.
+        </div>
+        <Link
+          href={
+            selectedCourse
+              ? `/records/exam-archive?course=${encodeURIComponent(selectedCourse)}`
+              : "/records/exam-archive"
+          }
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs whitespace-nowrap"
+        >
+          <FolderArchive className="w-3.5 h-3.5" />
+          <span>Mở Lưu trữ Tốt nghiệp, BC2 &amp; Sát hạch</span>
+        </Link>
+      </div>
 
       {/* KHỐI ĐIỀU KHIỂN TRÊN */}
       <div className="bg-white rounded-xl shadow-2xs border border-slate-200/85 overflow-hidden">
@@ -421,7 +434,7 @@ export default function DecisionsClient({
                       </td>
 
                       <td className="px-4 py-2.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {uploadedFile ? (
                             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                           ) : (
@@ -430,6 +443,11 @@ export default function DecisionsClient({
                           <span className="font-semibold text-slate-900">
                             {doc.name}
                           </span>
+                          {doc.optional && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
+                              Tùy chọn
+                            </span>
+                          )}
                         </div>
                       </td>
 
@@ -447,16 +465,18 @@ export default function DecisionsClient({
 
                       <td className="px-4 py-2.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
-                          <a
-                            href={`/api/decisions/export-template?courseId=${encodeURIComponent(
-                              selectedCourse
-                            )}&template=${encodeURIComponent(doc.template)}`}
-                            className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap"
-                            title="Tải biểu mẫu Word đã điền sẵn thông tin khóa"
-                          >
-                            <Download className="w-3 h-3 shrink-0" />
-                            Tải mẫu
-                          </a>
+                          {doc.template && (
+                            <a
+                              href={`/api/decisions/export-template?courseId=${encodeURIComponent(
+                                selectedCourse
+                              )}&template=${encodeURIComponent(doc.template)}`}
+                              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                              title="Tải biểu mẫu Word đã điền sẵn thông tin khóa"
+                            >
+                              <Download className="w-3 h-3 shrink-0" />
+                              Tải mẫu
+                            </a>
+                          )}
 
                           <button
                             type="button"

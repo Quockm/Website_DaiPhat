@@ -570,7 +570,7 @@ export async function syncDemo1CheckinToDb(options?: {
           roomGroup,
           scanTime: parsedScan.time || parsedAdmin.time || "--:--:--",
           rawStatus: parsedScan.status || rawTimeCell,
-          approveStatus: parsedAdmin.status || parsedScan.status || "OK",
+          approveStatus: parsedAdmin.status || "PENDING",
           approveTime: parsedAdmin.time || "",
           ghep: iGhep !== -1 && iGhep < r.length ? String(r[iGhep] || "").trim() : "",
           gv: iGv !== -1 && iGv < r.length ? String(r[iGv] || "").trim() : "",

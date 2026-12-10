@@ -128,12 +128,14 @@ async function computePersistentExpiryAlerts(pool: sql.ConnectionPool): Promise<
       SELECT Id, BienSo, HangXe, HangDaoTao, HanGPTL, HanPhiDAT, ISNULL(TrungTam, N'Đại Phát') AS TrungTam
       FROM dbo.App_PhuongTien
       WHERE BienSo IS NOT NULL AND LTRIM(RTRIM(BienSo)) <> N''
+        AND LTRIM(RTRIM(ISNULL(TrungTam, N'Đại Phát'))) <> N'Đã thanh lý'
       ORDER BY Id ASC
     `),
     pool.request().query(`
       SELECT Id, HoTen, HangGPLX, HangGVTH, HanGPLX, ISNULL(TrungTam, N'Đại Phát') AS TrungTam
       FROM dbo.App_GiaoVien
       WHERE HoTen IS NOT NULL AND LTRIM(RTRIM(HoTen)) <> N''
+        AND LTRIM(RTRIM(ISNULL(TrungTam, N'Đại Phát'))) <> N'Đã thanh lý'
       ORDER BY Id ASC
     `),
   ]);
@@ -190,7 +192,9 @@ async function computePersistentExpiryAlerts(pool: sql.ConnectionPool): Promise<
           hasExpired ? "Đã quá hạn" : "Sắp hết hạn"
         }`,
         message: `${reasons.join(" • ")} • Cơ sở ${center}. Lưu cố định tới khi cập nhật hạn mới.`,
-        linkUrl: `/cars?center=${encodeURIComponent(center)}`,
+        linkUrl: `/cars?center=${encodeURIComponent(center)}&status=${
+          hasExpired ? "expired" : "warning"
+        }`,
         createdAtDisplay: hasExpired ? "Quá hạn" : "Sắp hết hạn",
         isRead: false,
         sortScore: minDays,
@@ -227,7 +231,9 @@ async function computePersistentExpiryAlerts(pool: sql.ConnectionPool): Promise<
             ? `Đã quá hạn từ ${formatDmyOnly(dGplx)}`
             : `Hạn GPLX: ${formatDmyOnly(dGplx)} (còn ${diffDays} ngày)`
         } • Cơ sở ${center}. Lưu cố định tới khi cập nhật hạn mới.`,
-        linkUrl: `/teachers?center=${encodeURIComponent(center)}`,
+        linkUrl: `/teachers?center=${encodeURIComponent(center)}&expiry=${
+          isExp ? "expired" : "expiringSoon"
+        }`,
         createdAtDisplay: isExp ? "Quá hạn" : "Sắp hết hạn",
         isRead: false,
         sortScore: diffDays,
@@ -293,6 +299,9 @@ export async function getNotificationsForUser(
   eventItems: SystemNotificationItem[];
   unreadEventCount: number;
   pinnedCount: number;
+  expiredCount: number;
+  expiringSoonCount: number;
+  pendingActionCount: number;
   totalBadgeCount: number;
   latestEventId: number;
 }> {
@@ -424,15 +433,20 @@ export async function getNotificationsForUser(
     });
   }
 
-  // 3. Xe sắp hết hạn / quá hạn — CỐ ĐỊNH cho đến khi cập nhật hạn mới
+  // 3 & 4. Xe và Giáo viên: luôn đẩy Đã quá hạn lên trước, Sắp hết hạn theo sau
+  const activeExpiryItems: SystemNotificationItem[] = [];
   if (canSeeCars) {
-    pinnedItems.push(...expiryData.carItems);
+    activeExpiryItems.push(...expiryData.carItems);
+  }
+  if (canSeeTeachers) {
+    activeExpiryItems.push(...expiryData.teacherItems);
   }
 
-  // 4. Giáo viên sắp hết hạn / quá hạn — CỐ ĐỊNH cho đến khi cập nhật hạn mới
-  if (canSeeTeachers) {
-    pinnedItems.push(...expiryData.teacherItems);
-  }
+  const expiredExpiryItems = activeExpiryItems.filter((i) => i.severity === "expired");
+  const expiringSoonExpiryItems = activeExpiryItems.filter((i) => i.severity !== "expired");
+  const pendingActionCount = pinnedItems.length;
+
+  pinnedItems.push(...expiredExpiryItems, ...expiringSoonExpiryItems);
 
   // 5. Thông báo sự kiện phát sinh (lọc theo quyền RBAC của tài khoản)
   const readSet = new Set<number>(
@@ -475,12 +489,17 @@ export async function getNotificationsForUser(
 
   const unreadEventCount = eventItems.filter((e) => !e.isRead).length;
   const pinnedCount = pinnedItems.length;
+  const expiredCount = expiredExpiryItems.length;
+  const expiringSoonCount = expiringSoonExpiryItems.length;
 
   return {
     pinnedItems,
     eventItems,
     unreadEventCount,
     pinnedCount,
+    expiredCount,
+    expiringSoonCount,
+    pendingActionCount,
     totalBadgeCount: pinnedCount + unreadEventCount,
     latestEventId,
   };

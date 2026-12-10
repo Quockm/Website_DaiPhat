@@ -98,7 +98,7 @@ export function TestingStudentsTab() {
       const iso = normalizeTestingDateVariants(st.exam_date).iso;
       if (iso && !map.has(iso)) map.set(iso, iso);
     }
-    return Array.from(map.values()).sort((a, b) => b.localeCompare(a));
+    return Array.from(map.values()).sort((a, b) => b.localeCompare(a, "vi"));
   }, [schedules, assignedStudents]);
 
   useEffect(() => {

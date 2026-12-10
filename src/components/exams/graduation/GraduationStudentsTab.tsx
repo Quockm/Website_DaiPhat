@@ -12,12 +12,15 @@ import {
   BellRing,
   Edit3,
   AlertCircle,
+  ClipboardCheck,
+  ListOrdered,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
 import {
   getGraduationStudents,
   bulkUnassignExamDates,
+  normalizeGraduationExamDateStt,
 } from "@/actions/graduation/graduation.actions";
 import { toDmyDash } from "@/lib/date-utils";
 import { evaluateGraduationEligibility } from "@/lib/graduation-logic";
@@ -33,6 +36,7 @@ export function GraduationStudentsTab() {
   const [filterHang, setFilterHang] = useState("");
   const [selectedCccds, setSelectedCccds] = useState<Set<string>>(new Set());
   const [unassigning, setUnassigning] = useState(false);
+  const [normalizingStt, setNormalizingStt] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -62,13 +66,13 @@ export function GraduationStudentsTab() {
   const examDates = useMemo(
     () =>
       Array.from(new Set(assignedStudents.map((s) => s.exam_date))).sort((a, b) =>
-        String(b).localeCompare(String(a))
+        String(b).localeCompare(String(a), "vi")
       ),
     [assignedStudents]
   );
 
   const hangOptions = useMemo(() => {
-    const defaults = ["A1", "A", "B01", "B-TD", "B", "B-SS", "C1", "C"];
+    const defaults = ["B01", "B-TD", "B", "B-SS", "C1", "C"];
     const dynamic = assignedStudents
       .filter((s) => s.hang)
       .map((s) => String(s.hang).trim());
@@ -83,11 +87,12 @@ export function GraduationStudentsTab() {
 
   const filteredStudents = useMemo(() => {
     const lower = searchTerm.trim().toLowerCase();
-    return assignedStudents.filter((s) => {
+    const list = assignedStudents.filter((s) => {
       if (filterDate && s.exam_date !== filterDate) return false;
       if (filterHang && s.hang !== filterHang) return false;
       if (lower) {
         if (
+          String(s.stt || "").toLowerCase() !== lower &&
           !s.name?.toLowerCase().includes(lower) &&
           !s.cccd?.toLowerCase().includes(lower) &&
           !s.sbd?.toLowerCase().includes(lower) &&
@@ -99,7 +104,43 @@ export function GraduationStudentsTab() {
       }
       return true;
     });
+    return [...list].sort((a, b) => {
+      const sa = parseInt(String(a.stt || "").replace(/\D/g, ""), 10);
+      const sb = parseInt(String(b.stt || "").replace(/\D/g, ""), 10);
+      if (Number.isFinite(sa) && Number.isFinite(sb) && sa !== sb) {
+        return sa - sb;
+      }
+      if (Number.isFinite(sa) && !Number.isFinite(sb)) return -1;
+      if (!Number.isFinite(sa) && Number.isFinite(sb)) return 1;
+      return String(a.name || "").localeCompare(String(b.name || ""), "vi");
+    });
   }, [assignedStudents, filterDate, filterHang, searchTerm]);
+
+  const handleNormalizeStt = async () => {
+    if (!filterDate) {
+      toast({
+        type: "error",
+        title: "Hãy chọn 1 ngày thi cụ thể để chuẩn hóa STT (1..N)",
+      });
+      return;
+    }
+    setNormalizingStt(true);
+    const res = await normalizeGraduationExamDateStt(filterDate, true);
+    setNormalizingStt(false);
+    if (res.success) {
+      toast({
+        type: "success",
+        title: `Đã chuẩn hóa STT 1..${res.total || filteredStudents.length} cho kỳ thi ${toDmyDash(filterDate) || filterDate}`,
+      });
+      loadData();
+    } else {
+      toast({
+        type: "error",
+        title: "Không thể chuẩn hóa STT",
+        description: res.error,
+      });
+    }
+  };
 
   const handleUnassignMany = async (cccds: string[]) => {
     if (cccds.length === 0) return;
@@ -150,7 +191,7 @@ export function GraduationStudentsTab() {
     const rows = filteredStudents.map((st, idx) => {
       const check = evaluateGraduationEligibility(st);
       return {
-        STT: idx + 1,
+        STT: Number(st.stt) || idx + 1,
         SBD: st.sbd || "",
         CCCD: st.cccd || "",
         "Mã khóa": st.khoa || "",
@@ -195,6 +236,33 @@ export function GraduationStudentsTab() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {filterDate && (
+                <button
+                  type="button"
+                  disabled={normalizingStt}
+                  onClick={handleNormalizeStt}
+                  className="h-8 px-3 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                  title="Đánh lại STT chuẩn 1..N khớp giữa Biên bản TN, Tờ Bill và Máy Duyệt Hồ Sơ"
+                >
+                  <ListOrdered className="w-3.5 h-3.5" />
+                  <span>
+                    {normalizingStt ? "Đang đánh STT..." : "Chuẩn hóa STT (1..N)"}
+                  </span>
+                </button>
+              )}
+
+              <Link
+                href={
+                  filterDate
+                    ? `/exams/graduation/checkin?examDate=${encodeURIComponent(filterDate)}`
+                    : "/exams/graduation/checkin"
+                }
+                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span>Mở Checkin &amp; In Bill Kỳ Này</span>
+              </Link>
+
               <Link
                 href="/zalo-oa/exam-reminder"
                 className="h-8 px-3 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold inline-flex items-center gap-1.5"
@@ -236,7 +304,7 @@ export function GraduationStudentsTab() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Tìm tên, CCCD, SBD, khóa..."
+                  placeholder="Dò STT, tên, CCCD, khóa..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="h-9 pl-9 pr-3 rounded-lg border border-slate-200/90 bg-white w-full text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-indigo-500"
@@ -373,8 +441,10 @@ export function GraduationStudentsTab() {
                           onChange={() => toggleSelect(st.cccd)}
                         />
                       </td>
-                      <td className="px-3 py-3 font-medium text-slate-500 text-center whitespace-nowrap tabular-nums">
-                        {i + 1}
+                      <td className="px-3 py-3 text-center whitespace-nowrap tabular-nums">
+                        <span className="inline-flex items-center justify-center min-w-[32px] px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 font-mono font-extrabold text-xs">
+                          {st.stt || i + 1}
+                        </span>
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap tabular-nums">
                         {st.sbd && (

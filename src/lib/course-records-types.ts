@@ -1,22 +1,48 @@
 export interface DecisionTemplateMeta {
   id: string;
-  stage: "1. Mở khóa" | "2. Tổ chức thi" | "3. Xét tốt nghiệp";
+  stage: "1. Mở khóa" | "2. Đào tạo & BC1";
   name: string;
+  template?: string;
+  optional?: boolean;
 }
 
+export const REQUIRED_DECISION_COUNT = 5;
+
 export const DECISION_TEMPLATES: DecisionTemplateMeta[] = [
-  { id: "Bao_Cao_Mo_Khoa", stage: "1. Mở khóa", name: "Báo cáo mở khóa đào tạo" },
-  { id: "Quyet_Dinh_Mo_Khoa", stage: "1. Mở khóa", name: "Quyết định mở khóa" },
-  { id: "Thong_Bao_Chieu_Sinh", stage: "1. Mở khóa", name: "Thông báo chiêu sinh" },
-  { id: "11_0_Bia_Quyet_Dinh", stage: "2. Tổ chức thi", name: "11.0 Bìa Quyết định" },
-  { id: "11_1_QD_Thanh_Lap_Hoi_Dong", stage: "2. Tổ chức thi", name: "11.1 QĐ thành lập Hội đồng xét HTKH" },
-  { id: "11_2_QD_Ban_Chuc_Nang", stage: "2. Tổ chức thi", name: "11.2 QĐ Ban chức năng, phân công" },
-  { id: "11_4_QD_Cong_Nhan_Du_DK", stage: "2. Tổ chức thi", name: "11.4 QĐ công nhận đủ điều kiện thi" },
-  { id: "11_5_TB_Ky_Tot_Nghiep", stage: "2. Tổ chức thi", name: "11.5 Thông báo kỳ tốt nghiệp" },
-  { id: "11_3_BB_Hop_Hoi_Dong_Lan_1", stage: "3. Xét tốt nghiệp", name: "11.3 Biên bản họp Hội đồng lần 1" },
-  { id: "11_6_BB_Hop_Hoi_Dong_Lan_2", stage: "3. Xét tốt nghiệp", name: "11.6 Biên bản họp Hội đồng lần 2" },
-  { id: "11_7_BB_Tong_Hop_Ket_Qua", stage: "3. Xét tốt nghiệp", name: "11.7 Biên bản tổng hợp kết quả" },
-  { id: "11_9_QD_Cong_Nhan_Va_Cap_Giay", stage: "3. Xét tốt nghiệp", name: "11.8/11.9 QĐ công nhận KQ & cấp giấy" },
+  {
+    id: "Thong_Bao_Chieu_Sinh",
+    stage: "1. Mở khóa",
+    name: "1. Thông báo chiêu sinh",
+    template: "Thong_Bao_Chieu_Sinh.docx",
+  },
+  {
+    id: "Quyet_Dinh_Mo_Khoa",
+    stage: "1. Mở khóa",
+    name: "2. Quyết định mở khóa đào tạo",
+    template: "Quyet_Dinh_Mo_Khoa.docx",
+  },
+  {
+    id: "Bao_Cao_Mo_Khoa",
+    stage: "1. Mở khóa",
+    name: "3. Báo cáo mở khóa / Tiếp nhận BC mở khóa",
+    template: "Bao_Cao_Mo_Khoa.docx",
+  },
+  {
+    id: "Ke_Hoach_Dao_Tao",
+    stage: "2. Đào tạo & BC1",
+    name: "4. Kế hoạch & Tiến độ đào tạo khóa",
+  },
+  {
+    id: "BC1_Ho_So_Khoa",
+    stage: "2. Đào tạo & BC1",
+    name: "5. Báo cáo BC1 / ĐKKH & Danh sách HV nộp Sở",
+  },
+  {
+    id: "KH_Bo_Sung_Dieu_Chinh",
+    stage: "2. Đào tạo & BC1",
+    name: "6. QĐ / Kế hoạch ĐT bổ sung Xe, GV, DAT (Nếu có)",
+    optional: true,
+  },
 ];
 
 export interface CourseChecklistState {

@@ -1,7 +1,7 @@
 "use server";
 
 import { getDbConnection } from "@/lib/db";
-import { requireRoles } from "@/lib/auth";
+import { requireModulePermission } from "@/lib/auth";
 import sql from "mssql";
 import { toDmyDash } from "@/lib/date-utils";
 import { ensureEInvoiceSchema } from "./invoices";
@@ -18,6 +18,7 @@ export type StudentFilterParams = {
 
 export async function getStudentsList(filters: StudentFilterParams) {
   try {
+    await requireModulePermission(["tra_cuu_hoc_vien", "dao_tao", "tuyen_sinh"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureEInvoiceSchema(pool);
 
@@ -188,11 +189,17 @@ export type StudentData = {
   HS_KyTen: number | null;
   HS_DiemDanhLT: number | null;
   SH_KetQua: string | null;
+  TrangThaiCapBang?: string | null;
+  NgayTraBang?: string | null;
 };
 
 export async function updateStudentField(maDK: string, field: string, value: any) {
   try {
-    await requireRoles(["Admin", "Đào tạo", "Khảo thí", "Kế toán", "Lưu trữ"]);
+    if (field === "DaXuatHDDT") {
+      await requireModulePermission(["hoa_don_dien_tu", "dao_tao_khoa"]);
+    } else {
+      await requireModulePermission("dao_tao_khoa");
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureEInvoiceSchema(pool);
 
@@ -303,7 +310,7 @@ export async function updateStudentField(maDK: string, field: string, value: any
 
 export async function updateAllTrainingProgress(maDK: string, completeAll: boolean) {
   try {
-    await requireRoles(["Admin", "Đào tạo"]);
+    await requireModulePermission("dao_tao_khoa");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const val = completeAll ? "'1'" : "NULL";
     await pool.request()
@@ -389,8 +396,15 @@ export async function updateAllTrainingProgress(maDK: string, completeAll: boole
 
 export async function getStudents(page = 1, pageSize = 100, course = "", search = "", category = "") {
   try {
+    await requireModulePermission(["tra_cuu_hoc_vien", "dao_tao"]);
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureEInvoiceSchema(pool);
+    await pool.request().query(`
+      IF COL_LENGTH('dbo.App_HocVien_V2', 'TrangThaiCapBang') IS NULL
+        ALTER TABLE dbo.App_HocVien_V2 ADD TrangThaiCapBang NVARCHAR(30) NULL;
+      IF COL_LENGTH('dbo.App_HocVien_V2', 'NgayTraBang') IS NULL
+        ALTER TABLE dbo.App_HocVien_V2 ADD NgayTraBang NVARCHAR(30) NULL;
+    `);
 
     let baseQuery = `
       FROM App_HocVien_V2 h
@@ -458,7 +472,8 @@ export async function getStudents(page = 1, pageSize = 100, course = "", search 
           h.MaDK, h.HoTen, h.NgaySinh, h.CCCD, h.MaKhoa, h.DaXuatHDDT,
           h.KT_XangDau, h.DT_LT_PhapLuat, h.DT_LT_KyThuat, h.DT_LT_DaoDuc, h.DT_LT_CauTao, h.DT_LT_MoPhong, h.DT_Cabin, h.DT_DAT,
           h.SoHopDong_Oto, h.NgayKyHD_Oto, h.SoTLHD_Oto, h.NgayKyTLHD_Oto, h.NgayThiDat_TN, h.NgayThiDat_SH, h.SoHieu_GPLX, h.SoVaoSo_GPLX, h.SoQDCap_GPLX,
-          h.HS_HopDong, h.HS_KyTen, h.HS_DiemDanhLT, h.SH_KetQua
+          h.HS_HopDong, h.HS_KyTen, h.HS_DiemDanhLT, h.SH_KetQua,
+          h.TrangThaiCapBang, h.NgayTraBang
         ${baseQuery}
         ORDER BY h.HoTen ASC
         OFFSET ${offset} ROWS
@@ -471,7 +486,16 @@ export async function getStudents(page = 1, pageSize = 100, course = "", search 
         CAST(inv.SoTien AS FLOAT) AS InvSoTien,
         p.KT_XangDau, p.DT_LT_PhapLuat, p.DT_LT_KyThuat, p.DT_LT_DaoDuc, p.DT_LT_CauTao, p.DT_LT_MoPhong, p.DT_Cabin, p.DT_DAT,
         p.SoHopDong_Oto, p.NgayKyHD_Oto, p.SoTLHD_Oto, p.NgayKyTLHD_Oto, p.NgayThiDat_TN, p.NgayThiDat_SH, p.SoHieu_GPLX, p.SoVaoSo_GPLX, p.SoQDCap_GPLX,
-        p.HS_HopDong, p.HS_KyTen, p.HS_DiemDanhLT, p.SH_KetQua
+        p.HS_HopDong, p.HS_KyTen, p.HS_DiemDanhLT, p.SH_KetQua,
+        CASE
+          WHEN NULLIF(LTRIM(RTRIM(ISNULL(p.TrangThaiCapBang, N''))), N'') IS NOT NULL THEN LTRIM(RTRIM(p.TrangThaiCapBang))
+          WHEN NULLIF(LTRIM(RTRIM(ISNULL(p.NgayTraBang, N''))), N'') IS NOT NULL THEN N'DA_TRA_HV'
+          WHEN NULLIF(LTRIM(RTRIM(ISNULL(p.SoHieu_GPLX, N''))), N'') IS NOT NULL THEN N'DA_VE_TT'
+          WHEN UPPER(LTRIM(RTRIM(ISNULL(p.SH_KetQua, N'')))) IN (N'ĐẠT', N'DAT', N'ĐẬU', N'DAU')
+            OR NULLIF(LTRIM(RTRIM(ISNULL(p.NgayThiDat_SH, N''))), N'') IS NOT NULL THEN N'CHO_CAP'
+          ELSE NULL
+        END AS TrangThaiCapBang,
+        p.NgayTraBang
       FROM Paged p
       OUTER APPLY (
         SELECT TOP 1 hd.Id, hd.NgayXuat, hd.SoTien
@@ -588,10 +612,18 @@ export async function getCoursesWithCategory() {
       WHERE h.MaKhoa IS NOT NULL AND h.MaKhoa != '' AND LTRIM(RTRIM(h.MaKhoa)) != N'HANG_CHO'
       ORDER BY h.MaKhoa ASC
     `);
-    return result.recordset.map(r => ({
-      MaKhoa: r.MaKhoa,
-      Hang: r.Hang
-    }));
+    const byCode = new Map<string, { MaKhoa: string; Hang: string }>();
+    for (const r of result.recordset) {
+      const code = String(r.MaKhoa || "").trim();
+      if (!code || byCode.has(code)) continue;
+      byCode.set(code, {
+        MaKhoa: r.MaKhoa,
+        Hang: r.Hang,
+      });
+    }
+    return Array.from(byCode.values()).sort((a, b) =>
+      b.MaKhoa.localeCompare(a.MaKhoa, "vi", { numeric: true })
+    );
   } catch (err) {
     console.error("Error fetching courses with category:", err);
     return [];

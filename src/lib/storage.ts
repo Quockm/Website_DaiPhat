@@ -23,6 +23,23 @@ export interface StoredFileEntry {
 
 const LOCAL_UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads");
 const PENDING_SYNC_FILE = path.join(LOCAL_UPLOADS_ROOT, ".pending_nas_sync.json");
+const NAS_LIST_CACHE_TTL_MS = 15_000;
+const nasFolderListCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    items: Array<{ name: string; modifyTime: number; size: number }>;
+  }
+>();
+
+function invalidateNasListCache(relativeFolderOrFile: string) {
+  const clean = sanitizeRelativePath(relativeFolderOrFile);
+  nasFolderListCache.delete(clean);
+  const parent = path.posix.dirname(clean);
+  if (parent && parent !== ".") {
+    nasFolderListCache.delete(parent);
+  }
+}
 
 const MIME_BY_EXT: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -35,6 +52,9 @@ const MIME_BY_EXT: Record<string, string> = {
   ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ".xls": "application/vnd.ms-excel",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xlsm": "application/vnd.ms-excel.sheet.macroEnabled.12",
+  ".csv": "text/csv; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".zip": "application/zip",
   ".txt": "text/plain; charset=utf-8",
 };
@@ -52,7 +72,7 @@ export function validateSafeUploadFile(file: File): void {
   const ext = path.extname(file.name).toLowerCase();
   if (!ext || !ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
     throw new Error(
-      `Định dạng tệp '${ext || "không xác định"}' không được phép tải lên. Chỉ chấp nhận ảnh (JPG, PNG, WEBP, GIF), PDF, Word, Excel, ZIP, TXT.`
+      `Định dạng tệp '${ext || "không xác định"}' không được phép tải lên. Chỉ chấp nhận ảnh (JPG, PNG, WEBP, GIF), PDF, Word, Excel (.xls/.xlsx/.xlsm/.csv), XML, ZIP, TXT.`
     );
   }
 }
@@ -415,6 +435,7 @@ export async function uploadFile(
   }
 
   const fileUrl = buildFileUrl(relativePath);
+  invalidateNasListCache(cleanFolder);
   return {
     url: fileUrl,
     thumbnailUrl: fileUrl,
@@ -512,26 +533,45 @@ export async function listStorageFiles(
   const config = getNasConfig();
   if (config.enabled) {
     try {
-      await withNasClient(async (sftp, cfg) => {
-        const remoteDir = `${cfg.baseDir}/${cleanFolder}`;
-        const exists = await sftp.exists(remoteDir);
-        if (!exists) return;
-        const items = await sftp.list(remoteDir);
-        for (const item of items) {
-          if (item.type !== "-" || item.name.startsWith(".")) continue;
-          if (!merged.has(item.name)) {
-            const rel = `${cleanFolder}/${item.name}`;
-            const url = buildFileUrl(rel);
-            merged.set(item.name, {
-              id: url,
-              name: formatDisplayName(item.name),
-              webViewLink: url,
-              createdTime: new Date(item.modifyTime || Date.now()).toISOString(),
+      const now = Date.now();
+      const cached = nasFolderListCache.get(cleanFolder);
+      let nasItems: Array<{ name: string; modifyTime: number; size: number }>;
+
+      if (cached && cached.expiresAt > now) {
+        nasItems = cached.items;
+      } else {
+        nasItems = await withNasClient(async (sftp, cfg) => {
+          const remoteDir = `${cfg.baseDir}/${cleanFolder}`;
+          const exists = await sftp.exists(remoteDir);
+          if (!exists) return [];
+          const items = await sftp.list(remoteDir);
+          return items
+            .filter((item) => item.type === "-" && !item.name.startsWith("."))
+            .map((item) => ({
+              name: item.name,
+              modifyTime: item.modifyTime || Date.now(),
               size: item.size,
-            });
-          }
+            }));
+        });
+        nasFolderListCache.set(cleanFolder, {
+          expiresAt: now + NAS_LIST_CACHE_TTL_MS,
+          items: nasItems,
+        });
+      }
+
+      for (const item of nasItems) {
+        if (!merged.has(item.name)) {
+          const rel = `${cleanFolder}/${item.name}`;
+          const url = buildFileUrl(rel);
+          merged.set(item.name, {
+            id: url,
+            name: formatDisplayName(item.name),
+            webViewLink: url,
+            createdTime: new Date(item.modifyTime || Date.now()).toISOString(),
+            size: item.size,
+          });
         }
-      });
+      }
     } catch (err) {
       console.warn(`[NAS Storage] Đọc danh sách từ cache cục bộ do NAS tạm ngắt kết nối (${cleanFolder}):`, err);
     }
@@ -587,6 +627,7 @@ export async function uploadBuffer(
   }
 
   const fileUrl = buildFileUrl(relativePath);
+  invalidateNasListCache(cleanFolder);
   return {
     url: fileUrl,
     isLocal: !syncedToNas,
@@ -603,6 +644,7 @@ export async function deleteStorageFile(fileIdOrUrl: string): Promise<void> {
   }
 
   // 1. Xóa khỏi cache trên VPS
+  invalidateNasListCache(rel);
   const localFilePath = path.join(LOCAL_UPLOADS_ROOT, ...rel.split("/"));
   if (fs.existsSync(localFilePath)) {
     fs.unlinkSync(localFilePath);
