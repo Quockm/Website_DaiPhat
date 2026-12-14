@@ -149,8 +149,11 @@ export function GraduationEligibilityTab() {
         if (
           !st.name?.toLowerCase().includes(lower) &&
           !st.cccd?.toLowerCase().includes(lower) &&
+          !st.ma_dk?.toLowerCase().includes(lower) &&
           !st.khoa?.toLowerCase().includes(lower) &&
-          !st.ten_khoa?.toLowerCase().includes(lower)
+          !st.ten_khoa?.toLowerCase().includes(lower) &&
+          !st.nguoi_phu_trach?.toLowerCase().includes(lower) &&
+          !st.dia_chi?.toLowerCase().includes(lower)
         ) {
           return false;
         }
@@ -362,7 +365,7 @@ export function GraduationEligibilityTab() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Tìm tên, CCCD, khóa..."
+                  placeholder="Tìm tên, CCCD, mã ĐK, khóa, GV..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="h-9 pl-9 pr-3 rounded-lg border border-slate-200/90 bg-white w-full text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-indigo-500"
@@ -533,18 +536,37 @@ export function GraduationEligibilityTab() {
                             </span>
                           ) : null}
                         </div>
-                        <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+                        <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-mono whitespace-nowrap tabular-nums">
                             CCCD: {st.cccd}
                           </span>
+                          {st.ma_dk && (
+                            <span className="font-mono text-indigo-700 bg-indigo-50/70 px-1.5 py-0.5 rounded border border-indigo-100 whitespace-nowrap">
+                              Mã ĐK: {st.ma_dk}
+                            </span>
+                          )}
+                          {st.dob && (
+                            <span className="whitespace-nowrap">
+                              NS: {toDmyDash(st.dob) || st.dob}
+                            </span>
+                          )}
                           {st.khoa && (
-                            <span className="text-slate-600 font-semibold">
-                              • Khóa: {st.ten_khoa || st.khoa}
+                            <span className="text-slate-600 font-semibold whitespace-nowrap">
+                              • Khóa:{" "}
+                              {st.ten_khoa && st.ten_khoa !== st.khoa
+                                ? `${st.ten_khoa} [${st.khoa}]`
+                                : st.ten_khoa || st.khoa}
                             </span>
                           )}
                           {st.hang && (
                             <span className="font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100 whitespace-nowrap">
                               Hạng {st.hang}
+                              {st.hang_gplx_da_co ? ` (đã có ${st.hang_gplx_da_co})` : ""}
+                            </span>
+                          )}
+                          {st.nguoi_phu_trach && (
+                            <span className="text-slate-600 font-medium">
+                              • GV/PT: {st.nguoi_phu_trach}
                             </span>
                           )}
                           {st.is_retake ? (

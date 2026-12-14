@@ -133,6 +133,13 @@ const HANG_GROUP_META: Record<
     headerBg: "bg-purple-50/90 border-y border-purple-200/80 text-purple-950",
     badgeCls: "bg-purple-600 text-white",
   },
+  D2: {
+    order: 5,
+    shortLabel: "Hạng D2",
+    fullTitle: "Hạng D2 — Xe khách",
+    headerBg: "bg-slate-100 border-y border-slate-300 text-slate-900",
+    badgeCls: "bg-slate-800 text-white",
+  },
   A1: {
     order: 10,
     shortLabel: "Hạng A1",
@@ -203,7 +210,7 @@ export default function CoursesClient({
   const [activeTab, setActiveTab] = useState<"OTO" | "MOTO">("OTO");
   const [coursesState, setCoursesState] = useState<Course[]>(initialCourses);
   const [editingCourse, setEditingCourse] = useState<EditableCourseValues | null>(null);
-  const [showCompleted, setShowCompleted] = useState(false);
+  const [hideGraduated, setHideGraduated] = useState(false);
   // "ALL": Hiển thị mọi khóa đang mở (+ bế giảng <= 2 tháng); "MONTH": Lọc các khóa diễn ra trong Tháng đang chọn
   const [monthScope, setMonthScope] = useState<"ALL" | "MONTH">("ALL");
   const [trungTamFilter, setTrungTamFilter] = useState(
@@ -249,8 +256,6 @@ export default function CoursesClient({
   const todayMonth = today.getMonth();
   const todayDate = today.getDate();
   const todayStartTs = new Date(todayYear, todayMonth, todayDate).getTime();
-  // Khóa đã bế giảng trong vòng 2 tháng vẫn hiển thị trên Tiến độ đào tạo, sau 2 tháng mới ẩn đi
-  const twoMonthsAgoTs = new Date(todayYear, todayMonth - 2, todayDate).getTime();
 
   const monthStartTs = new Date(currentYear, currentMonth, 1, 0, 0, 0, 0).getTime();
   const monthEndTs = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59, 999).getTime();
@@ -283,9 +288,7 @@ export default function CoursesClient({
 
   const handleToday = () => {
     setViewDate(new Date());
-    if (!showCompleted) {
-      setMonthScope("ALL");
-    }
+    setMonthScope("ALL");
     setTimeout(() => {
       scrollToTodayColumn();
     }, 80);
@@ -295,7 +298,7 @@ export default function CoursesClient({
     setHangFilter("ALL");
     setPhaseFilter("ALL");
     setSearchQuery("");
-    setShowCompleted(false);
+    setHideGraduated(false);
     setMonthScope("ALL");
     setViewDate(new Date());
   };
@@ -316,8 +319,6 @@ export default function CoursesClient({
         rawStat === "Hoàn thành";
 
       const effectiveStatus = isGraduated ? "Đã bế giảng" : rawStat;
-      const isWithinTwoMonthsAfterGrad =
-        isGraduated && bgTs !== null && bgTs > twoMonthsAgoTs;
 
       const normalizedCenter = (c.trungTam || "Đại Phát").trim() || "Đại Phát";
       const hangGroup = normalizeHangGroup(c.hangXe, c.id, c.name);
@@ -330,14 +331,13 @@ export default function CoursesClient({
         trungTam: normalizedCenter,
         status: effectiveStatus,
         isGraduated,
-        isWithinTwoMonthsAfterGrad,
         kgTs,
         bgTs,
         hangGroup,
         searchBlob,
       };
     });
-  }, [coursesState, todayStartTs, twoMonthsAgoTs]);
+  }, [coursesState, todayStartTs]);
 
   const matchesSelectedMonth = useCallback(
     (c: { kgTs: number | null; bgTs: number | null }) => {
@@ -357,32 +357,26 @@ export default function CoursesClient({
 
   const passesVisibilityMode = useCallback(
     (c: (typeof normalizedAllCourses)[number]) => {
-      if (showCompleted) {
-        if (!c.isGraduated) return false;
-        return monthScope === "MONTH" ? matchesSelectedMonth(c) : true;
-      }
-      const inDefaultPool = !c.isGraduated || c.isWithinTwoMonthsAfterGrad;
-      if (!inDefaultPool) return false;
+      if (hideGraduated && c.isGraduated) return false;
       return monthScope === "MONTH" ? matchesSelectedMonth(c) : true;
     },
-    [showCompleted, monthScope, matchesSelectedMonth]
+    [hideGraduated, monthScope, matchesSelectedMonth]
   );
 
   const isOto = activeTab === "OTO";
 
-  // Đếm khóa đã bế giảng (> 2 tháng) trong tháng đang chọn để gợi ý 1-click nếu người dùng chọn tháng cũ mà quên tick "Đã bế giảng"
-  const hiddenOldGraduatedInMonthCount = useMemo(() => {
-    if (showCompleted || monthScope !== "MONTH") return 0;
+  // Đếm khóa đã bế giảng bị ẩn trong tháng đang chọn để gợi ý 1-click bỏ tick "Ẩn đã bế giảng"
+  const hiddenGraduatedInMonthCount = useMemo(() => {
+    if (!hideGraduated || monthScope !== "MONTH") return 0;
     return normalizedAllCourses.filter(
       (c) =>
         c.type?.toUpperCase() === activeTab &&
         c.trungTam === trungTamFilter &&
         c.isGraduated &&
-        !c.isWithinTwoMonthsAfterGrad &&
         matchesSelectedMonth(c)
     ).length;
   }, [
-    showCompleted,
+    hideGraduated,
     monthScope,
     normalizedAllCourses,
     activeTab,
@@ -461,7 +455,7 @@ export default function CoursesClient({
       list = list.filter((c) => c.searchBlob.includes(q));
     }
 
-    if (!showCompleted && phaseFilter !== "ALL") {
+    if (phaseFilter !== "ALL") {
       list = list.filter((c) => matchesPhaseFilter(c.status, phaseFilter));
     }
 
@@ -472,7 +466,6 @@ export default function CoursesClient({
     trungTamFilter,
     passesVisibilityMode,
     searchQuery,
-    showCompleted,
     phaseFilter,
   ]);
 
@@ -583,7 +576,7 @@ export default function CoursesClient({
     hangFilter !== "ALL" ||
     phaseFilter !== "ALL" ||
     searchQuery.trim() !== "" ||
-    showCompleted ||
+    hideGraduated ||
     monthScope === "MONTH";
 
   const currentYmValue = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
@@ -675,43 +668,42 @@ export default function CoursesClient({
                 ))}
               </select>
 
-              {!showCompleted && (
-                <select
-                  value={phaseFilter}
-                  onChange={(e) => setPhaseFilter(e.target.value)}
-                  aria-label="Lọc theo giai đoạn"
-                  className="h-9 w-full sm:w-auto border border-slate-200/90 bg-white hover:border-slate-300 text-slate-700 px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer"
-                >
-                  <option value="ALL">Tất cả giai đoạn</option>
-                  <option value="CHUA_KG">Chưa khai giảng / Tuyển sinh</option>
-                  <option value="LY_THUYET">Đang học Lý thuyết</option>
-                  <option value="SA_HINH">Đang học Sa hình</option>
-                  {isOto && <option value="CABIN">Đang học Cabin</option>}
-                  {isOto && <option value="DAT">Đang chạy DAT</option>}
-                  <option value="DA_BE_GIANG">Đã bế giảng (&le; 2 tháng)</option>
-                </select>
-              )}
+              <select
+                value={phaseFilter}
+                onChange={(e) => setPhaseFilter(e.target.value)}
+                aria-label="Lọc theo giai đoạn"
+                className="h-9 w-full sm:w-auto border border-slate-200/90 bg-white hover:border-slate-300 text-slate-700 px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer"
+              >
+                <option value="ALL">Tất cả giai đoạn</option>
+                <option value="CHUA_KG">Chưa khai giảng / Tuyển sinh</option>
+                <option value="LY_THUYET">Đang học Lý thuyết</option>
+                <option value="SA_HINH">Đang học Sa hình</option>
+                {isOto && <option value="CABIN">Đang học Cabin</option>}
+                {isOto && <option value="DAT">Đang chạy DAT</option>}
+                {!hideGraduated && <option value="DA_BE_GIANG">Đã bế giảng</option>}
+              </select>
 
               <label
                 className={`inline-flex items-center gap-2 h-9 text-xs font-semibold cursor-pointer px-3 rounded-lg select-none border transition-colors ${
-                  showCompleted
+                  hideGraduated
                     ? "bg-indigo-50 text-indigo-700 border-indigo-200"
                     : "text-slate-600 hover:text-slate-900 bg-slate-50/80 border-slate-200/80"
                 }`}
-                title="Khi bật: tra cứu toàn bộ các khóa Đã bế giảng (kể cả trên 2 tháng) theo Tháng và theo Hạng"
+                title="Khi tick vào: ẩn toàn bộ các khóa đã bế giảng, chỉ hiển thị các khóa đang đào tạo / đang tuyển sinh"
               >
                 <input
                   type="checkbox"
-                  checked={showCompleted}
+                  checked={hideGraduated}
                   onChange={(e) => {
                     const checked = e.target.checked;
-                    setShowCompleted(checked);
-                    setPhaseFilter("ALL");
-                    setMonthScope(checked ? "MONTH" : "ALL");
+                    setHideGraduated(checked);
+                    if (checked && phaseFilter === "DA_BE_GIANG") {
+                      setPhaseFilter("ALL");
+                    }
                   }}
                   className="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
                 />
-                Đã bế giảng
+                Ẩn đã bế giảng
               </label>
 
               {hasActiveFilter && (
@@ -766,7 +758,7 @@ export default function CoursesClient({
                       : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  {showCompleted ? "Mọi tháng" : "Tất cả đang mở"}
+                  {hideGraduated ? "Tất cả đang mở" : "Tất cả khóa"}
                 </button>
                 <button
                   type="button"
@@ -858,7 +850,7 @@ export default function CoursesClient({
               )}
               <span className="inline-flex items-center gap-1.5 font-medium text-slate-500">
                 <span className="w-2.5 h-2.5 rounded-xs bg-slate-300 inline-block" />
-                Đã bế giảng (ẩn sau 2 tháng)
+                Đã bế giảng
               </span>
               <span className="inline-flex items-center gap-1.5 font-medium text-rose-600">
                 <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />
@@ -881,13 +873,13 @@ export default function CoursesClient({
                     ? `Không có khóa ${hangFilter !== "ALL" ? `${hangFilter} ` : ""}nào khớp bộ lọc trong Tháng ${currentMonth + 1}/${currentYear}.`
                     : "Chưa có dữ liệu khóa học nào khớp bộ lọc hiện tại."}
                 </div>
-                {hiddenOldGraduatedInMonthCount > 0 && (
+                {hiddenGraduatedInMonthCount > 0 && (
                   <button
                     type="button"
-                    onClick={() => setShowCompleted(true)}
+                    onClick={() => setHideGraduated(false)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer"
                   >
-                    Xem {hiddenOldGraduatedInMonthCount} khóa đã bế giảng trong Tháng {currentMonth + 1}/{currentYear}
+                    Hiện {hiddenGraduatedInMonthCount} khóa đã bế giảng trong Tháng {currentMonth + 1}/{currentYear}
                   </button>
                 )}
               </div>
@@ -1161,13 +1153,13 @@ export default function CoursesClient({
                             ? `Không có khóa ${hangFilter !== "ALL" ? `${hangFilter} ` : ""}nào khớp bộ lọc trong Tháng ${currentMonth + 1}/${currentYear}.`
                             : "Chưa có dữ liệu khóa học nào khớp bộ lọc hiện tại."}
                         </div>
-                        {hiddenOldGraduatedInMonthCount > 0 && (
+                        {hiddenGraduatedInMonthCount > 0 && (
                           <button
                             type="button"
-                            onClick={() => setShowCompleted(true)}
+                            onClick={() => setHideGraduated(false)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer transition-colors"
                           >
-                            Xem {hiddenOldGraduatedInMonthCount} khóa đã bế giảng trong Tháng {currentMonth + 1}/{currentYear}
+                            Hiện {hiddenGraduatedInMonthCount} khóa đã bế giảng trong Tháng {currentMonth + 1}/{currentYear}
                           </button>
                         )}
                       </div>

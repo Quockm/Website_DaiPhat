@@ -95,9 +95,11 @@ export function GraduationStudentsTab() {
           String(s.stt || "").toLowerCase() !== lower &&
           !s.name?.toLowerCase().includes(lower) &&
           !s.cccd?.toLowerCase().includes(lower) &&
+          !s.ma_dk?.toLowerCase().includes(lower) &&
           !s.sbd?.toLowerCase().includes(lower) &&
           !s.khoa?.toLowerCase().includes(lower) &&
-          !s.ten_khoa?.toLowerCase().includes(lower)
+          !s.ten_khoa?.toLowerCase().includes(lower) &&
+          !s.nguoi_phu_trach?.toLowerCase().includes(lower)
         ) {
           return false;
         }
@@ -193,12 +195,20 @@ export function GraduationStudentsTab() {
       return {
         STT: Number(st.stt) || idx + 1,
         SBD: st.sbd || "",
+        "Mã đăng ký": st.ma_dk || "",
         CCCD: st.cccd || "",
         "Mã khóa": st.khoa || "",
         "Tên khóa": st.ten_khoa || "",
         "Họ và tên": st.name || "",
         "Ngày sinh": toDmyDash(st.dob) || st.dob || "",
+        "Nơi cư trú": st.dia_chi || "",
         Hạng: st.hang || "",
+        "Hạng GPLX đã có": st.hang_gplx_da_co || "",
+        "Người phụ trách": st.nguoi_phu_trach || "",
+        "Số HĐ": st.so_hop_dong || "",
+        "Ngày ký HĐ": st.ngay_ky_hd || "",
+        "Số TLHĐ": st.so_tlhd || "",
+        "Ngày ký TLHĐ": st.ngay_ky_tlhd || "",
         "Phân loại": st.is_retake ? "Thi lại" : "Mới",
         "Điều kiện HS": check.isEligible
           ? "Đủ ĐK"
@@ -455,6 +465,11 @@ export function GraduationStudentsTab() {
                         <div className="font-mono text-xs text-slate-600">
                           {st.cccd}
                         </div>
+                        {st.ma_dk && (
+                          <div className="text-[11px] font-mono text-slate-400">
+                            {st.ma_dk}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
                         <div className="font-bold text-slate-800 text-xs">
@@ -470,6 +485,7 @@ export function GraduationStudentsTab() {
                         <div>{st.name}</div>
                         <div className="text-[11px] font-medium text-slate-400">
                           Ngày thi: {toDmyDash(st.exam_date) || st.exam_date}
+                          {st.nguoi_phu_trach ? ` • GV: ${st.nguoi_phu_trach}` : ""}
                         </div>
                       </td>
                       <td className="px-3 py-3 text-slate-600 whitespace-nowrap tabular-nums">

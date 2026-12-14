@@ -222,6 +222,60 @@ function deduplicateDrawingIds(
   return out;
 }
 
+const FIXED_GRADUATION_SECTION_TITLES: Record<string, string> = {
+  "KẾT QUẢ KIỂM TRA LÝ THUYẾT": "I. KẾT QUẢ KIỂM TRA LÝ THUYẾT",
+  "KẾT QUẢ KIỂM TRA BẰNG PHẦN MỀM MÔ PHỎNG CÁC TÌNH HUỐNG GIAO THÔNG":
+    "II. KẾT QUẢ KIỂM TRA BẰNG PHẦN MỀM MÔ PHỎNG CÁC TÌNH HUỐNG GIAO THÔNG",
+  "KẾT QUẢ KIỂM TRA THỰC HÀNH LÁI XE HÌNH CHỮ CHI":
+    "III. KẾT QUẢ KIỂM TRA THỰC HÀNH LÁI XE HÌNH CHỮ CHI",
+  "KẾT QUẢ KIỂM TRA THỰC HÀNH LÁI XE TRONG HÌNH":
+    "IV. KẾT QUẢ KIỂM TRA THỰC HÀNH LÁI XE TRONG HÌNH",
+  "KẾT QUẢ KIỂM TRA THỰC HÀNH LÁI XE TRÊN ĐƯỜNG":
+    "V. KẾT QUẢ KIỂM TRA THỰC HÀNH LÁI XE TRÊN ĐƯỜNG",
+};
+
+/**
+ * Cố định chữ số La Mã I, II, III, IV, V vào 5 tiêu đề phần thi trên Biên bản Tổng hợp,
+ * loại bỏ hoàn toàn <w:numPr> để không bị Word tự tăng số (VI, VII...) khi gộp nhiều học viên.
+ */
+function lockFixedGraduationSectionHeadings(bodyXml: string): string {
+  return bodyXml.replace(/<w:p\b[^>]*>[\s\S]*?<\/w:p>/g, (paraXml) => {
+    const plainNorm = paraXml
+      .replace(/<[^>]+>/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toUpperCase()
+      .replace(/^(?:I|II|III|IV|V)\.\s*/, "");
+
+    const fixedTitle = FIXED_GRADUATION_SECTION_TITLES[plainNorm];
+    if (!fixedTitle) return paraXml;
+
+    const openTag = paraXml.match(/^<w:p\b[^>]*>/)?.[0] || "<w:p>";
+    let pPr = paraXml.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] || "<w:pPr/>";
+    pPr = pPr.replace(/<w:numPr>[\s\S]*?<\/w:numPr>/g, "");
+    pPr = pPr.replace(/<w:pStyle\b[^>]*\/>/g, "");
+    if (/<w:ind\b[^>]*\/>/.test(pPr)) {
+      pPr = pPr.replace(
+        /<w:ind\b[^>]*\/>/,
+        '<w:ind w:left="-360" w:right="-360"/>'
+      );
+    } else if (pPr === "<w:pPr/>") {
+      pPr = '<w:pPr><w:ind w:left="-360" w:right="-360"/></w:pPr>';
+    } else {
+      pPr = pPr.replace(
+        "</w:pPr>",
+        '<w:ind w:left="-360" w:right="-360"/></w:pPr>'
+      );
+    }
+
+    return (
+      `${openTag}${pPr}` +
+      `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:bCs/></w:rPr>` +
+      `<w:t>${xmlEscape(fixedTitle)}</w:t></w:r></w:p>`
+    );
+  });
+}
+
 /**
  * Biến đổi các dòng đặc thù (Số BD, Giáo viên, Tên Trung tâm, Ngày tháng năm, Khung ảnh 3x4)
  */
@@ -537,8 +591,12 @@ export async function buildMergedTemplateDocx(params: {
   const bodyAllInner = docXml.slice(bodyContentStart, bodyCloseIdx);
 
   const lastSectIdx = bodyAllInner.lastIndexOf("<w:sectPr");
-  const baseBodyChunk =
+  const rawBaseBodyChunk =
     lastSectIdx !== -1 ? bodyAllInner.slice(0, lastSectIdx) : bodyAllInner;
+  const baseBodyChunk =
+    templateKind === "TONG_HOP"
+      ? lockFixedGraduationSectionHeadings(rawBaseBodyChunk)
+      : rawBaseBodyChunk;
   const sectPrXml =
     lastSectIdx !== -1 ? bodyAllInner.slice(lastSectIdx) : "<w:sectPr/>";
 

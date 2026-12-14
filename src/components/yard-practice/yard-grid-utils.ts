@@ -11,7 +11,7 @@ import {
   formatDateFullVN,
 } from "@/components/exams/testing/practice-grid-utils";
 
-export const HANG_XE_ORDER = ["B STD", "B SS", "C1", "C", "D2"];
+export const HANG_XE_ORDER = ["B STD", "B SS", "C1", "C", "D2", "A1", "A"];
 
 const YARD_HANG_BADGE_COLORS: Record<string, string> = {
   "B STD": "bg-sky-100 text-sky-700 border-sky-300",
@@ -21,6 +21,8 @@ const YARD_HANG_BADGE_COLORS: Record<string, string> = {
   C1: "bg-violet-100 text-violet-700 border-violet-300",
   C: "bg-amber-100 text-amber-700 border-amber-300",
   D2: "bg-rose-100 text-rose-700 border-rose-300",
+  A1: "bg-emerald-100 text-emerald-800 border-emerald-300",
+  A: "bg-teal-100 text-teal-800 border-teal-300",
 };
 
 export function hangBadgeColor(hangXe: string) {

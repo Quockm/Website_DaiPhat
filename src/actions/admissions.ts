@@ -169,6 +169,9 @@ export async function getCoursesForAdmissions(type: 'MOTO' | 'OTO') {
       .filter(r => {
         if (r.type !== type) return false;
 
+        // Khóa đã chốt sang "Đang đào tạo" (Phòng Đào tạo quản lý) -> không hiển thị để nhập hồ sơ trên Tuyển sinh (cả Ô tô & Mô tô, 2 trung tâm)
+        if (String(r.status || '').trim() === 'Đang đào tạo') return false;
+
         // MOTO đào tạo liên tục nên trả về toàn bộ các khóa để lọc theo tháng & xem sĩ số từng khóa
         if (type === 'MOTO') {
           return true;
@@ -224,6 +227,12 @@ export async function getCourseDetailsForAdmissions(maKhoa: string) {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureAdmissionColumns(pool);
+
+    const centerRes = await pool
+      .request()
+      .input('MaKhoa', sql.NVarChar, maKhoa)
+      .query(`SELECT TOP 1 ISNULL(NULLIF(LTRIM(RTRIM(TrungTam)), N''), N'Đại Phát') AS TrungTam FROM App_Khoa WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))`);
+    const courseCenter: string = centerRes.recordset[0]?.TrungTam || 'Đại Phát';
     
     const [studentsRes, teachersRes, carsRes, rates, feeNorms] = await Promise.all([
       pool.request()
@@ -253,8 +262,8 @@ export async function getCourseDetailsForAdmissions(maKhoa: string) {
           LEFT JOIN App_PhuongTien x ON LTRIM(RTRIM(px.BienSoXe)) = LTRIM(RTRIM(x.BienSo))
           WHERE LTRIM(RTRIM(px.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
         `),
-      getConfigRates(),
-      getFeeNorms(),
+      getConfigRates(courseCenter),
+      getFeeNorms(courseCenter),
     ]);
 
     return {
@@ -1015,7 +1024,7 @@ export async function addWaitingStudent(data: {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     await ensureAdmissionColumns(pool);
     const recorder = await getCurrentAdmissionRecorder();
-    const feeNorms = await getFeeNorms();
+    const feeNorms = await getFeeNorms(data.trungTam);
     const effectiveFee = (feeNorms?.[data.hangXe] || 0) > 0 ? feeNorms[data.hangXe] : 1;
     const isPaid = data.tienThu === 'Đã thanh toán';
 

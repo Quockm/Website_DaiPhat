@@ -15,6 +15,7 @@ import {
   ArrowUpDown,
   CheckCircle2,
   CheckSquare,
+  ClipboardList,
   Edit3,
   Expand,
   FileSpreadsheet,
@@ -671,7 +672,12 @@ export function GraduationAdminPcClient({
         "Ngày Sinh": s.dob,
         "Số CCCD": s.cccd,
         "Hạng Xe": s.displayHang,
-        "Loại Thi": s.isRetake ? "Thi lại TN" : "Chính khóa",
+        "Loại Thi":
+          s.candidateType === "FAILED"
+            ? "Rớt (Miễn thu)"
+            : s.candidateType === "ABSENT"
+              ? "Vắng (Thi lại)"
+              : "Hồ sơ mới",
         "Khóa Đào Tạo": s.maKhoa || s.tenKhoa,
         "Giáo Viên": s.gv,
         "Đã Quét Check-in": s.checkedIn ? "CÓ MẶT" : "VẮNG",
@@ -901,6 +907,18 @@ export function GraduationAdminPcClient({
           >
             <Settings2 className="w-4 h-4" />
           </button>
+
+          <Link
+            href={`/exams/graduation/checkin/roster${
+              selectedExamDate
+                ? `?examDate=${encodeURIComponent(selectedExamDate)}`
+                : ""
+            }`}
+            className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
+          >
+            <ClipboardList className="w-3.5 h-3.5" />
+            Danh sách thi TN
+          </Link>
 
           <Link
             href={`/exams/graduation/checkin/scanner${
@@ -1338,7 +1356,7 @@ export function GraduationAdminPcClient({
                                 <span>{st.name}</span>
                                 {st.isRetake && (
                                   <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9.5px] font-extrabold">
-                                    Thi lại
+                                    {st.candidateType === "ABSENT" ? "Vắng" : "Rớt"}
                                   </span>
                                 )}
                               </div>
@@ -1555,9 +1573,11 @@ export function GraduationAdminPcClient({
                     <div>
                       <span className="text-slate-500">Loại dự thi: </span>
                       <span className="font-bold text-slate-900">
-                        {inspectorStudent.isRetake
-                          ? "Thi lại Tốt nghiệp"
-                          : "Dự thi Chính khóa"}
+                        {inspectorStudent.candidateType === "FAILED"
+                          ? "Thi lại do Rớt (Miễn thu)"
+                          : inspectorStudent.candidateType === "ABSENT"
+                            ? "Thi lại do Vắng (Thu như hồ sơ mới)"
+                            : "Hồ sơ mới"}
                       </span>
                     </div>
                     {inspectorStudent.approvedBy && (

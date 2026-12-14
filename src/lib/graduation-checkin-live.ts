@@ -8,6 +8,7 @@ import {
   isMotoGraduationClass,
   isTienThanhGraduationCenter,
 } from "@/lib/graduation-logic";
+import { ensureGraduationStudentColumns } from "@/lib/graduation-student-schema";
 import { normalizeDisplayHangForMinutes } from "@/lib/graduation-minutes-config";
 import {
   extractBaseNasCourseCode,
@@ -19,6 +20,7 @@ import { broadcastGraduationCheckinUpdate } from "@/lib/graduation-checkin-event
 import {
   DEFAULT_GRADUATION_FEE_CONFIG,
   type GraduationApproveStatus,
+  type GraduationCandidateType,
   type GraduationCheckinLogDto,
   type GraduationCheckinSnapshotDto,
   type GraduationCheckinStatsDto,
@@ -289,15 +291,39 @@ function sanitizeRankFeeMap(
 export function sanitizeGraduationFeeConfig(
   raw?: Partial<GraduationFeeConfig> | null
 ): GraduationFeeConfig {
+  const newAndAbsentFee =
+    typeof raw?.newAndAbsentFee === "number" &&
+    Number.isFinite(raw.newAndAbsentFee) &&
+    raw.newAndAbsentFee >= 0
+      ? Math.round(raw.newAndAbsentFee)
+      : DEFAULT_GRADUATION_FEE_CONFIG.newAndAbsentFee;
+  const failedRetakeFee =
+    typeof raw?.failedRetakeFee === "number" &&
+    Number.isFinite(raw.failedRetakeFee) &&
+    raw.failedRetakeFee >= 0
+      ? Math.round(raw.failedRetakeFee)
+      : DEFAULT_GRADUATION_FEE_CONFIG.failedRetakeFee;
+
+  const uniformNewMap: GraduationRankFeeMap = {
+    B01: newAndAbsentFee,
+    B: newAndAbsentFee,
+    C1: newAndAbsentFee,
+    C: newAndAbsentFee,
+    D_E: newAndAbsentFee,
+  };
+  const uniformFailedMap: GraduationRankFeeMap = {
+    B01: failedRetakeFee,
+    B: failedRetakeFee,
+    C1: failedRetakeFee,
+    C: failedRetakeFee,
+    D_E: failedRetakeFee,
+  };
+
   return {
-    newExamFees: sanitizeRankFeeMap(
-      raw?.newExamFees,
-      DEFAULT_GRADUATION_FEE_CONFIG.newExamFees
-    ),
-    retakeExamFees: sanitizeRankFeeMap(
-      raw?.retakeExamFees,
-      DEFAULT_GRADUATION_FEE_CONFIG.retakeExamFees
-    ),
+    newAndAbsentFee,
+    failedRetakeFee,
+    newExamFees: uniformNewMap,
+    retakeExamFees: uniformFailedMap,
     paperWidth: raw?.paperWidth === "K58" ? "K58" : "K80",
     defaultPaymentMethod:
       raw?.defaultPaymentMethod === "TRANSFER" ? "TRANSFER" : "CASH",
@@ -307,30 +333,47 @@ export function sanitizeGraduationFeeConfig(
     receiptFooterNote:
       String(raw?.receiptFooterNote || "").trim() ||
       DEFAULT_GRADUATION_FEE_CONFIG.receiptFooterNote,
+    bankBin:
+      String(raw?.bankBin || "").replace(/\D/g, "").slice(0, 12) ||
+      DEFAULT_GRADUATION_FEE_CONFIG.bankBin,
+    bankName:
+      String(raw?.bankName || "").trim() ||
+      DEFAULT_GRADUATION_FEE_CONFIG.bankName,
+    bankAccountNo:
+      String(raw?.bankAccountNo || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 30) ||
+      DEFAULT_GRADUATION_FEE_CONFIG.bankAccountNo,
+    bankAccountName:
+      String(raw?.bankAccountName || "").trim().toUpperCase() ||
+      DEFAULT_GRADUATION_FEE_CONFIG.bankAccountName,
   };
 }
 
-export function resolveSuggestedGraduationFee(
-  hang: string,
-  maKhoa: string,
+export function resolveGraduationCandidateType(
   isRetake: boolean,
+  prevVrResult: string,
+  kqFinal: string,
+  explicitType?: string | null
+): GraduationCandidateType {
+  const normExplicit = String(explicitType || "").trim().toUpperCase();
+  if (
+    normExplicit === "NEW" ||
+    normExplicit === "ABSENT" ||
+    normExplicit === "FAILED"
+  ) {
+    return normExplicit;
+  }
+  if (!isRetake) return "NEW";
+  const normVr = removeViAccents(prevVrResult || "");
+  if (normVr.includes("vang")) return "ABSENT";
+  if (!normVr && removeViAccents(kqFinal || "").includes("vang")) return "ABSENT";
+  return "FAILED";
+}
+
+export function resolveSuggestedGraduationFee(
+  candidateType: GraduationCandidateType,
   cfg: GraduationFeeConfig
 ): number {
-  const map = isRetake ? cfg.retakeExamFees : cfg.newExamFees;
-  const disp = normalizeDisplayHangForMinutes(hang, maKhoa).toUpperCase();
-  if (disp === "B01" || disp.includes("B.01") || disp.includes("B-TD")) {
-    return map.B01;
-  }
-  if (disp.includes("C1")) {
-    return map.C1;
-  }
-  if (disp.startsWith("C")) {
-    return map.C;
-  }
-  if (disp.startsWith("D") || disp.startsWith("E")) {
-    return map.D_E;
-  }
-  return map.B;
+  return candidateType === "FAILED" ? cfg.failedRetakeFee : cfg.newAndAbsentFee;
 }
 
 export async function getGraduationFeeConfigSql(
@@ -597,7 +640,8 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
   const { shPool, examDateIso, feeConfig } = params;
   if (!examDateIso) return [];
 
-  // Đảm bảo STT (1..N) trên graduation_students luôn đầy đủ, không trùng cho ngày thi này
+  // Đảm bảo STT (1..N) và cột mở rộng trên graduation_students luôn đầy đủ
+  await ensureGraduationStudentColumns(shPool);
   await resequenceGraduationExamDateSttInternal(shPool, examDateIso, false);
 
   const defaultDb = (process.env.SQL_DATABASE || "dp_system").replace(
@@ -607,7 +651,7 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
   const dpPool = await getDbConnection(defaultDb);
   const dmyDash = toDmyDash(examDateIso, true) || examDateIso;
 
-  const [gradRes, chkRes, tcMapRes] = await Promise.all([
+  const [gradRes, chkRes, tcMapRes, vrRes] = await Promise.all([
     shPool
       .request()
       .input("iso", sql.VarChar(30), examDateIso)
@@ -623,16 +667,17 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
           ISNULL(NULLIF(LTRIM(RTRIM(g.school)), N''), ISNULL(hv.TrungTam, N'Đại Phát')) AS school,
           ISNULL(NULLIF(LTRIM(RTRIM(g.hang)), ''), ISNULL(hv.Hang, 'B')) AS hang,
           ISNULL(g.is_retake, 0) AS is_retake,
+          LTRIM(RTRIM(ISNULL(g.candidate_type, ''))) AS candidate_type,
           ISNULL(g.has_5_pdf_lt, 0) AS has_5_pdf_lt,
           ISNULL(g.has_file_dat, 0) AS has_file_dat,
           ISNULL(g.has_file_mp, 0) AS has_file_mp,
           ISNULL(g.has_xang_dau, 0) AS has_xang_dau,
           LTRIM(RTRIM(ISNULL(g.file_completion_date, ''))) AS file_completion_date,
           LTRIM(RTRIM(ISNULL(g.kq_final, N''))) AS kq_final,
-          ISNULL(hv.MaDK, N'') AS ma_dk,
-          ISNULL(hv.MaKhoa, N'') AS ma_khoa,
-          ISNULL(hv.TenKhoa, N'') AS ten_khoa,
-          ISNULL(hv.GiaoVien, N'') AS giao_vien
+          COALESCE(NULLIF(LTRIM(RTRIM(g.ma_dk)), N''), hv.MaDK, N'') AS ma_dk,
+          COALESCE(NULLIF(LTRIM(RTRIM(g.ma_khoa)), N''), hv.MaKhoa, N'') AS ma_khoa,
+          COALESCE(NULLIF(LTRIM(RTRIM(g.ten_khoa)), N''), hv.TenKhoa, N'') AS ten_khoa,
+          COALESCE(NULLIF(LTRIM(RTRIM(g.nguoi_phu_trach)), N''), hv.GiaoVien, N'') AS giao_vien
         FROM dbo.graduation_students g
         OUTER APPLY (
           SELECT TOP 1
@@ -647,7 +692,13 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
             ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
             OR LTRIM(RTRIM(k.TenKhoa)) = LTRIM(RTRIM(h.MaKhoa))
           WHERE LTRIM(RTRIM(h.CCCD)) = LTRIM(RTRIM(g.cccd))
-          ORDER BY h.NgayNhap DESC, h.MaDK DESC
+             OR (NULLIF(LTRIM(RTRIM(g.ma_dk)), N'') IS NOT NULL AND LTRIM(RTRIM(h.MaDK)) = LTRIM(RTRIM(g.ma_dk)))
+          ORDER BY
+            CASE WHEN NULLIF(LTRIM(RTRIM(g.ma_dk)), N'') IS NOT NULL AND LTRIM(RTRIM(h.MaDK)) = LTRIM(RTRIM(g.ma_dk)) THEN 0 ELSE 1 END ASC,
+            CASE WHEN NULLIF(LTRIM(RTRIM(g.ma_khoa)), N'') IS NOT NULL AND LTRIM(RTRIM(ISNULL(k.MaKhoa, h.MaKhoa))) = LTRIM(RTRIM(g.ma_khoa)) THEN 0 ELSE 1 END ASC,
+            CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(k.Hang, ISNULL(h.HangDangKy, N''))))) NOT LIKE 'A%' THEN 0 ELSE 1 END ASC,
+            h.NgayNhap DESC,
+            h.MaDK DESC
         ) hv
         WHERE LTRIM(RTRIM(ISNULL(g.exam_date, ''))) IN (@iso, @dmy)
         ORDER BY
@@ -675,7 +726,31 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
           SELECT N'' AS NasFolderCode, N'' AS MaDK, N'' AS CCCD WHERE 1 = 0
       `)
       .catch(() => ({ recordset: [] as any[] })),
+    shPool
+      .request()
+      .query(`
+        IF OBJECT_ID('dbo.absent_records_inventory', 'U') IS NOT NULL
+          SELECT
+            LTRIM(RTRIM(ISNULL(cccd, ''))) AS cccd,
+            LTRIM(RTRIM(ISNULL(result, N''))) AS result
+          FROM dbo.absent_records_inventory
+          WHERE type = 'TN'
+          ORDER BY id DESC
+        ELSE
+          SELECT '' AS cccd, N'' AS result WHERE 1 = 0
+      `)
+      .catch(() => ({ recordset: [] as any[] })),
   ]);
+
+  const vrByCccd = new Map<string, string>();
+  for (const r of vrRes.recordset) {
+    const rawC = String(r.cccd || "").trim();
+    const resVal = String(r.result || "").trim();
+    if (!rawC || !resVal) continue;
+    const stdC = standardizeGradCccd(rawC);
+    if (stdC && !vrByCccd.has(stdC)) vrByCccd.set(stdC, resVal);
+    if (!vrByCccd.has(rawC)) vrByCccd.set(rawC, resVal);
+  }
 
   const chkByCccd = new Map<string, any>();
   for (const r of chkRes.recordset) {
@@ -734,6 +809,14 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
     });
 
     const isRetake = Boolean(r.is_retake);
+    const prevVrResult =
+      vrByCccd.get(cccd) || vrByCccd.get(rawCccd) || "";
+    const candidateType = resolveGraduationCandidateType(
+      isRetake,
+      prevVrResult,
+      String(r.kq_final || ""),
+      r.candidate_type
+    );
     const elig = evaluateGraduationEligibility(
       {
         hang,
@@ -749,9 +832,7 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
     );
 
     const suggestedFee = resolveSuggestedGraduationFee(
-      hang,
-      maKhoa,
-      isRetake,
+      candidateType,
       feeConfig
     );
 
@@ -768,7 +849,8 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
             : "NONE";
 
     const rawPay = String(
-      chk?.payment_method || feeConfig.defaultPaymentMethod
+      chk?.payment_method ||
+        (suggestedFee === 0 ? "EXEMPT" : feeConfig.defaultPaymentMethod)
     ).toUpperCase();
     const paymentMethod: GraduationPaymentMethod =
       rawPay === "TRANSFER"
@@ -791,6 +873,8 @@ async function loadDaiPhatOtoGraduationRosterForDate(params: {
       tenKhoa: String(r.ten_khoa || maKhoa || "").trim(),
       gv: String(r.giao_vien || "").trim(),
       isRetake,
+      candidateType,
+      prevVrResult,
       examDateIso,
       examDateDisplay: dmyDash,
       has5PdfLt: Boolean(r.has_5_pdf_lt),
@@ -1237,16 +1321,20 @@ export async function scanAndIssueGraduationBillSql(params: {
     };
   }
 
-  const payMethod: GraduationPaymentMethod =
-    params.paymentMethod || feeConfig.defaultPaymentMethod;
+  const hasManualOverride =
+    typeof params.overrideFeeAmount === "number" &&
+    Number.isFinite(params.overrideFeeAmount) &&
+    params.overrideFeeAmount >= 0;
   const effectiveFee =
-    payMethod === "EXEMPT"
+    params.paymentMethod === "EXEMPT"
       ? 0
-      : typeof params.overrideFeeAmount === "number" &&
-          Number.isFinite(params.overrideFeeAmount) &&
-          params.overrideFeeAmount >= 0
-        ? Math.round(params.overrideFeeAmount)
+      : hasManualOverride
+        ? Math.round(params.overrideFeeAmount!)
         : target.suggestedFeeAmount;
+  const payMethod: GraduationPaymentMethod =
+    effectiveFee === 0
+      ? "EXEMPT"
+      : params.paymentMethod || feeConfig.defaultPaymentMethod;
 
   const billNo = await generateNextGraduationBillNo(
     shPool,

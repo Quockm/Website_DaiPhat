@@ -11,6 +11,7 @@ export interface GraduationCheckinRealtimePayload {
     | "reprint_bill"
     | "fee_config"
     | "resequence_stt"
+    | "roster_sync"
     | "reset";
   cccd?: string;
   stt?: number;

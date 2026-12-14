@@ -142,6 +142,8 @@ export async function notifyYardPracticeTelegram(params: {
   bien_so?: string | null;
   hang_xe?: string | null;
   ten_san?: string | null;
+  unit_price?: number | null;
+  total_amount?: number | null;
 }) {
   try {
     const pool = await getDbConnection("DP_SH_System");
@@ -202,6 +204,15 @@ export async function notifyYardPracticeTelegram(params: {
       const durStr = h > 0 ? `${h} giờ ${m} phút` : `${m} phút`;
       const billStr = params.billed_hours != null ? ` (Tính tiền: <b>${params.billed_hours}h</b>)` : "";
       lines.push(`📊 <b>Thực tập:</b> ${durStr}${billStr}`);
+    }
+    if (params.total_amount != null) {
+      const unitStr =
+        params.unit_price && params.unit_price > 0
+          ? ` (${Math.round(params.unit_price).toLocaleString("vi-VN")} đ/h)`
+          : "";
+      lines.push(
+        `💰 <b>Thành tiền tập:</b> ${Math.round(params.total_amount).toLocaleString("vi-VN")} đ${unitStr}`
+      );
     }
 
     lines.push(`🚘 <b>Xe tập sân:</b> ${carInfo || "—"}`);

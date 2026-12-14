@@ -13,6 +13,48 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from '@/components/ui/dialog';
 import CourseDecisionExportModal from '@/components/courses/CourseDecisionExportModal';
 
+// ===== Kiểm tra hạn & hạng phù hợp cho Xe / Giáo viên khi tạo khóa =====
+function parseDmyLoose(s?: string | null): Date | null {
+  const t = String(s || '').trim();
+  if (!t || /không/i.test(t)) return null;
+  const parts = t.split(/[-/.]/);
+  if (parts.length !== 3) return null;
+  let d: number, m: number, y: number;
+  if (parts[0].length === 4) {
+    y = +parts[0]; m = +parts[1]; d = +parts[2];
+  } else {
+    d = +parts[0]; m = +parts[1]; y = +parts[2];
+  }
+  const dt = new Date(y, m - 1, d);
+  return isNaN(dt.getTime()) ? null : dt;
+}
+
+function isDateExpired(s?: string | null): boolean {
+  const d = parseDmyLoose(s);
+  if (!d) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return d < today;
+}
+
+// Cấp độ bằng lái để so sánh GV có đủ hạng dạy khóa hay không (D cũ ≈ D2 mới, E cũ ≈ D mới)
+function licenseLevel(raw?: string | null): number | null {
+  const h = String(raw || '').toUpperCase().replace(/[\s\-.()]/g, '');
+  if (!h) return null;
+  const map: Record<string, number> = {
+    A1: 1, A: 2, A2: 2,
+    B1: 3, B11: 3, B01: 3, BTD: 3, BSTD: 3, B: 3, B2: 3, BSS: 3,
+    C1: 4, C: 5, D1: 6, D2: 7, D: 7, E: 8, FB2: 8, FC: 8, FD: 8, FE: 8,
+  };
+  return map[h] ?? null;
+}
+
+function courseLicenseLevel(hang: string): number | null {
+  const h = String(hang || '').toUpperCase().trim();
+  if (h === 'D') return 8; // Hạng D mới yêu cầu GV hạng E cũ / D mới
+  return licenseLevel(h);
+}
+
 export default function CreateCourseForm() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -46,6 +88,9 @@ export default function CreateCourseForm() {
   const [selectedCars, setSelectedCars] = useState<string[]>([]);
   const [selectedTeachers, setSelectedTeachers] = useState<number[]>([]);
   const [showAllCars, setShowAllCars] = useState(false);
+  const [showAllTeachers, setShowAllTeachers] = useState(false);
+  const [carPickerOpen, setCarPickerOpen] = useState(false);
+  const [teacherPickerOpen, setTeacherPickerOpen] = useState(false);
   const [autoExportDecision, setAutoExportDecision] = useState(true);
   const [decisionExportMaKhoa, setDecisionExportMaKhoa] = useState<string | null>(null);
   
@@ -54,24 +99,24 @@ export default function CreateCourseForm() {
   const [searchTeacher, setSearchTeacher] = useState('');
   
   const [currentCapacity, setCurrentCapacity] = useState(0);
-  
+
   const maxCapacity = useMemo(() => {
     if (formData.Hang === 'A1') return 200;
     if (formData.Hang === 'A') return 300;
     return 1000;
   }, [formData.Hang]);
-  
+
   useEffect(() => {
     getConfigRates().then(setRates);
   }, []);
 
   useEffect(() => {
-    getCurrentCapacity(formData.TrungTam, formData.Hang).then(setCurrentCapacity);
+    getCurrentCapacity(formData.TrungTam, courseType === 'MOTO' ? formData.Hang : '').then(setCurrentCapacity);
     // Reset selections when switching center or license class so cross-center resources never mix
     setSelectedCars([]);
     setSelectedTeachers([]);
     setShowAllCars(false);
-  }, [formData.TrungTam, formData.Hang]);
+  }, [formData.TrungTam, formData.Hang, courseType]);
 
   const isMoto = formData.Hang === 'A1' || formData.Hang === 'A';
 
@@ -107,9 +152,42 @@ export default function CreateCourseForm() {
   };
 
   const compatibleCarCount = useMemo(
-    () => resources.cars.filter(c => c.isCompatible).length,
+    () => resources.cars.filter(c => c.isCompatible && !isDateExpired(c.HanGPTL) && !isDateExpired(c.HanPhiDAT)).length,
     [resources.cars]
   );
+
+  // Xe phù hợp = đúng hạng & còn hạn GPXTL + phí DAT
+  const isCarEligible = (c: any) =>
+    !!c.isCompatible && !isDateExpired(c.HanGPTL) && !isDateExpired(c.HanPhiDAT);
+  const carExpiredLabel = (c: any) => {
+    const out: string[] = [];
+    if (isDateExpired(c.HanGPTL)) out.push('GPXTL');
+    if (isDateExpired(c.HanPhiDAT)) out.push('phí DAT');
+    return out.join(' & ');
+  };
+
+  // GV phù hợp = còn hạn GPLX & hạng GPLX ≥ hạng khóa (Mô tô chỉ xét hạn)
+  const courseLv = courseLicenseLevel(formData.Hang);
+  const isTeacherRankOk = (gv: any) => {
+    if (isMoto || courseLv === null) return true;
+    const lv = licenseLevel(gv.HangGPLX) ?? licenseLevel(gv.HangGVTH);
+    return lv === null ? true : lv >= courseLv;
+  };
+  const isTeacherEligible = (gv: any) => !isDateExpired(gv.HanGPLX) && isTeacherRankOk(gv);
+  const eligibleTeacherCount = resources.teachers.filter(isTeacherEligible).length;
+  const hiddenCarCount = resources.cars.filter(c => !isCarEligible(c)).length;
+  const hiddenTeacherCount = resources.teachers.length - eligibleTeacherCount;
+
+  const carsFull = requiredCarCount > 0 && selectedCars.length >= requiredCarCount;
+  const teachersFull = !isMoto && requiredTeacherCount > 0 && selectedTeachers.length >= requiredTeacherCount;
+
+  // Khi vừa chọn đủ -> tự thu gọn danh sách để nút Tiếp tục / Mở khóa hiện ngay
+  useEffect(() => {
+    if (carsFull) setCarPickerOpen(false);
+  }, [carsFull]);
+  useEffect(() => {
+    if (teachersFull) setTeacherPickerOpen(false);
+  }, [teachersFull]);
 
   const handleNextStep2 = () => {
     if (selectedCars.length < requiredCarCount) {
@@ -201,7 +279,7 @@ export default function CreateCourseForm() {
   }, [selectedCars, resources.cars, formData.Hang, rates]);
 
   return (
-    <Card className="w-full bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <Card className="w-full bg-white rounded-xl shadow-sm border border-slate-200 overflow-clip">
       <CardHeader className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/70 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -440,7 +518,7 @@ export default function CreateCourseForm() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const baseList = showAllCars ? resources.cars : resources.cars.filter(c => c.isCompatible);
+                    const baseList = showAllCars ? resources.cars : resources.cars.filter(isCarEligible);
                     const availablePool = baseList.filter(c => !c.ActiveCourseName).map(c => c.BienSo);
                     const fallbackPool = baseList.map(c => c.BienSo);
                     const pool = availablePool.length >= requiredCarCount ? availablePool : fallbackPool;
@@ -457,7 +535,7 @@ export default function CreateCourseForm() {
                   onClick={() => setShowAllCars(prev => !prev)}
                   className={`h-9 font-semibold ${showAllCars ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-slate-200 text-slate-600'}`}
                 >
-                  {showAllCars ? 'Chỉ hiện xe đúng hạng' : `Hiện tất cả xe (${resources.cars.length})`}
+                  {showAllCars ? 'Ẩn xe không phù hợp / hết hạn' : `Hiện cả xe không phù hợp (${hiddenCarCount})`}
                 </Button>
                 {selectedCars.length > 0 && (
                   <Button
@@ -564,9 +642,27 @@ export default function CreateCourseForm() {
             
             <div className="flex flex-col lg:flex-row gap-6">
               <div className="flex-1 min-w-0">
+                {carsFull && (
+                  <div className="mb-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-sm font-bold text-emerald-900">
+                      <Check className="w-4 h-4 text-emerald-600" />
+                      Đã chọn đủ {selectedCars.length}/{requiredCarCount} xe{!carPickerOpen ? ' — danh sách đã thu gọn, bấm "Tiếp tục" bên dưới' : ''}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCarPickerOpen(v => !v)}
+                      className="h-8 bg-white border-emerald-300 text-emerald-800 font-semibold"
+                    >
+                      {carPickerOpen ? 'Thu gọn' : 'Đổi / chọn thêm xe'}
+                    </Button>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {resources.cars
-                    .filter(car => showAllCars || car.isCompatible || selectedCars.includes(car.BienSo))
+                    .filter(car => showAllCars || isCarEligible(car) || selectedCars.includes(car.BienSo))
+                    .filter(car => !carsFull || carPickerOpen || selectedCars.includes(car.BienSo))
                     .filter(car => {
                       if (searchCar.trim() === '') return true;
                       const q = searchCar.toLowerCase().trim();
@@ -580,7 +676,8 @@ export default function CreateCourseForm() {
                     .map(car => {
                     const isSelected = selectedCars.includes(car.BienSo);
                     const isBusy = !!car.ActiveCourseName;
-                    const canSelect = showAllCars || car.isCompatible || isSelected;
+                    const canSelect = showAllCars || isCarEligible(car) || isSelected;
+                    const expiredLabel = carExpiredLabel(car);
                     
                     return (
                       <div 
@@ -616,6 +713,7 @@ export default function CreateCourseForm() {
                           </div>
                           {isBusy && <div className="text-xs font-semibold text-rose-500 mt-1">Đang bận: {car.ActiveCourseName}</div>}
                           {!car.isCompatible && <div className="text-xs text-amber-600 italic mt-1">Khác hạng ({car.HangDaoTao || car.HangXe})</div>}
+                          {expiredLabel && <div className="text-xs font-semibold text-rose-600 mt-1">Hết hạn {expiredLabel}</div>}
                         </div>
                       </div>
                     );
@@ -623,7 +721,7 @@ export default function CreateCourseForm() {
                 </div>
                 {compatibleCarCount === 0 && !showAllCars && (
                   <div className="p-6 text-center bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm font-medium">
-                    Trung tâm <strong>{formData.TrungTam}</strong> hiện chưa có xe mang hạng <strong>{formData.Hang}</strong>. Bạn có thể bấm <strong>&ldquo;Hiện tất cả xe&rdquo;</strong> ở trên hoặc bấm Tiếp tục để qua bước chọn Giáo viên.
+                  Trung tâm <strong>{formData.TrungTam}</strong> hiện chưa có xe hạng <strong>{formData.Hang}</strong> còn hạn. Bạn có thể bấm <strong>&ldquo;Hiện cả xe không phù hợp&rdquo;</strong> ở trên hoặc bấm Tiếp tục để qua bước chọn Giáo viên.
                   </div>
                 )}
               </div>
@@ -685,8 +783,9 @@ export default function CreateCourseForm() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const freeEligible = resources.teachers.filter(gv => !gv.ActiveCourseName).map(gv => gv.Id);
-                    const allEligible = resources.teachers.map(gv => gv.Id);
+                    const base = showAllTeachers ? resources.teachers : resources.teachers.filter(isTeacherEligible);
+                    const freeEligible = base.filter(gv => !gv.ActiveCourseName).map(gv => gv.Id);
+                    const allEligible = base.map(gv => gv.Id);
                     const pool = freeEligible.length >= requiredTeacherCount ? freeEligible : allEligible;
                     setSelectedTeachers(pool.slice(0, requiredTeacherCount));
                   }}
@@ -695,6 +794,15 @@ export default function CreateCourseForm() {
                   Chọn nhanh đủ {requiredTeacherCount} GV
                 </Button>
               )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowAllTeachers(prev => !prev)}
+                className={`h-9 font-semibold ${showAllTeachers ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-slate-200 text-slate-600'}`}
+              >
+                {showAllTeachers ? 'Ẩn GV không phù hợp / hết hạn' : `Hiện cả GV không phù hợp (${hiddenTeacherCount})`}
+              </Button>
               {selectedTeachers.length > 0 && (
                 <Button
                   type="button"
@@ -708,8 +816,28 @@ export default function CreateCourseForm() {
               )}
             </div>
             
+            {teachersFull && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-emerald-900">
+                  <Check className="w-4 h-4 text-emerald-600" />
+                  Đã chọn đủ {selectedTeachers.length}/{requiredTeacherCount} giáo viên{!teacherPickerOpen ? ' — danh sách đã thu gọn, bấm "Mở Khóa" bên dưới' : ''}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setTeacherPickerOpen(v => !v)}
+                  className="h-8 bg-white border-emerald-300 text-emerald-800 font-semibold"
+                >
+                  {teacherPickerOpen ? 'Thu gọn' : 'Đổi / chọn thêm GV'}
+                </Button>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {resources.teachers
+                .filter(gv => showAllTeachers || isTeacherEligible(gv) || selectedTeachers.includes(gv.Id))
+                .filter(gv => !teachersFull || teacherPickerOpen || selectedTeachers.includes(gv.Id))
                 .filter(gv => searchTeacher.trim() === '' || gv.HoTen.toLowerCase().includes(searchTeacher.toLowerCase().trim()))
                 .sort((a, b) => {
                   if (!a.ActiveCourseName && b.ActiveCourseName) return -1;
@@ -719,7 +847,8 @@ export default function CreateCourseForm() {
                 .map(gv => {
                 const isSelected = selectedTeachers.includes(gv.Id);
                 const isBusy = !!gv.ActiveCourseName;
-                
+                const gvExpired = isDateExpired(gv.HanGPLX);
+                const gvRankOk = isTeacherRankOk(gv);
                 return (
                   <div 
                     key={gv.Id}
@@ -744,11 +873,18 @@ export default function CreateCourseForm() {
                         <span className="whitespace-nowrap">Hạn GPLX: <span className="font-semibold text-slate-800 whitespace-nowrap">{gv.HanGPLX || '-'}</span></span>
                       </div>
                       {isBusy && <div className="text-xs font-semibold text-rose-500 mt-1">Đang bận: {gv.ActiveCourseName}</div>}
+                      {gvExpired && <div className="text-xs font-semibold text-rose-600 mt-1">Hết hạn GPLX</div>}
+                      {!gvRankOk && <div className="text-xs text-amber-600 italic mt-1">Hạng GPLX chưa đủ dạy {formData.Hang}</div>}
                     </div>
                   </div>
                 );
               })}
             </div>
+            {!isMoto && eligibleTeacherCount === 0 && !showAllTeachers && resources.teachers.length > 0 && (
+              <div className="p-6 text-center bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm font-medium">
+                Không có giáo viên nào còn hạn GPLX và đủ hạng dạy <strong>{formData.Hang}</strong>. Bấm <strong>&ldquo;Hiện cả GV không phù hợp&rdquo;</strong> để xem toàn bộ.
+              </div>
+            )}
 
             {isEnoughCarsAndTeachers && (
               <div className="mt-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
@@ -778,7 +914,7 @@ export default function CreateCourseForm() {
         )}
       </CardContent>
 
-      <CardFooter className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex items-center justify-between gap-2.5">
+      <CardFooter className="sticky bottom-0 z-20 bg-slate-50/95 backdrop-blur border-t border-slate-200 px-6 py-3.5 flex items-center justify-between gap-2.5 shadow-[0_-4px_12px_-6px_rgba(15,23,42,0.15)]">
         <Button variant="outline" onClick={() => {
           if (step === 3 && isMoto) setStep(1);
           else if (step > 1) setStep(step - 1);

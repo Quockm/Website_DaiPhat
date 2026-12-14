@@ -31,6 +31,77 @@ export function buildGraduationBillQrValue(
   return `BILL-TN|${student.examDateIso}|${student.cccd}|${student.stt}`;
 }
 
+function crc16CcittUtf8(data: string): string {
+  const bytes = new TextEncoder().encode(data);
+  let crc = 0xffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i] << 8;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc & 0x8000) !== 0 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+function emvTlv(tag: string, value: string): string {
+  return `${tag}${String(value.length).padStart(2, "0")}${value}`;
+}
+
+function normalizeTransferAscii(raw: string): string {
+  return (raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "D")
+    .replace(/[^A-Za-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toUpperCase();
+}
+
+export function buildGraduationTransferNote(
+  student: Pick<GraduationCheckinStudentDto, "stt" | "name">
+): string {
+  const cleanName = normalizeTransferAscii(student.name);
+  return `TN STT ${student.stt} ${cleanName}`.trim().slice(0, 50);
+}
+
+export function buildVietQrPayload(params: {
+  bankBin: string;
+  accountNo: string;
+  amount?: number;
+  description?: string;
+}): string {
+  const cleanBin = String(params.bankBin || "").replace(/\D/g, "");
+  const cleanAcc = String(params.accountNo || "").replace(/[^A-Za-z0-9]/g, "");
+  if (!cleanBin || !cleanAcc) return "";
+
+  const cleanAmount = Math.max(0, Math.round(Number(params.amount || 0)));
+  const cleanDesc = normalizeTransferAscii(params.description || "").slice(0, 50);
+
+  const receiverInfo = emvTlv("00", cleanBin) + emvTlv("01", cleanAcc);
+  const merchantAccount =
+    emvTlv("00", "A000000727") + emvTlv("01", receiverInfo) + emvTlv("02", "QRIBFTTA");
+
+  let body =
+    emvTlv("00", "01") +
+    emvTlv("01", cleanAmount > 0 ? "12" : "11") +
+    emvTlv("38", merchantAccount) +
+    emvTlv("53", "704");
+
+  if (cleanAmount > 0) {
+    body += emvTlv("54", String(cleanAmount));
+  }
+
+  body += emvTlv("58", "VN");
+
+  if (cleanDesc) {
+    body += emvTlv("62", emvTlv("08", cleanDesc));
+  }
+
+  const withCrcTag = `${body}6304`;
+  return `${withCrcTag}${crc16CcittUtf8(withCrcTag)}`;
+}
+
 function escapeHtml(raw: string | number | null | undefined): string {
   return String(raw ?? "")
     .replace(/&/g, "&amp;")
@@ -83,17 +154,33 @@ export async function printGraduationThermalReceipt(params: {
   const pageMm = isK58 ? "58mm" : "80mm";
   const bodyMm = isK58 ? "52mm" : "72mm";
 
-  const qrValue = buildGraduationBillQrValue(student);
-  let qrDataUrl = "";
-  try {
-    qrDataUrl = await QRCode.toDataURL(qrValue, {
-      width: isK58 ? 96 : 116,
-      margin: 1,
-      errorCorrectionLevel: "M",
-      color: { dark: "#000000", light: "#FFFFFF" },
-    });
-  } catch {
-    qrDataUrl = "";
+  const isTransferBill =
+    student.paymentMethod === "TRANSFER" &&
+    !student.billCancelled &&
+    student.feeAmount > 0 &&
+    Boolean(feeConfig.bankBin) &&
+    Boolean(feeConfig.bankAccountNo);
+  const transferNote = isTransferBill ? buildGraduationTransferNote(student) : "";
+  const vietQrPayload = isTransferBill
+    ? buildVietQrPayload({
+        bankBin: feeConfig.bankBin,
+        accountNo: feeConfig.bankAccountNo,
+        amount: student.feeAmount,
+        description: transferNote,
+      })
+    : "";
+  let vietQrDataUrl = "";
+  if (vietQrPayload) {
+    try {
+      vietQrDataUrl = await QRCode.toDataURL(vietQrPayload, {
+        width: isK58 ? 118 : 142,
+        margin: 1,
+        errorCorrectionLevel: "M",
+        color: { dark: "#000000", light: "#FFFFFF" },
+      });
+    } catch {
+      vietQrDataUrl = "";
+    }
   }
 
   const nowStr = formatReceiptNowDmyHm24(new Date());
@@ -109,9 +196,12 @@ export async function printGraduationThermalReceipt(params: {
       ? `<div class="reprint-tag">BẢN SAO IN LẠI (LẦN ${Math.max(2, student.billPrintedCount || 2)})</div>`
       : "";
 
-  const retakeBadgeHtml = student.isRetake
-    ? `<span class="retake-pill">THI LẠI</span>`
-    : `<span class="first-pill">CHÍNH KHÓA</span>`;
+  const retakeBadgeHtml =
+    student.candidateType === "FAILED"
+      ? `<span class="retake-pill">RỚT (MIỄN THU)</span>`
+      : student.candidateType === "ABSENT"
+        ? `<span class="retake-pill">VẮNG (THI LẠI)</span>`
+        : `<span class="first-pill">HỒ SƠ MỚI</span>`;
 
   const html = `<!DOCTYPE html>
 <html lang="vi">
@@ -277,20 +367,28 @@ export async function printGraduationThermalReceipt(params: {
     font-size: ${isK58 ? "12px" : "14px"};
     font-weight: 900;
   }
-  .qr-wrap {
+  .vietqr-box {
+    border: 1.6px solid #000;
+    border-radius: 4px;
+    padding: ${isK58 ? "4px" : "5px 6px"};
+    margin: 5px 0 2px 0;
     text-align: center;
-    margin-top: 5px;
   }
-  .qr-wrap img {
+  .vietqr-title {
+    font-size: ${isK58 ? "9.5px" : "10.5px"};
+    font-weight: 900;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .vietqr-box img {
     display: inline-block;
-    width: ${isK58 ? "86px" : "104px"};
-    height: ${isK58 ? "86px" : "104px"};
+    width: ${isK58 ? "108px" : "132px"};
+    height: ${isK58 ? "108px" : "132px"};
   }
-  .footer-note {
-    font-size: ${isK58 ? "9px" : "10px"};
-    text-align: center;
-    margin-top: 3px;
-    font-style: italic;
+  .vietqr-meta {
+    font-size: ${isK58 ? "8.5px" : "9.5px"};
+    line-height: 1.3;
+    margin-top: 2px;
   }
 </style>
 </head>
@@ -364,19 +462,20 @@ export async function printGraduationThermalReceipt(params: {
     </div>
 
     ${
-      qrDataUrl
-        ? `<div class="qr-wrap">
-            <img src="${qrDataUrl}" alt="QR STT ${escapeHtml(student.stt)}" />
-            <div style="font-size:9px;font-weight:700;">Mã dò hồ sơ: STT ${escapeHtml(student.stt)} • In lúc ${escapeHtml(nowStr)}</div>
+      vietQrDataUrl
+        ? `<div class="vietqr-box">
+            <div class="vietqr-title">QUÉT QR CHUYỂN KHOẢN (VIETQR)</div>
+            <img src="${vietQrDataUrl}" alt="VietQR ${escapeHtml(feeConfig.bankAccountNo)}" />
+            <div class="vietqr-meta">
+              <div style="font-weight:900;">${escapeHtml(feeConfig.bankAccountName)}</div>
+              <div><strong>${escapeHtml(feeConfig.bankAccountNo)}</strong> • ${escapeHtml(feeConfig.bankName)}</div>
+              <div>ND: <strong>${escapeHtml(transferNote)}</strong></div>
+            </div>
           </div>`
-        : `<div class="center" style="font-size:9.5px;margin-top:4px;">In lúc: ${escapeHtml(nowStr)}</div>`
-    }
-
-    ${
-      feeConfig.receiptFooterNote
-        ? `<div class="footer-note">${escapeHtml(feeConfig.receiptFooterNote)}</div>`
         : ""
     }
+
+    <div class="center" style="font-size:9.5px;font-weight:700;margin-top:2px;">STT ${escapeHtml(student.stt)} • ${escapeHtml(nowStr)}</div>
   </div>
 </body>
 </html>`;
@@ -443,15 +542,29 @@ export function GraduationThermalReceiptPreview({
 }: GraduationThermalReceiptPreviewProps) {
   const mode = paperWidth || feeConfig.paperWidth || "K80";
   const isK58 = mode === "K58";
-  const qrValue = buildGraduationBillQrValue(student);
   const cccdHead = student.cccd.length > 4 ? student.cccd.slice(0, -4) : "";
   const cccdTail =
     student.cccd.length > 4 ? student.cccd.slice(-4) : student.cccd;
+  const showVietQr =
+    student.paymentMethod === "TRANSFER" &&
+    !student.billCancelled &&
+    student.feeAmount > 0 &&
+    Boolean(feeConfig.bankBin) &&
+    Boolean(feeConfig.bankAccountNo);
+  const transferNote = showVietQr ? buildGraduationTransferNote(student) : "";
+  const vietQrPayload = showVietQr
+    ? buildVietQrPayload({
+        bankBin: feeConfig.bankBin,
+        accountNo: feeConfig.bankAccountNo,
+        amount: student.feeAmount,
+        description: transferNote,
+      })
+    : "";
 
   return (
     <div
-      className={`mx-auto bg-white text-black shadow-md border border-slate-300 rounded-sm select-none ${
-        isK58 ? "w-[228px] p-3 text-[11px]" : "w-[296px] p-3.5 text-[12px]"
+      className={`mx-auto w-full min-w-0 box-border bg-white text-black shadow-md border border-slate-300 rounded-sm select-none ${
+        isK58 ? "max-w-[228px] p-3 text-[11px]" : "max-w-[296px] p-3.5 text-[12px]"
       }`}
     >
       {/* Răng cưa đầu tờ bill */}
@@ -498,7 +611,11 @@ export function GraduationThermalReceiptPreview({
             HẠNG {student.displayHang}
           </span>
           <div className="text-[9px] font-extrabold uppercase mt-0.5">
-            {student.isRetake ? "THI LẠI TN" : "CHÍNH KHÓA"}
+            {student.candidateType === "FAILED"
+              ? "RỚT (MIỄN THU)"
+              : student.candidateType === "ABSENT"
+                ? "VẮNG (THI LẠI)"
+                : "HỒ SƠ MỚI"}
           </div>
         </div>
       </div>
@@ -572,9 +689,9 @@ export function GraduationThermalReceiptPreview({
                 : formatVnd(student.feeAmount)}
           </span>
         </div>
-        <div className="flex justify-between text-[10px] text-slate-800 mt-0.5">
-          <span>HT: {formatPaymentMethodLabel(student.paymentMethod)}</span>
-          <span>TN: {student.cashierBy || "---"}</span>
+        <div className="flex justify-between gap-2 text-[10px] text-slate-800 mt-0.5">
+          <span className="shrink-0">HT: {formatPaymentMethodLabel(student.paymentMethod)}</span>
+          <span className="truncate text-right">TN: {student.cashierBy || "---"}</span>
         </div>
         {student.billNote && (
           <div className="text-[10px] mt-0.5 font-semibold">
@@ -583,17 +700,28 @@ export function GraduationThermalReceiptPreview({
         )}
       </div>
 
-      {/* QR dò nhanh STT trên máy Admin */}
-      <div className="flex flex-col items-center pt-1">
-        <QRCodeSVG value={qrValue} size={isK58 ? 74 : 88} level="M" />
-        <div className="text-[9.5px] font-bold font-mono mt-1 text-center">
-          Mã dò Admin: STT {student.stt} • {student.checkinTime || "Chưa quét"}
-        </div>
-        {feeConfig.receiptFooterNote && (
-          <div className="text-[9px] italic text-slate-700 text-center mt-1 leading-tight">
-            {feeConfig.receiptFooterNote}
+      {/* Mã VietQR chuyển khoản khi chọn Chuyển khoản */}
+      {vietQrPayload && (
+        <div className="mt-2 mb-1 border-2 border-black rounded p-2 flex flex-col items-center text-center bg-white">
+          <div className="text-[9.5px] font-black uppercase tracking-wide mb-1">
+            Quét QR Chuyển Khoản (VietQR)
           </div>
-        )}
+          <QRCodeSVG value={vietQrPayload} size={isK58 ? 96 : 116} level="M" />
+          <div className="text-[9.5px] font-black uppercase mt-1 leading-tight">
+            {feeConfig.bankAccountName}
+          </div>
+          <div className="text-[9.5px] font-mono font-bold text-black">
+            {feeConfig.bankAccountNo} • {feeConfig.bankName}
+          </div>
+          <div className="text-[9px] text-slate-800 mt-0.5 break-all">
+            ND: <span className="font-bold">{transferNote}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Chân trang biên lai */}
+      <div className="mt-0.5 text-[9.5px] font-semibold font-mono text-slate-700 text-center leading-tight">
+        STT {student.stt} • {student.checkinTime || "Chưa quét"}
       </div>
     </div>
   );

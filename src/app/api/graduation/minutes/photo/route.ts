@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
     const cccd = (searchParams.get("cccd") || "").trim();
     const maDk = (searchParams.get("maDk") || "").trim();
     const folder = (searchParams.get("folder") || "").trim();
+    const maKhoa = (searchParams.get("maKhoa") || "").trim();
 
     if (!cccd && !maDk) {
       return new NextResponse("Missing student identifier", { status: 400 });
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
       cccd,
       maDk,
       fptMaDk: maDk,
+      maKhoa,
       nasFolderCode: folder,
     });
 

@@ -39,10 +39,12 @@ import {
   CenterCarSuggestion,
 } from "@/actions/yard-practice/yard-resources.actions";
 
-const HANG_XE_OPTIONS = ["B STD", "B SS", "C1", "C", "D2"];
+const HANG_XE_OPTIONS = ["B STD", "B SS", "C1", "C", "D2", "A1", "A"];
 
 function mapCenterHangToYardHang(raw?: string | null): string {
   const h = (raw || "").trim().toUpperCase();
+  if (h === "A1" || h === "A1M") return "A1";
+  if (h === "A" || h === "A2" || h === "AM") return "A";
   if (h.includes("STD") || h.includes("STĐ") || h === "B-TD" || h === "B.01" || h === "B01") {
     return "B STD";
   }
@@ -78,6 +80,7 @@ export default function YardCarsManagerDialog({
   const [bienSo, setBienSo] = useState("");
   const [hangXe, setHangXe] = useState("B STD");
   const [soXe, setSoXe] = useState("");
+  const [tenXe, setTenXe] = useState("");
   const [yardSiteId, setYardSiteId] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -118,6 +121,7 @@ export default function YardCarsManagerDialog({
     setBienSo("");
     setHangXe("B STD");
     setSoXe("");
+    setTenXe("");
     setYardSiteId((prev) => (sites.length === 1 ? String(sites[0].id) : prev));
   };
 
@@ -126,6 +130,9 @@ export default function YardCarsManagerDialog({
     const match = suggestions.find((s) => s.BienSo.toLowerCase() === plate.trim().toLowerCase());
     if (match?.HangXe) {
       setHangXe(mapCenterHangToYardHang(match.HangXe));
+    }
+    if (match && !tenXe.trim() && (match.NhanHieu || match.LoaiXe)) {
+      setTenXe([match.NhanHieu, match.LoaiXe].filter(Boolean).join(" - "));
     }
   };
 
@@ -147,6 +154,7 @@ export default function YardCarsManagerDialog({
     setBienSo(c.bien_so);
     setHangXe(c.hang_xe);
     setSoXe(c.so_xe || "");
+    setTenXe(c.ten_xe || "");
     setYardSiteId(String(c.yard_site_id));
   };
 
@@ -201,6 +209,7 @@ export default function YardCarsManagerDialog({
       bien_so: bienSo.trim(),
       hang_xe: hangXe,
       so_xe: soXe.trim(),
+      ten_xe: tenXe.trim(),
       yard_site_id: Number(yardSiteId),
     };
     const res = editingId ? await updateYardCar(editingId, payload) : await addYardCar(payload);
@@ -324,6 +333,17 @@ export default function YardCarsManagerDialog({
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                    Tên / Loại xe (Tùy chọn)
+                  </label>
+                  <Input
+                    value={tenXe}
+                    onChange={(e) => setTenXe(e.target.value)}
+                    placeholder="VD: Wave - Xe Số, SHMode - Tay Ga, SH..."
+                    className="bg-white h-10"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
                     Sân tập <span className="text-rose-500">*</span>
                   </label>
                   <select
@@ -394,6 +414,7 @@ export default function YardCarsManagerDialog({
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="font-bold text-slate-800">{c.so_xe ? `Xe số ${c.so_xe}` : c.bien_so}</div>
                           {c.so_xe && <div className="text-xs text-slate-500">{c.bien_so}</div>}
+                          {c.ten_xe && <div className="text-xs font-semibold text-indigo-600">{c.ten_xe}</div>}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-md text-xs font-bold">
@@ -483,8 +504,13 @@ export default function YardCarsManagerDialog({
                   {qrPreviewCar.so_xe ? `XE SỐ ${qrPreviewCar.so_xe}` : qrPreviewCar.bien_so}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-500 text-center">
-                  Biển số: <b className="text-slate-800">{qrPreviewCar.bien_so}</b> · Hạng{" "}
-                  <b className="text-indigo-600">{qrPreviewCar.hang_xe}</b> · {qrPreviewCar.ten_san}
+                  Biển số: <b className="text-slate-800">{qrPreviewCar.bien_so}</b>
+                  {qrPreviewCar.ten_xe ? (
+                    <>
+                      {" "}· <b className="text-slate-700">{qrPreviewCar.ten_xe}</b>
+                    </>
+                  ) : null}{" "}
+                  · Hạng <b className="text-indigo-600">{qrPreviewCar.hang_xe}</b> · {qrPreviewCar.ten_san}
                 </DialogDescription>
               </DialogHeader>
 

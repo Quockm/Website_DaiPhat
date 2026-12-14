@@ -83,6 +83,8 @@ export default function LoginSecurityTab({
   const [busyDeviceId, setBusyDeviceId] = useState<number | null>(null);
 
   const [loginOtpEnabled, setLoginOtpEnabled] = useState(true);
+  const [adminDeviceLockEnabled, setAdminDeviceLockEnabled] = useState(true);
+  const [bindingAdminDevice, setBindingAdminDevice] = useState(false);
   const [telegramEnabled, setTelegramEnabled] = useState(false);
   const [botTokenInput, setBotTokenInput] = useState("");
   const [botTokenMasked, setBotTokenMasked] = useState("");
@@ -120,6 +122,7 @@ export default function LoginSecurityTab({
   const applySettingsFromServer = (s: any) => {
     if (!s) return;
     setLoginOtpEnabled(Boolean(s.loginOtpEnabled));
+    setAdminDeviceLockEnabled(Boolean(s.adminDeviceLockEnabled ?? true));
     setTelegramEnabled(Boolean(s.telegramEnabled));
     setBotTokenMasked(s.botTokenMasked || "");
     setHasBotToken(Boolean(s.hasBotToken));
@@ -213,12 +216,15 @@ export default function LoginSecurityTab({
   const saveSettingsInternal = useCallback(
     async (overrides?: {
       loginOtpEnabled?: boolean;
+      adminDeviceLockEnabled?: boolean;
       telegramEnabled?: boolean;
       adminChatId?: string;
     }) => {
       setSavingSettings(true);
       try {
         const nextLoginOtp = overrides?.loginOtpEnabled ?? loginOtpEnabled;
+        const nextAdminLock =
+          overrides?.adminDeviceLockEnabled ?? adminDeviceLockEnabled;
         const nextTeleEnabled = overrides?.telegramEnabled ?? telegramEnabled;
         const nextChatId = overrides?.adminChatId ?? adminChatId;
 
@@ -228,6 +234,7 @@ export default function LoginSecurityTab({
           body: JSON.stringify({
             action: "save_settings",
             loginOtpEnabled: nextLoginOtp,
+            adminDeviceLockEnabled: nextAdminLock,
             telegramEnabled: nextTeleEnabled,
             botToken: botTokenInput.trim() ? botTokenInput.trim() : "***",
             adminChatId: nextChatId,
@@ -255,8 +262,40 @@ export default function LoginSecurityTab({
         setSavingSettings(false);
       }
     },
-    [loginOtpEnabled, telegramEnabled, botTokenInput, adminChatId]
+    [loginOtpEnabled, adminDeviceLockEnabled, telegramEnabled, botTokenInput, adminChatId]
   );
+
+  const handleBindCurrentAdminDevice = async () => {
+    if (
+      !window.confirm(
+        "Khóa cứng máy tính & trình duyệt hiện tại làm MÁY ADMIN DUY NHẤT?\nCác máy Admin khác (nếu có) sẽ bị thu hồi quyền ngay lập tức."
+      )
+    ) {
+      return;
+    }
+    setBindingAdminDevice(true);
+    try {
+      const res = await fetch("/api/admin/login-devices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "bind_current_admin_device" }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        showBanner(
+          "ok",
+          json.message || "Đã khóa cứng máy hiện tại làm máy Admin duy nhất!"
+        );
+        await loadData(true);
+      } else {
+        showBanner("err", json.error || "Không thể khóa thiết bị Admin.");
+      }
+    } catch {
+      showBanner("err", "Lỗi kết nối máy chủ.");
+    } finally {
+      setBindingAdminDevice(false);
+    }
+  };
 
   const handleSaveSettings = async () => {
     await saveSettingsInternal();
@@ -515,6 +554,58 @@ export default function LoginSecurityTab({
                   className="sr-only peer"
                 />
                 <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+              </label>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl border border-indigo-200/80 bg-indigo-50/40 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h4 className="font-bold text-slate-900 text-sm">
+                  Khóa cứng thiết bị Admin duy nhất
+                </h4>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                    adminDeviceLockEnabled
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-slate-100 text-slate-600 border-slate-200"
+                  }`}
+                >
+                  {adminDeviceLockEnabled ? "Đang bật" : "Đang tắt"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Chỉ cho phép tài khoản <b>Admin</b> đăng nhập từ đúng máy tính đã khóa cứng (tự khóa ở lần đăng nhập đầu tiên hoặc bấm nút bên cạnh). Mọi máy lạ đều bị chặn và cảnh báo Telegram (nhắn <code className="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-[11px]">/unlock_admin</code> để mở khóa khi đổi máy).
+              </p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={handleBindCurrentAdminDevice}
+                disabled={bindingAdminDevice}
+                className="h-9 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:bg-slate-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {bindingAdminDevice ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Laptop className="w-3.5 h-3.5" />
+                )}
+                Khóa máy này làm máy Admin duy nhất
+              </button>
+              <label className="relative cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={adminDeviceLockEnabled}
+                  onChange={() => {
+                    const nextVal = !adminDeviceLockEnabled;
+                    setAdminDeviceLockEnabled(nextVal);
+                    void saveSettingsInternal({
+                      adminDeviceLockEnabled: nextVal,
+                    });
+                  }}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600" />
               </label>
             </div>
           </div>

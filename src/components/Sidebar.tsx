@@ -193,6 +193,11 @@ const navItems: NavItem[] = [
     icon: ClipboardCheck,
     subItems: [
       {
+        name: "Danh sách thi Tốt nghiệp",
+        href: "/exams/graduation/checkin/roster",
+        implemented: true,
+      },
+      {
         name: "Máy Duyệt Hồ Sơ TN",
         href: "/exams/graduation/checkin",
         implemented: true,
@@ -334,11 +339,20 @@ const navItems: NavItem[] = [
     section: "Tư vấn & CSKH (Zalo OA)",
     icon: BellRing,
     subItems: [
-      { name: "Thông báo Trúng tuyển", href: "/zalo-oa/admission-notice", implemented: true },
-      { name: "Học Online Ô tô (GĐ1)", href: "/zalo-oa/oto", implemented: true, exactMatchOnly: true },
-      { name: "Học Online Ô tô (GĐ2)", href: "/zalo-oa/oto?tab=gd2", implemented: true },
-      { name: "Chiến dịch Mô tô", href: "/zalo-oa/moto", implemented: true },
-      { name: "Nhắc lịch thi TN & SH", href: "/zalo-oa/exam-reminder", implemented: true },
+      { name: "Lộ trình ZNS 6 Giai đoạn", href: "/zalo-oa/journey", implemented: true },
+      {
+        name: "Chiến dịch đơn lẻ",
+        href: "/zalo-oa/campaigns",
+        implemented: true,
+        matchPrefixes: [
+          "/zalo-oa/campaigns",
+          "/zalo-oa/admission-notice",
+          "/zalo-oa/oto",
+          "/zalo-oa/moto",
+          "/zalo-oa/sa-hinh",
+          "/zalo-oa/exam-reminder",
+        ],
+      },
       { name: "Hàng đợi hẹn giờ tự động", href: "/zalo-oa/oto-queue", implemented: true },
       { name: "Lịch sử & Báo cáo ZNS", href: "/zalo-oa/history", implemented: true },
       { name: "Cấu hình & Webhook OA", href: "/zalo-oa/config", implemented: true },
@@ -764,22 +778,28 @@ export default function Sidebar({
             return (
               <div
                 key={section.title}
-                className={`flex flex-col gap-0.5 ${
-                  !isAlwaysOpen ? "pt-1.5 border-t border-slate-900/90" : ""
+                className={`flex flex-col ${
+                  !isAlwaysOpen ? "pt-2" : ""
                 }`}
               >
                 {isAlwaysOpen ? (
-                  <div className="px-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">
-                    {section.title}
+                  <div
+                    className={`flex items-center gap-2 px-2.5 py-1.5 rounded-r-lg rounded-l-xs border-y border-r border-l-[3px] text-[11px] font-extrabold uppercase tracking-wider ${
+                      isSectionActive
+                        ? "bg-slate-800/95 border-y-slate-700 border-r-slate-700 border-l-indigo-400 text-white"
+                        : "bg-slate-900 border-y-slate-800/90 border-r-slate-800/90 border-l-slate-500 text-slate-200"
+                    }`}
+                  >
+                    <span className="truncate">{section.title}</span>
                   </div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => toggleSection(section.title)}
-                    className={`group flex items-center justify-between gap-2 px-2.5 py-1 rounded-md text-[10.5px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-r-lg rounded-l-xs border-y border-r border-l-[3px] text-[11px] font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
                       isSectionActive
-                        ? "text-indigo-300 hover:text-indigo-200"
-                        : "text-slate-500 hover:text-slate-300"
+                        ? "bg-slate-800/95 border-y-slate-700 border-r-slate-700 border-l-indigo-400 text-white shadow-xs"
+                        : "bg-slate-900/95 border-y-slate-800/90 border-r-slate-800/90 border-l-slate-500 text-slate-200 hover:bg-slate-800/80 hover:text-white hover:border-l-slate-300"
                     }`}
                   >
                     <span className="truncate">{section.title}</span>
@@ -793,28 +813,37 @@ export default function Sidebar({
                         <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
                       )}
                       <ChevronDown
-                        className={`w-3 h-3 transition-transform duration-150 ${
-                          isCollapsed ? "-rotate-90 opacity-70" : "opacity-80"
+                        className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                          isCollapsed
+                            ? "-rotate-90 text-slate-400 group-hover:text-slate-200"
+                            : isSectionActive
+                              ? "text-indigo-300"
+                              : "text-slate-400 group-hover:text-slate-200"
                         }`}
                       />
                     </span>
                   </button>
                 )}
 
-                {!isCollapsed &&
-                  section.items.map((item) => (
-                    <NavGroup
-                      key={`${section.title}_${item.name}`}
-                      item={item}
-                      pathname={pathname}
-                      currentTab={currentTab}
-                      currentDept={currentDept}
-                      centerSuffix={centerSuffix}
-                      badgeCount={
-                        item.href === "/zalo-oa/inbox" ? zaloUnreadCount : undefined
-                      }
-                    />
-                  ))}
+                {!isCollapsed && (
+                  <div className="mt-1 ml-2 pl-2 border-l border-slate-800/80 flex flex-col gap-0.5">
+                    {section.items.map((item) => (
+                      <NavGroup
+                        key={`${section.title}_${item.name}`}
+                        item={item}
+                        pathname={pathname}
+                        currentTab={currentTab}
+                        currentDept={currentDept}
+                        centerSuffix={centerSuffix}
+                        badgeCount={
+                          item.href === "/zalo-oa/inbox"
+                            ? zaloUnreadCount
+                            : undefined
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}

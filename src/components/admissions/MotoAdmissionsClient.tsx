@@ -31,9 +31,11 @@ import {
   Inbox,
   ArrowDownToLine,
   Building2,
+  FileText,
   MapPin,
   Zap,
 } from "lucide-react";
+import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -97,6 +99,7 @@ export default function MotoAdmissionsClient({
   const [pullSourceFilter, setPullSourceFilter] = useState<string>("ALL");
   const [pullSearch, setPullSearch] = useState("");
   const [pulling, setPulling] = useState(false);
+  const [decisionModalCourseId, setDecisionModalCourseId] = useState<string | null>(null);
 
   const [nguoiNopSuggestions, setNguoiNopSuggestions] = useState<string[]>([]);
 
@@ -565,6 +568,17 @@ export default function MotoAdmissionsClient({
               </div>
 
               <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setDecisionModalCourseId(selectedCourseData.id)}
+                  className="h-8 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer"
+                  title="Xem trước, in hoặc tải file Word Quyết định mở khóa"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>In QĐ mở khóa</span>
+                </Button>
+
                 {canEnterIntoSelected && matchingWaitingForSelectedCourse.length > 0 && (
                   <Button
                     type="button"
@@ -809,6 +823,12 @@ export default function MotoAdmissionsClient({
           </div>
         </DialogContent>
       </Dialog>
+
+      <CourseDecisionExportModal
+        open={Boolean(decisionModalCourseId)}
+        maKhoa={decisionModalCourseId}
+        onClose={() => setDecisionModalCourseId(null)}
+      />
     </div>
   );
 }

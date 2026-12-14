@@ -154,6 +154,9 @@ export default function YardCarQrPrintDialog({
                     </span>
                   </div>
                   <div className="text-xl font-black text-slate-900 tracking-wide">{car.bien_so}</div>
+                  {car.ten_xe && (
+                    <div className="text-xs font-bold text-indigo-700 -mt-1.5">{car.ten_xe}</div>
+                  )}
 
                   <div className="p-3 bg-white border-2 border-slate-200 rounded-xl my-1">
                     {origin && <QRCodeSVG value={scanUrl} size={172} level="H" />}

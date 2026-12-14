@@ -1,26 +1,53 @@
 import CalendarView from "@/components/CalendarView";
-import { getCourses } from "@/actions/courses";
+import { getCourses, getCurrentCapacity } from "@/actions/courses";
 import { getExamSchedules } from "@/actions/exam-schedules.actions";
 import { getDats } from "@/actions/cars";
 import { getAllPracticeDays } from "@/actions/testing/practice-days.actions";
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ center?: string }> }) {
+export const dynamic = "force-dynamic";
+
+export default async function CalendarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ center?: string }>;
+}) {
   const params = await searchParams;
-  const selectedCenter = params.center || 'Đại Phát';
+  const selectedCenter =
+    params.center === "Đại Phát"
+      ? "Đại Phát"
+      : params.center === "Tiến Thành"
+        ? "Tiến Thành"
+        : "Tất cả";
 
-  const initialCourses = await getCourses(selectedCenter);
-  const schedulesRes = await getExamSchedules();
-  const initialSchedules = schedulesRes.success ? (schedulesRes.data || []) : [];
+  const initialTodayIso = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date());
 
-  const datRes = await getDats(1, 1000);
+  const [
+    initialCourses,
+    schedulesRes,
+    datRes,
+    practiceDaysRes,
+    dpOto,
+    ttOto,
+    dpMoto,
+    ttMoto,
+  ] = await Promise.all([
+    getCourses(),
+    getExamSchedules(),
+    getDats(1, 1000),
+    getAllPracticeDays(),
+    getCurrentCapacity("Đại Phát"),
+    getCurrentCapacity("Tiến Thành"),
+    getCurrentCapacity("Đại Phát", "MOTO"),
+    getCurrentCapacity("Tiến Thành", "MOTO"),
+  ]);
+
+  const initialSchedules = schedulesRes.success ? schedulesRes.data || [] : [];
   const initialDats = datRes.data || [];
-
-  const practiceDaysRes = await getAllPracticeDays();
-  const initialPracticeDays = practiceDaysRes.success ? (practiceDaysRes.data || []) : [];
-
-  const { getCurrentCapacity } = await import('@/actions/courses');
-  const currentCapacity = await getCurrentCapacity(selectedCenter);
-  const currentMotoCapacity = await getCurrentCapacity(selectedCenter, 'MOTO');
+  const initialPracticeDays = practiceDaysRes.success
+    ? practiceDaysRes.data || []
+    : [];
 
   return (
     <CalendarView
@@ -29,8 +56,13 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       initialDats={initialDats}
       initialPracticeDays={initialPracticeDays}
       selectedCenter={selectedCenter}
-      currentCapacity={currentCapacity}
-      currentMotoCapacity={currentMotoCapacity}
+      initialTodayIso={initialTodayIso}
+      capacitySummary={{
+        dpOto,
+        ttOto,
+        dpMoto,
+        ttMoto,
+      }}
     />
   );
 }

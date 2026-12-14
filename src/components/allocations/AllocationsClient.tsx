@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Car, Users, Save, AlertCircle, Plus, Trash2, X, Search, CheckCircle2, FileText } from "lucide-react";
 import { updateCourseAllocations, getAllocationsData } from "@/actions/allocations";
+import { getConfigRates } from "@/actions/courses";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
 
@@ -31,15 +32,21 @@ export default function AllocationsClient({ courses }: { courses: any[] }) {
   const [showTeacherModal, setShowTeacherModal] = useState(false);
   const [showDecisionModal, setShowDecisionModal] = useState(false);
 
+  const [centerRates, setCenterRates] = useState<Record<string, number>>({});
+
   const selectedCourse = courses.find(c => c.id === selectedCourseId);
   const isMotoCourse = ["A1", "A", "A2"].includes(
     String(selectedCourse?.hangXe || "").toUpperCase()
   );
-  const quotaPerCar = ["C1", "C", "D2", "D"].includes(
-    String(selectedCourse?.hangXe || "").toUpperCase()
-  )
-    ? 8
-    : 5;
+  const selectedHangKey = String(selectedCourse?.hangXe || "").trim();
+  const quotaPerCar =
+    centerRates[selectedHangKey] ||
+    (["C1", "C", "D2", "D"].includes(selectedHangKey.toUpperCase()) ? 8 : 5);
+  const selectedCenterName = selectedCourse?.trungTam || selectedCourse?.TrungTam || "Đại Phát";
+
+  useEffect(() => {
+    getConfigRates(selectedCenterName).then(setCenterRates).catch(() => setCenterRates({}));
+  }, [selectedCenterName]);
   const requiredResourceCount =
     !selectedCourse || isMotoCourse || (selectedCourse.hv || 0) <= 0
       ? 0

@@ -12,11 +12,16 @@ import {
 } from "@/lib/device-identity";
 import {
   PENDING_LOGIN_OTP_COOKIE,
+  checkOrAutoBindAdminDevice,
   checkTrustedLoginDevice,
   createOrRefreshLoginOtpRequest,
   signPendingChallengeCookie,
 } from "@/lib/login-device-guard";
-import { sendAdminTelegramLoginOtpRequest } from "@/lib/admin-telegram";
+import {
+  sendAdminTelegramBlockedAlert,
+  sendAdminTelegramBoundNotice,
+  sendAdminTelegramLoginOtpRequest,
+} from "@/lib/admin-telegram";
 
 // Chống dò mật khẩu (Brute-force Rate Limiter): tối đa 5 lần sai trong 10 phút trên mỗi IP + Username
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -122,14 +127,54 @@ export async function loginAction(formData: FormData) {
       boPhan: inferredBoPhan,
     };
 
-    // 1. Tài khoản Admin: luôn được phép truy cập trực tiếp (không cần xin OTP)
+    const identity = await ensureServerActionDeviceIdentity();
+
+    // 1. Tài khoản Admin: khóa cứng máy Admin duy nhất (tự động khóa ở lần đăng nhập đầu tiên)
     if (normalizedRole === "Admin") {
-      await login(sessionPayload);
+      const adminCheck = await checkOrAutoBindAdminDevice({
+        userId: user.ID,
+        username: user.Username,
+        fullName: user.FullName,
+        boPhan: inferredBoPhan,
+        identity,
+      });
+
+      if (!adminCheck.allowed) {
+        void sendAdminTelegramBlockedAlert({
+          username: user.Username,
+          fullName: user.FullName,
+          deviceCode: identity.deviceCode,
+          lanMac: identity.lanMac,
+          clientIp: identity.clientIp,
+          deviceInfo: identity.userAgentSummary,
+        }).catch((e) => console.error("[AdminLock] Telegram alert error:", e));
+
+        return {
+          success: false,
+          error:
+            "⛔ Tài khoản Admin chỉ được phép truy cập từ máy tính quản trị đã khóa cứng! Hệ thống đã gửi cảnh báo về Telegram Admin.",
+        };
+      }
+
+      if (adminCheck.autoBound) {
+        void sendAdminTelegramBoundNotice({
+          username: user.Username,
+          fullName: user.FullName,
+          deviceCode: identity.deviceCode,
+          lanMac: identity.lanMac,
+          clientIp: identity.clientIp,
+          deviceInfo: identity.userAgentSummary,
+        }).catch((e) => console.error("[AdminLock] Telegram bind notice error:", e));
+      }
+
+      await login({
+        ...sessionPayload,
+        deviceHash: identity.tokenHash,
+      });
       return { success: true };
     }
 
     // 2. Tất cả tài khoản khác Admin: kiểm tra định danh máy tính (MAC-ID thiết bị)
-    const identity = await ensureServerActionDeviceIdentity();
     const trustState = await checkTrustedLoginDevice({
       userId: user.ID,
       deviceTokenHash: identity.tokenHash,

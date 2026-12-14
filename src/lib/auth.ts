@@ -120,18 +120,30 @@ export async function requireAuth(): Promise<SessionPayload> {
       throw new Error("Tài khoản của bạn đã bị khóa.");
     }
     const cachedRole = normalizeRole(cached.role);
-    if (cachedRole !== "Admin") {
-      const cookieStore = await cookies();
-      const { DEVICE_COOKIE_NAME, verifySignedDeviceToken, computeDeviceTokenHash } =
-        await import("@/lib/device-identity");
-      const { isSessionDeviceStillTrusted } = await import(
-        "@/lib/login-device-guard"
+    const cookieStore = await cookies();
+    const { DEVICE_COOKIE_NAME, verifySignedDeviceToken, computeDeviceTokenHash } =
+      await import("@/lib/device-identity");
+    const { isAdminSessionDeviceTrusted, isSessionDeviceStillTrusted } = await import(
+      "@/lib/login-device-guard"
+    );
+    const rawDevCookie = cookieStore.get(DEVICE_COOKIE_NAME)?.value;
+    const verifiedRaw = verifySignedDeviceToken(rawDevCookie);
+    const browserHash = verifiedRaw
+      ? computeDeviceTokenHash(verifiedRaw)
+      : null;
+
+    if (cachedRole === "Admin") {
+      const okAdminDevice = await isAdminSessionDeviceTrusted(
+        session.id,
+        browserHash,
+        session.deviceHash
       );
-      const rawDevCookie = cookieStore.get(DEVICE_COOKIE_NAME)?.value;
-      const verifiedRaw = verifySignedDeviceToken(rawDevCookie);
-      const browserHash = verifiedRaw
-        ? computeDeviceTokenHash(verifiedRaw)
-        : null;
+      if (!okAdminDevice) {
+        throw new Error(
+          "Thiết bị này không phải máy Admin được cấp phép. Vui lòng đăng nhập từ máy quản trị."
+        );
+      }
+    } else {
       const okDevice = await isSessionDeviceStillTrusted(
         session.id,
         browserHash,
@@ -171,18 +183,30 @@ export async function requireAuth(): Promise<SessionPayload> {
 
     const liveRole = normalizeRole(row.Role);
 
-    if (liveRole !== "Admin") {
-      const cookieStore = await cookies();
-      const { DEVICE_COOKIE_NAME, verifySignedDeviceToken, computeDeviceTokenHash } =
-        await import("@/lib/device-identity");
-      const { isSessionDeviceStillTrusted } = await import(
-        "@/lib/login-device-guard"
+    const cookieStore = await cookies();
+    const { DEVICE_COOKIE_NAME, verifySignedDeviceToken, computeDeviceTokenHash } =
+      await import("@/lib/device-identity");
+    const { isAdminSessionDeviceTrusted, isSessionDeviceStillTrusted } = await import(
+      "@/lib/login-device-guard"
+    );
+    const rawDevCookie = cookieStore.get(DEVICE_COOKIE_NAME)?.value;
+    const verifiedRaw = verifySignedDeviceToken(rawDevCookie);
+    const browserHash = verifiedRaw
+      ? computeDeviceTokenHash(verifiedRaw)
+      : null;
+
+    if (liveRole === "Admin") {
+      const okAdminDevice = await isAdminSessionDeviceTrusted(
+        session.id,
+        browserHash,
+        session.deviceHash
       );
-      const rawDevCookie = cookieStore.get(DEVICE_COOKIE_NAME)?.value;
-      const verifiedRaw = verifySignedDeviceToken(rawDevCookie);
-      const browserHash = verifiedRaw
-        ? computeDeviceTokenHash(verifiedRaw)
-        : null;
+      if (!okAdminDevice) {
+        throw new Error(
+          "Thiết bị này không phải máy Admin được cấp phép. Vui lòng đăng nhập từ máy quản trị."
+        );
+      }
+    } else {
       const stillTrusted = await isSessionDeviceStillTrusted(
         session.id,
         browserHash,
@@ -212,7 +236,9 @@ export async function requireAuth(): Promise<SessionPayload> {
       err?.message?.includes("khóa") ||
       err?.message?.includes("không tồn tại") ||
       err?.message?.includes("thu hồi") ||
-      err?.message?.includes("OTP")
+      err?.message?.includes("OTP") ||
+      err?.message?.includes("Admin") ||
+      err?.message?.includes("cấp phép")
     ) {
       throw err;
     }

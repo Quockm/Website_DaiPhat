@@ -2,6 +2,8 @@ import sql from "mssql";
 import { getDbConnection } from "@/lib/db";
 import type { SessionPayload } from "@/lib/auth";
 import { isRoleAllowedForModule, type RbacMatrixMap } from "@/lib/permissions";
+import type { UserNotificationFlags } from "@/lib/notification-prefs";
+import { getLiveUserNotificationFlags } from "@/lib/notification-prefs-server";
 
 export type NotificationCategory =
   | "car_expiry"
@@ -304,19 +306,25 @@ export async function getNotificationsForUser(
   pendingActionCount: number;
   totalBadgeCount: number;
   latestEventId: number;
+  allowedFlags: UserNotificationFlags & { isAdmin: boolean };
 }> {
   const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
   await ensureSystemNotificationSchema(pool);
 
+  const userFlags = await getLiveUserNotificationFlags(session);
+
   const canSeeCars =
-    session.role === "Admin" ||
-    isRoleAllowedForModule(session.role, "phuong_tien", rbacMatrix);
+    userFlags.car &&
+    (session.role === "Admin" ||
+      isRoleAllowedForModule(session.role, "phuong_tien", rbacMatrix));
   const canSeeTeachers =
-    session.role === "Admin" ||
-    isRoleAllowedForModule(session.role, "giao_vien", rbacMatrix);
+    userFlags.teacher &&
+    (session.role === "Admin" ||
+      isRoleAllowedForModule(session.role, "giao_vien", rbacMatrix));
   const canApproveCourses =
-    session.role === "Admin" ||
-    isRoleAllowedForModule(session.role, "dao_tao_khoa", rbacMatrix);
+    userFlags.courseExam &&
+    (session.role === "Admin" ||
+      isRoleAllowedForModule(session.role, "dao_tao_khoa", rbacMatrix));
 
   const [
     expiryData,
@@ -462,6 +470,20 @@ export async function getNotificationsForUser(
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const linkUrl = String(ev.LinkUrl || "/");
+    const cat = String(ev.Category || "new_course") as NotificationCategory;
+    const isZaloEvent =
+      linkUrl.startsWith("/zalo-oa") ||
+      modules.some((m) => m.startsWith("zalo_"));
+
+    if (isZaloEvent) {
+      if (!userFlags.zalo) continue;
+    } else if (cat === "new_car_check") {
+      if (!userFlags.car) continue;
+    } else {
+      if (!userFlags.courseExam) continue;
+    }
+
     const allowed =
       session.role === "Admin" ||
       modules.length === 0 ||
@@ -476,12 +498,12 @@ export async function getNotificationsForUser(
     eventItems.push({
       id: `event:${dbId}`,
       eventDbId: dbId,
-      category: String(ev.Category || "new_course") as NotificationCategory,
+      category: cat,
       pinned: false,
       severity: "info",
       title: String(ev.Title || ""),
       message: String(ev.Message || ""),
-      linkUrl: String(ev.LinkUrl || "/"),
+      linkUrl,
       createdAtDisplay: ev.CreatedAt ? formatDmyTime(new Date(ev.CreatedAt)) : "",
       isRead,
     });
@@ -502,6 +524,13 @@ export async function getNotificationsForUser(
     pendingActionCount,
     totalBadgeCount: pinnedCount + unreadEventCount,
     latestEventId,
+    allowedFlags: {
+      car: canSeeCars,
+      teacher: canSeeTeachers,
+      courseExam: userFlags.courseExam,
+      zalo: userFlags.zalo,
+      isAdmin: session.role === "Admin",
+    },
   };
 }
 

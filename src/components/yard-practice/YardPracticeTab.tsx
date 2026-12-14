@@ -817,7 +817,8 @@ export function YardPracticeTab() {
             if (qNorm) {
               const matchCar =
                 car.bien_so.toLowerCase().includes(qNorm) ||
-                (car.so_xe || "").toLowerCase().includes(qNorm);
+                (car.so_xe || "").toLowerCase().includes(qNorm) ||
+                (car.ten_xe || "").toLowerCase().includes(qNorm);
               const matchBooking = schedules.some(
                 (s) => s.yard_car_id === car.id && s.registrant_name.toLowerCase().includes(qNorm)
               );
@@ -1043,6 +1044,11 @@ export function YardPracticeTab() {
                                       <div className="font-extrabold text-slate-900 text-xs truncate">
                                         {car.so_xe ? `Số ${car.so_xe} · ${car.bien_so}` : car.bien_so}
                                       </div>
+                                      {car.ten_xe && (
+                                        <div className="text-[11px] font-semibold text-indigo-700 truncate">
+                                          {car.ten_xe}
+                                        </div>
+                                      )}
                                       <div className="text-[10px] text-slate-400 font-mono">QR: {car.qr_code}</div>
                                     </div>
 

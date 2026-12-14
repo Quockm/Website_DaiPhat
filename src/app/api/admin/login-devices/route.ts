@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { invalidateUserSessionCache, requireRoles } from "@/lib/auth";
+import { invalidateUserSessionCache, login, requireRoles } from "@/lib/auth";
 import {
   adminApproveAndIssueOtp,
   adminUpdateLoginDeviceDecision,
+  bindCurrentMachineAsSoleAdminDevice,
   getAdminLoginDevicesOverview,
   saveAdminLoginSecuritySettings,
 } from "@/lib/login-device-guard";
+import {
+  attachDeviceCookieToResponse,
+  resolveRequestDeviceIdentity,
+} from "@/lib/device-identity";
 import {
   detectAdminChatIdFromBot,
   getAdminTelegramPollerHealth,
@@ -41,6 +46,10 @@ export async function POST(request: NextRequest) {
     if (action === "save_settings") {
       await saveAdminLoginSecuritySettings({
         loginOtpEnabled: Boolean(body?.loginOtpEnabled),
+        adminDeviceLockEnabled:
+          typeof body?.adminDeviceLockEnabled === "boolean"
+            ? body.adminDeviceLockEnabled
+            : undefined,
         telegramEnabled: Boolean(body?.telegramEnabled),
         botToken:
           typeof body?.botToken === "string" ? body.botToken : undefined,
@@ -55,6 +64,28 @@ export async function POST(request: NextRequest) {
         settings: overview.settings,
         pollerHealth: getAdminTelegramPollerHealth(),
       });
+    }
+
+    if (action === "bind_current_admin_device") {
+      const identity = await resolveRequestDeviceIdentity(request);
+      await bindCurrentMachineAsSoleAdminDevice({
+        userId: admin.id,
+        username: admin.username,
+        fullName: admin.fullName,
+        boPhan: admin.boPhan,
+        identity,
+        actorName,
+      });
+      await login({
+        ...admin,
+        deviceHash: identity.tokenHash,
+      });
+      const res = NextResponse.json({
+        success: true,
+        deviceCode: identity.deviceCode,
+        message: `Đã khóa cứng máy ${identity.deviceCode} làm máy Admin duy nhất!`,
+      });
+      return attachDeviceCookieToResponse(res, identity, request.headers);
     }
 
     if (action === "detect_chat_id") {

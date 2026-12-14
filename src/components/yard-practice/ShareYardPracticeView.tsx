@@ -413,7 +413,9 @@ export default function ShareYardPracticeView() {
               }
               if (q) {
                 const mCar =
-                  c.bien_so.toLowerCase().includes(q) || (c.so_xe || "").toLowerCase().includes(q);
+                  c.bien_so.toLowerCase().includes(q) ||
+                  (c.so_xe || "").toLowerCase().includes(q) ||
+                  (c.ten_xe || "").toLowerCase().includes(q);
                 const mBk = carBookings.some((b) => b.registrant_name.toLowerCase().includes(q));
                 if (!mCar && !mBk) return false;
               }
@@ -458,6 +460,9 @@ export default function ShareYardPracticeView() {
                               </span>
                             </div>
                             {car.so_xe && <div className="text-xs text-slate-500">{car.bien_so}</div>}
+                            {car.ten_xe && (
+                              <div className="text-xs font-semibold text-indigo-700 mt-0.5">{car.ten_xe}</div>
+                            )}
                           </div>
 
                           {dateISO === todayISO && (

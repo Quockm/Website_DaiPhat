@@ -11,21 +11,31 @@ import { FloatingTableScrollbar } from "./ui/FloatingTableScrollbar";
 import { PanelLeft, LogOut, Search, ChevronRight } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { SessionPayload } from "@/lib/auth";
-import { setClientRbacMatrix, type RbacMatrixMap } from "@/lib/permissions";
+import {
+  canReceiveZaloAlerts,
+  setClientRbacMatrix,
+  type RbacMatrixMap,
+} from "@/lib/permissions";
+import type { UserNotificationFlags } from "@/lib/notification-prefs";
 
 export default function AppShell({
   children,
   user,
   initialRbacMatrix,
+  initialNotifFlags,
 }: {
   children: React.ReactNode;
   user?: SessionPayload | null;
   initialRbacMatrix?: RbacMatrixMap | null;
+  initialNotifFlags?: UserNotificationFlags | null;
 }) {
   // null = theo kích thước màn hình (đóng trên điện thoại, mở từ tablet trở lên)
   const [sidebarOverride, setSidebarOverride] = useState<boolean | null>(null);
   const [rbacMatrix, setRbacMatrix] = useState<RbacMatrixMap | null>(
     initialRbacMatrix || null
+  );
+  const [notifFlags, setNotifFlags] = useState<UserNotificationFlags | null>(
+    initialNotifFlags || null
   );
   const [zaloUnreadCount, setZaloUnreadCount] = useState<number>(0);
   const pathname = usePathname();
@@ -43,6 +53,12 @@ export default function AppShell({
   }, [initialRbacMatrix]);
 
   useEffect(() => {
+    if (initialNotifFlags) {
+      setNotifFlags(initialNotifFlags);
+    }
+  }, [initialNotifFlags]);
+
+  useEffect(() => {
     const onRbacUpdated = (ev: Event) => {
       const customEv = ev as CustomEvent<RbacMatrixMap>;
       if (customEv.detail) {
@@ -50,9 +66,37 @@ export default function AppShell({
         setRbacMatrix(customEv.detail);
       }
     };
+    const onNotifFlagsUpdated = (ev: Event) => {
+      const customEv = ev as CustomEvent<{
+        userId: number;
+        flags: UserNotificationFlags;
+      }>;
+      if (customEv.detail && user?.id && customEv.detail.userId === user.id) {
+        setNotifFlags(customEv.detail.flags);
+      }
+    };
     window.addEventListener("rbac-matrix-updated", onRbacUpdated);
-    return () => window.removeEventListener("rbac-matrix-updated", onRbacUpdated);
-  }, []);
+    window.addEventListener("user-notif-flags-updated", onNotifFlagsUpdated);
+    return () => {
+      window.removeEventListener("rbac-matrix-updated", onRbacUpdated);
+      window.removeEventListener("user-notif-flags-updated", onNotifFlagsUpdated);
+    };
+  }, [user?.id]);
+
+  const zaloAlertsAllowed =
+    Boolean(user) &&
+    Boolean(notifFlags?.zalo) &&
+    canReceiveZaloAlerts(user?.role || "Guest", rbacMatrix);
+
+  const systemBellAllowed =
+    Boolean(user) &&
+    (user?.role === "Admin" ||
+      Boolean(
+        notifFlags?.car ||
+          notifFlags?.teacher ||
+          notifFlags?.courseExam ||
+          notifFlags?.zalo
+      ));
 
   const center = searchParams?.get("center") || "Đại Phát";
   const deptParam = searchParams?.get("dept") || "";
@@ -184,6 +228,9 @@ export default function AppShell({
   } else if (pathname?.startsWith("/exams/testing")) {
     sectionGroup = "Khảo thí & Sát hạch";
     pageTitle = "Sát hạch";
+  } else if (pathname?.startsWith("/exams/graduation/checkin/roster")) {
+    sectionGroup = "Khảo thí & Sát hạch";
+    pageTitle = "Danh sách Thi Tốt Nghiệp";
   } else if (pathname?.startsWith("/exams/graduation/checkin/scanner")) {
     sectionGroup = "Khảo thí & Sát hạch";
     pageTitle = "Máy Quét CCCD & In Bill Tốt Nghiệp";
@@ -275,12 +322,21 @@ export default function AppShell({
   } else if (pathname?.startsWith("/zalo-oa/ai-bot")) {
     sectionGroup = "Tư vấn & CSKH (Zalo OA)";
     pageTitle = "Trợ lý AI Tự động";
+  } else if (pathname?.startsWith("/zalo-oa/journey")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Lộ trình ZNS 6 Giai đoạn";
+  } else if (pathname?.startsWith("/zalo-oa/campaigns")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Chiến dịch đơn lẻ (ZNS)";
   } else if (pathname?.startsWith("/zalo-oa/admission-notice")) {
     sectionGroup = "Tư vấn & CSKH (Zalo OA)";
     pageTitle = "Thông báo Trúng tuyển (ZNS)";
   } else if (pathname?.startsWith("/zalo-oa/exam-reminder")) {
     sectionGroup = "Tư vấn & CSKH (Zalo OA)";
     pageTitle = "Nhắc lịch thi TN & SH (ZNS)";
+  } else if (pathname?.startsWith("/zalo-oa/sa-hinh")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Thông báo Học Sa hình (ZNS)";
   } else if (pathname?.startsWith("/zalo-oa/moto")) {
     sectionGroup = "Tư vấn & CSKH (Zalo OA)";
     pageTitle = "Chiến dịch ZNS Mô tô";
@@ -368,7 +424,7 @@ export default function AppShell({
         </div>
 
         <main className="flex-1 flex flex-col h-dvh min-w-0 bg-[#f8fafc]">
-          <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 h-14 flex items-center px-3 sm:px-5 lg:px-6 shrink-0 gap-2.5 z-20">
+          <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 h-14 flex items-center px-3 sm:px-5 lg:px-6 shrink-0 gap-2.5 z-30">
             <button
               onClick={toggleSidebar}
               className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-500 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 shrink-0 cursor-pointer"
@@ -384,7 +440,7 @@ export default function AppShell({
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
               {sectionGroup && (
                 <>
-                  <span className="hidden md:inline text-xs font-medium text-slate-400 whitespace-nowrap">
+                  <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-md border border-slate-300/80 bg-slate-100 text-slate-800 text-[11px] font-bold uppercase tracking-wide whitespace-nowrap">
                     {sectionGroup}
                   </span>
                   <ChevronRight className="hidden md:inline w-3.5 h-3.5 text-slate-300 shrink-0" />
@@ -418,10 +474,18 @@ export default function AppShell({
               <ZaloUnreadNotifier
                 userRole={user?.role || "Guest"}
                 rbacMatrix={rbacMatrix}
+                zaloEnabled={zaloAlertsAllowed}
                 onUnreadCountChange={setZaloUnreadCount}
               />
 
-              <SystemNotificationBell enabled={Boolean(user)} />
+              <SystemNotificationBell
+                enabled={systemBellAllowed}
+                initialAllowedFlags={
+                  notifFlags
+                    ? { ...notifFlags, isAdmin: user?.role === "Admin" }
+                    : undefined
+                }
+              />
 
               {user && (
                 <div className="flex items-center gap-2 pl-1 sm:pl-2 sm:border-l sm:border-slate-200/80">

@@ -2,6 +2,7 @@ export type GraduationPaperWidth = "K80" | "K58";
 export type GraduationPaymentMethod = "CASH" | "TRANSFER" | "EXEMPT";
 export type GraduationApproveStatus = "NONE" | "PENDING" | "APPROVED" | "ERROR";
 export type GraduationParallelPart = "LUAT" | "HINH";
+export type GraduationCandidateType = "NEW" | "ABSENT" | "FAILED";
 
 export interface GraduationRankFeeMap {
   B01: number;
@@ -12,34 +13,46 @@ export interface GraduationRankFeeMap {
 }
 
 export interface GraduationFeeConfig {
+  newAndAbsentFee: number;
+  failedRetakeFee: number;
   newExamFees: GraduationRankFeeMap;
   retakeExamFees: GraduationRankFeeMap;
   paperWidth: GraduationPaperWidth;
   defaultPaymentMethod: "CASH" | "TRANSFER";
   receiptTitle: string;
   receiptFooterNote: string;
+  bankBin: string;
+  bankName: string;
+  bankAccountNo: string;
+  bankAccountName: string;
 }
 
 export const DEFAULT_GRADUATION_FEE_CONFIG: GraduationFeeConfig = {
+  newAndAbsentFee: 100000,
+  failedRetakeFee: 0,
   newExamFees: {
-    B01: 300000,
-    B: 300000,
-    C1: 350000,
-    C: 350000,
-    D_E: 400000,
+    B01: 100000,
+    B: 100000,
+    C1: 100000,
+    C: 100000,
+    D_E: 100000,
   },
   retakeExamFees: {
-    B01: 300000,
-    B: 300000,
-    C1: 350000,
-    C: 350000,
-    D_E: 400000,
+    B01: 0,
+    B: 0,
+    C1: 0,
+    C: 0,
+    D_E: 0,
   },
   paperWidth: "K80",
   defaultPaymentMethod: "CASH",
   receiptTitle: "BIÊN LAI DỰ THI TỐT NGHIỆP",
   receiptFooterNote:
     "Học viên giữ biên lai này để nộp hồ sơ & dự thi song song Luật / Hình.",
+  bankBin: "970418",
+  bankName: "BIDV - CN Hóc Môn",
+  bankAccountNo: "8838367880",
+  bankAccountName: "NGUYEN THI THANH DANG",
 };
 
 export interface GraduationExamDateOption {
@@ -64,6 +77,8 @@ export interface GraduationCheckinStudentDto {
   tenKhoa: string;
   gv: string;
   isRetake: boolean;
+  candidateType: GraduationCandidateType;
+  prevVrResult: string;
   examDateIso: string;
   examDateDisplay: string;
   // 4 điều kiện hồ sơ Tốt nghiệp Ô tô

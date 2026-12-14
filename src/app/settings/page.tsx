@@ -20,11 +20,14 @@ import {
   KeyRound,
 } from "lucide-react";
 import {
+  getAllocationNorms,
   getFeeNorms,
-  updateFeeNorms,
   getRbacMatrixConfig,
-  saveRbacMatrixConfig,
   resetRbacMatrixConfig,
+  saveRbacMatrixConfig,
+  updateAllocationNorms,
+  updateFeeNorms,
+  type AllocationNormsMap,
 } from "@/actions/settings";
 import { verifyAdminPassword } from "@/actions/auth";
 import {
@@ -47,6 +50,11 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [savingRbac, setSavingRbac] = useState(false);
   const [feeNorms, setFeeNorms] = useState<Record<string, number>>({});
+  const [allocationNorms, setAllocationNorms] = useState<AllocationNormsMap>({
+    B: 5,
+    C: 8,
+    D2: 8,
+  });
   const [sqlEditable, setSqlEditable] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [userRole, setUserRole] = useState<string>("Guest");
@@ -95,8 +103,10 @@ export default function SettingsPage() {
       fetch("/api/me")
         .then((res) => res.json())
         .catch(() => ({ role: "Guest" })),
-    ]).then(([normsRes, rbacRes, meRes]) => {
+      getAllocationNorms().catch(() => ({ B: 5, C: 8, D2: 8 })),
+    ]).then(([normsRes, rbacRes, meRes, allocNormsRes]) => {
       setFeeNorms(normsRes);
+      setAllocationNorms(allocNormsRes);
       if (rbacRes?.matrix) {
         setRbacMatrix(rbacRes.matrix);
         setSavedRbacMatrix(rbacRes.matrix);
@@ -270,13 +280,24 @@ export default function SettingsPage() {
       }
     }
 
-    const res = await updateFeeNorms(feeNorms);
+    const [res, allocRes] = await Promise.all([
+      updateFeeNorms(feeNorms),
+      updateAllocationNorms(allocationNorms),
+    ]);
     setSaving(false);
-    if (res.success) {
+    if (res.success && allocRes.success) {
       triggerToast("✅ Lưu cấu hình hệ thống thành công!");
     } else {
-      alert("Có lỗi xảy ra: " + res.error);
+      alert("Có lỗi xảy ra: " + (res.error || allocRes.error));
     }
+  };
+
+  const updateAllocationNorm = (
+    key: keyof AllocationNormsMap,
+    raw: string
+  ) => {
+    const num = parseInt(raw.replace(/\D/g, ""), 10) || 0;
+    setAllocationNorms((prev) => ({ ...prev, [key]: num }));
   };
 
   const handleToggleNotification = (key: keyof typeof notifications) => {
@@ -495,29 +516,51 @@ export default function SettingsPage() {
                     Định mức Phân bổ
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-                    Thiết lập số lượng học viên tối đa cho một xe / một giáo viên.
+                    Thiết lập số lượng học viên tối đa cho một xe / một giáo viên (áp dụng chung cho mọi cơ sở).
                   </p>
                 </div>
                 <div className="p-4 sm:p-6 bg-white space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
                     <div className="space-y-1.5">
                       <label className="text-sm font-bold text-slate-700 block">
                         Định mức học viên / Xe (Hạng B1, B2)
                       </label>
                       <input
                         type="number"
-                        defaultValue={5}
-                        className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                        min={1}
+                        max={100}
+                        disabled={userRole !== "Admin"}
+                        value={allocationNorms.B}
+                        onChange={(e) => updateAllocationNorm("B", e.target.value)}
+                        className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white disabled:bg-slate-50 disabled:text-slate-500"
                       />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-sm font-bold text-slate-700 block">
-                        Định mức học viên / Xe (Hạng C)
+                        Định mức học viên / Xe (Hạng C1, C)
                       </label>
                       <input
                         type="number"
-                        defaultValue={8}
-                        className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                        min={1}
+                        max={100}
+                        disabled={userRole !== "Admin"}
+                        value={allocationNorms.C}
+                        onChange={(e) => updateAllocationNorm("C", e.target.value)}
+                        className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white disabled:bg-slate-50 disabled:text-slate-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-bold text-slate-700 block">
+                        Định mức học viên / Xe (Hạng D2)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        disabled={userRole !== "Admin"}
+                        value={allocationNorms.D2}
+                        onChange={(e) => updateAllocationNorm("D2", e.target.value)}
+                        className="w-full h-10 px-3.5 border border-slate-200 rounded-lg text-sm font-semibold focus:ring-2 focus:ring-indigo-500 outline-none bg-white disabled:bg-slate-50 disabled:text-slate-500"
                       />
                     </div>
                   </div>

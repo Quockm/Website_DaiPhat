@@ -6,7 +6,10 @@ import {
   DEVICE_COOKIE_NAME,
   verifyAndHashDeviceCookieEdge,
 } from "@/lib/device-identity-edge";
-import { isSessionDeviceStillTrusted } from "@/lib/login-device-guard";
+import {
+  isAdminSessionDeviceTrusted,
+  isSessionDeviceStillTrusted,
+} from "@/lib/login-device-guard";
 
 const PUBLIC_PAGE_PREFIXES = [
   "/login",
@@ -56,9 +59,15 @@ async function verifyDeviceTrustForSession(
   request: NextRequest,
   user: { id: number; role: string; deviceHash?: string }
 ): Promise<boolean> {
-  if (user.role === "Admin") return true;
   const rawDeviceCookie = request.cookies.get(DEVICE_COOKIE_NAME)?.value;
   const browserDeviceHash = await verifyAndHashDeviceCookieEdge(rawDeviceCookie);
+  if (user.role === "Admin") {
+    return await isAdminSessionDeviceTrusted(
+      user.id,
+      browserDeviceHash,
+      user.deviceHash
+    );
+  }
   return await isSessionDeviceStillTrusted(
     user.id,
     browserDeviceHash,
@@ -68,25 +77,6 @@ async function verifyDeviceTrustForSession(
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-
-  // 0. Quét mã QR xe tập sân (/s/car/[code]) -> Điều hướng thẳng về trang Bảng Lịch Tập Sân mở Popup chọn GV Check-in / Check-out
-  if (path.startsWith("/s/car/")) {
-    const rawCarCode = path.slice("/s/car/".length).split("/")[0]?.trim() || "";
-    if (rawCarCode) {
-      const authState = await updateSession(request);
-      if (authState) {
-        const deviceOk = await verifyDeviceTrustForSession(
-          request,
-          authState.user
-        );
-        if (deviceOk) {
-          const target = new URL("/yard-practice", request.url);
-          target.searchParams.set("scan_qr", rawCarCode);
-          return withSecurityHeaders(NextResponse.redirect(target));
-        }
-      }
-    }
-  }
 
   // 1. Tài nguyên thương hiệu công khai cho trang đăng nhập / xác minh tên miền Zalo
   if (

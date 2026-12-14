@@ -22,6 +22,7 @@ export type YardCar = {
   bien_so: string;
   hang_xe: string;
   so_xe: string | null;
+  ten_xe: string | null;
   yard_site_id: number;
   qr_code: string;
   is_active: boolean;
@@ -34,6 +35,7 @@ export type CenterCarSuggestion = {
   Id: number;
   BienSo: string;
   HangXe: string | null;
+  LoaiXe: string | null;
   NhanHieu: string | null;
   TrungTam: string | null;
 };
@@ -162,7 +164,7 @@ export async function getYardCars(opts?: { includeInactive?: boolean }) {
     await ensureYardTables(pool);
     const whereClause = opts?.includeInactive ? "" : "WHERE c.is_active = 1";
     const result = await pool.request().query(`
-      SELECT c.id, c.bien_so, c.hang_xe, c.so_xe, c.yard_site_id, c.qr_code, c.is_active,
+      SELECT c.id, c.bien_so, c.hang_xe, c.so_xe, c.ten_xe, c.yard_site_id, c.qr_code, c.is_active,
         s.ten_san, s.start_hour, s.end_hour
       FROM yard_cars c
       LEFT JOIN yard_sites s ON s.id = c.yard_site_id
@@ -192,6 +194,7 @@ export async function addYardCar(data: {
   bien_so: string;
   hang_xe: string;
   so_xe?: string;
+  ten_xe?: string;
   yard_site_id: number;
 }) {
   if (!data.bien_so?.trim() || !data.hang_xe?.trim()) {
@@ -209,11 +212,12 @@ export async function addYardCar(data: {
       .input("bien_so", sql.NVarChar, data.bien_so.trim())
       .input("hang_xe", sql.NVarChar, data.hang_xe.trim())
       .input("so_xe", sql.NVarChar, data.so_xe?.trim() || null)
+      .input("ten_xe", sql.NVarChar, data.ten_xe?.trim() || null)
       .input("yard_site_id", sql.Int, data.yard_site_id)
       .input("qr_code", sql.NVarChar, qrCode)
       .query(`
-        INSERT INTO yard_cars (bien_so, hang_xe, so_xe, yard_site_id, qr_code, is_active)
-        VALUES (@bien_so, @hang_xe, @so_xe, @yard_site_id, @qr_code, 1)
+        INSERT INTO yard_cars (bien_so, hang_xe, so_xe, ten_xe, yard_site_id, qr_code, is_active)
+        VALUES (@bien_so, @hang_xe, @so_xe, @ten_xe, @yard_site_id, @qr_code, 1)
       `);
     revalidatePath("/yard-practice");
     return { success: true, qrCode };
@@ -229,6 +233,7 @@ export async function updateYardCar(
     bien_so: string;
     hang_xe: string;
     so_xe?: string;
+    ten_xe?: string;
     yard_site_id: number;
     is_active?: boolean;
   }
@@ -248,6 +253,7 @@ export async function updateYardCar(
       .input("bien_so", sql.NVarChar, data.bien_so.trim())
       .input("hang_xe", sql.NVarChar, data.hang_xe.trim())
       .input("so_xe", sql.NVarChar, data.so_xe?.trim() || null)
+      .input("ten_xe", sql.NVarChar, data.ten_xe?.trim() || null)
       .input("yard_site_id", sql.Int, data.yard_site_id)
       .input("is_active", sql.Bit, data.is_active ?? true)
       .query(`
@@ -255,6 +261,7 @@ export async function updateYardCar(
         SET bien_so = @bien_so,
             hang_xe = @hang_xe,
             so_xe = @so_xe,
+            ten_xe = @ten_xe,
             yard_site_id = @yard_site_id,
             is_active = @is_active
         WHERE id = @id
@@ -305,7 +312,7 @@ export async function getCenterCarsSuggestions() {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     const result = await pool.request().query(`
-      SELECT Id, BienSo, HangXe, NhanHieu, TrungTam
+      SELECT Id, BienSo, HangXe, LoaiXe, NhanHieu, TrungTam
       FROM dp_system.dbo.App_PhuongTien
       WHERE BienSo IS NOT NULL AND LTRIM(RTRIM(BienSo)) != ''
       ORDER BY TrungTam ASC, BienSo ASC

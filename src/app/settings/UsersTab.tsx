@@ -16,17 +16,27 @@ import {
   createUser,
   toggleUserActive,
   updateUserDepartmentAndRole,
+  updateUserNotificationFlags,
   resetUserPassword,
 } from "@/actions/users";
 import { ROLES, ROLE_META, normalizeRole } from "@/lib/permissions";
+import {
+  getDefaultUserNotificationFlags,
+  type UserNotificationFlags,
+} from "@/lib/notification-prefs";
+import { notifySystemNotificationsChanged } from "@/components/SystemNotificationBell";
 
 const BO_PHAN_OPTIONS = [
   "Quản trị hệ thống",
+  "Ban Giám đốc",
   "Phòng Đào tạo",
+  "Phòng Đào tạo - Tuyển sinh",
   "Bộ phận Khảo thí",
   "Tuyển sinh Văn phòng",
   "Tuyển sinh Sân",
   "Phòng Kế toán",
+  "Phòng Nhân sự",
+  "Đội xe",
   "Bộ phận Lưu trữ",
   "Bộ phận Tư vấn",
 ];
@@ -117,6 +127,45 @@ export default function UsersTab() {
     fetchUsers();
   };
 
+  const handleToggleUserNotif = async (
+    user: any,
+    key: keyof UserNotificationFlags
+  ) => {
+    const currentFlags: UserNotificationFlags =
+      user.notifFlags ||
+      getDefaultUserNotificationFlags(user.Role, user.Username, user.FullName);
+    const nextFlags: UserNotificationFlags = {
+      ...currentFlags,
+      [key]: !currentFlags[key],
+    };
+
+    setUsers((prev) =>
+      prev.map((row) =>
+        row.ID === user.ID ? { ...row, notifFlags: nextFlags } : row
+      )
+    );
+
+    const res = await updateUserNotificationFlags(user.ID, nextFlags);
+    if (!res.success) {
+      setUsers((prev) =>
+        prev.map((row) =>
+          row.ID === user.ID ? { ...row, notifFlags: currentFlags } : row
+        )
+      );
+      alert(res.error || "Không thể cập nhật cấu hình thông báo.");
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("user-notif-flags-updated", {
+          detail: { userId: user.ID, flags: nextFlags },
+        })
+      );
+    }
+    notifySystemNotificationsChanged();
+  };
+
   const handleConfirmResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetTarget) return;
@@ -142,7 +191,7 @@ export default function UsersTab() {
               Quản lý Tài khoản &amp; Phân quyền Phòng ban
             </h3>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-              Cấp tài khoản theo đúng vai trò nghiệp vụ (<b>Admin</b>, <b>Đào tạo</b>, <b>Khảo thí</b>, <b>Tuyển sinh VP / Sân</b>, <b>Kế toán</b>, <b>Lưu trữ</b>, <b>Tư vấn</b>).
+              Cấp tài khoản theo đúng vai trò nghiệp vụ (<b>Admin</b>, <b>Ban Giám đốc</b>, <b>Đào tạo</b>, <b>Đào tạo - Tuyển sinh</b>, <b>Tuyển sinh VP/Sân</b>, <b>Nhân sự</b>, <b>Đội xe</b>, <b>Khảo thí</b>, <b>Kế toán</b>, <b>Lưu trữ</b>, <b>Tư vấn</b>).
             </p>
           </div>
           <button
@@ -170,6 +219,7 @@ export default function UsersTab() {
                     <th className="px-4 py-3.5">Tên đăng nhập</th>
                     <th className="px-4 py-3.5">Nhóm quyền (RBAC)</th>
                     <th className="px-4 py-3.5">Bộ phận / Nguồn hồ sơ</th>
+                    <th className="px-4 py-3.5">Thông báo hiển thị</th>
                     <th className="px-4 py-3.5">Trạng thái</th>
                     <th className="px-4 py-3.5 text-right">Thao tác</th>
                   </tr>
@@ -228,6 +278,73 @@ export default function UsersTab() {
                               </option>
                             ))}
                           </select>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {(() => {
+                            const nf: UserNotificationFlags =
+                              u.notifFlags ||
+                              getDefaultUserNotificationFlags(
+                                u.Role,
+                                u.Username,
+                                u.FullName
+                              );
+                            const chips: Array<{
+                              key: keyof UserNotificationFlags;
+                              label: string;
+                              activeClass: string;
+                            }> = [
+                              {
+                                key: "car",
+                                label: "Xe",
+                                activeClass:
+                                  "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100",
+                              },
+                              {
+                                key: "teacher",
+                                label: "GV",
+                                activeClass:
+                                  "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100",
+                              },
+                              {
+                                key: "courseExam",
+                                label: "Khóa/Thi",
+                                activeClass:
+                                  "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",
+                              },
+                              {
+                                key: "zalo",
+                                label: "Zalo",
+                                activeClass:
+                                  "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100",
+                              },
+                            ];
+                            return (
+                              <div className="flex items-center gap-1">
+                                {chips.map((c) => {
+                                  const on = nf[c.key];
+                                  return (
+                                    <button
+                                      key={c.key}
+                                      type="button"
+                                      onClick={() => handleToggleUserNotif(u, c.key)}
+                                      title={`${
+                                        on ? "Đang bật" : "Đang tắt"
+                                      } thông báo ${c.label} cho ${
+                                        u.FullName
+                                      } (bấm để đổi)`}
+                                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold transition-colors cursor-pointer ${
+                                        on
+                                          ? c.activeClass
+                                          : "bg-slate-100/80 text-slate-400 border-slate-200/80 line-through hover:text-slate-600"
+                                      }`}
+                                    >
+                                      {c.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="px-4 py-3.5">
                           {u.IsActive ? (

@@ -44,12 +44,13 @@ export default function ConfigClient({ initialConfig }: { initialConfig: any }) 
     SecretKey: initialConfig?.SecretKey || "",
     AccessToken: initialConfig?.AccessToken || "",
     RefreshToken: initialConfig?.RefreshToken || "",
-    TemplateID_Moto: initialConfig?.TemplateID_Moto || "",
-    TemplateID_Oto: initialConfig?.TemplateID_Oto || "",
-    TemplateID_Oto_Stage2: initialConfig?.TemplateID_Oto_Stage2 || "",
+    TemplateID_Moto: initialConfig?.TemplateID_Moto || "591410",
+    TemplateID_Oto: initialConfig?.TemplateID_Oto || "592002",
+    TemplateID_Oto_Stage2: initialConfig?.TemplateID_Oto_Stage2 || "591528",
+    TemplateID_SaHinh: initialConfig?.TemplateID_SaHinh || "681215",
     TemplateID_Admission: initialConfig?.TemplateID_Admission || "631653",
-    TemplateID_Exam_SH: initialConfig?.TemplateID_Exam_SH || "587059",
-    TemplateID_Exam_TN: initialConfig?.TemplateID_Exam_TN || "",
+    TemplateID_Exam_SH: initialConfig?.TemplateID_Exam_SH || "591410",
+    TemplateID_Exam_TN: initialConfig?.TemplateID_Exam_TN || "681200",
     OAuthRedirectUri:
       initialConfig?.OAuthRedirectUri ||
       "https://www.quantridaiphat.com.vn/api/zalo/callback",
@@ -222,9 +223,10 @@ export default function ConfigClient({ initialConfig }: { initialConfig: any }) 
       ["Trúng tuyển", config.TemplateID_Admission],
       ["Ô tô GĐ1", config.TemplateID_Oto],
       ["Ô tô GĐ2", config.TemplateID_Oto_Stage2],
-      ["Mô tô", config.TemplateID_Moto],
-      ["Thi SH", config.TemplateID_Exam_SH],
+      ["Học Sa hình", config.TemplateID_SaHinh],
       ["Thi TN", config.TemplateID_Exam_TN],
+      ["Thi SH v2", config.TemplateID_Exam_SH],
+      ["Mô tô", config.TemplateID_Moto],
     ];
 
     for (const [label, tplId] of checks) {
@@ -438,33 +440,38 @@ export default function ConfigClient({ initialConfig }: { initialConfig: any }) 
           {[
             {
               name: "TemplateID_Admission",
-              label: "Thông báo Trúng tuyển",
+              label: "1. Thông báo Trúng tuyển",
               placeholder: "631653",
             },
             {
               name: "TemplateID_Oto",
-              label: "Ô tô — Giai đoạn 1",
+              label: "2. Học Online v1 (Ô tô GĐ1)",
               placeholder: "592002",
             },
             {
               name: "TemplateID_Oto_Stage2",
-              label: "Ô tô — Giai đoạn 2",
+              label: "3. Học Online v2 (Ô tô GĐ2)",
               placeholder: "591528",
             },
             {
-              name: "TemplateID_Moto",
-              label: "Mô tô",
-              placeholder: "591410",
-            },
-            {
-              name: "TemplateID_Exam_SH",
-              label: "Nhắc thi Sát hạch",
-              placeholder: "587059",
+              name: "TemplateID_SaHinh",
+              label: "4. Thông báo Học Sa hình",
+              placeholder: "681215",
             },
             {
               name: "TemplateID_Exam_TN",
-              label: "Nhắc thi Tốt nghiệp",
-              placeholder: "Tùy chọn",
+              label: "5. Thông báo Thi Tốt nghiệp",
+              placeholder: "681200",
+            },
+            {
+              name: "TemplateID_Exam_SH",
+              label: "6. Thông báo Thi Sát hạch v2",
+              placeholder: "591410",
+            },
+            {
+              name: "TemplateID_Moto",
+              label: "Chiến dịch Mô tô",
+              placeholder: "591410",
             },
           ].map((item) => {
             const val = (config as any)[item.name] || "";

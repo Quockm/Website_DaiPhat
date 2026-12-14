@@ -21,6 +21,7 @@ export type LoginDeviceStatus =
 
 export interface AdminLoginSecuritySettings {
   loginOtpEnabled: boolean;
+  adminDeviceLockEnabled: boolean;
   telegramEnabled: boolean;
   botToken: string;
   adminChatId: string;
@@ -175,6 +176,7 @@ export async function ensureLoginSecuritySchema(
       CREATE TABLE dbo.App_Admin_Telegram_Settings (
         Id INT PRIMARY KEY CHECK (Id = 1),
         LoginOtpEnabled BIT NOT NULL DEFAULT 1,
+        AdminDeviceLockEnabled BIT NOT NULL DEFAULT 1,
         TelegramEnabled BIT NOT NULL DEFAULT 0,
         BotToken NVARCHAR(255) NOT NULL DEFAULT '',
         AdminChatId NVARCHAR(120) NOT NULL DEFAULT '',
@@ -182,8 +184,13 @@ export async function ensureLoginSecuritySchema(
         UpdatedBy NVARCHAR(150) NULL,
         UpdatedAt DATETIME NOT NULL DEFAULT GETDATE()
       );
-      INSERT INTO dbo.App_Admin_Telegram_Settings (Id, LoginOtpEnabled, TelegramEnabled, BotToken, AdminChatId, LastUpdateId)
-      VALUES (1, 1, 0, '', '', 0);
+      INSERT INTO dbo.App_Admin_Telegram_Settings (Id, LoginOtpEnabled, AdminDeviceLockEnabled, TelegramEnabled, BotToken, AdminChatId, LastUpdateId)
+      VALUES (1, 1, 1, 0, '', '', 0);
+    END;
+
+    IF COL_LENGTH('dbo.App_Admin_Telegram_Settings', 'AdminDeviceLockEnabled') IS NULL
+    BEGIN
+      ALTER TABLE dbo.App_Admin_Telegram_Settings ADD AdminDeviceLockEnabled BIT NOT NULL DEFAULT 1;
     END;
 
     IF OBJECT_ID('dbo.App_Login_Devices', 'U') IS NULL
@@ -259,6 +266,7 @@ export async function getAdminLoginSecuritySettings(
   const res = await pool.request().query(`
     SELECT TOP 1
       LoginOtpEnabled,
+      AdminDeviceLockEnabled,
       TelegramEnabled,
       BotToken,
       AdminChatId,
@@ -271,9 +279,13 @@ export async function getAdminLoginSecuritySettings(
 
   const row = res.recordset[0];
   const envForceOff = process.env.LOGIN_DEVICE_OTP_ENABLED?.trim() === "0";
+  const envAdminLockOff = process.env.ADMIN_DEVICE_LOCK_ENABLED?.trim() === "0";
 
   const data: AdminLoginSecuritySettings = {
     loginOtpEnabled: envForceOff ? false : Boolean(row?.LoginOtpEnabled ?? true),
+    adminDeviceLockEnabled: envAdminLockOff
+      ? false
+      : Boolean(row?.AdminDeviceLockEnabled ?? true),
     telegramEnabled: Boolean(row?.TelegramEnabled ?? false),
     botToken: String(row?.BotToken || "").trim(),
     adminChatId: String(row?.AdminChatId || "").trim(),
@@ -288,6 +300,7 @@ export async function getAdminLoginSecuritySettings(
 
 export async function saveAdminLoginSecuritySettings(params: {
   loginOtpEnabled: boolean;
+  adminDeviceLockEnabled?: boolean;
   telegramEnabled: boolean;
   botToken?: string; // Nếu giữ nguyên "***" thì không ghi đè BotToken cũ
   adminChatId: string;
@@ -302,10 +315,15 @@ export async function saveAdminLoginSecuritySettings(params: {
   }
 
   const botChanged = nextBotToken !== current.botToken;
+  const nextAdminLock =
+    typeof params.adminDeviceLockEnabled === "boolean"
+      ? params.adminDeviceLockEnabled
+      : current.adminDeviceLockEnabled;
 
   await pool
     .request()
     .input("LoginOtpEnabled", sql.Bit, params.loginOtpEnabled ? 1 : 0)
+    .input("AdminDeviceLockEnabled", sql.Bit, nextAdminLock ? 1 : 0)
     .input("TelegramEnabled", sql.Bit, params.telegramEnabled ? 1 : 0)
     .input("BotToken", sql.NVarChar(255), nextBotToken)
     .input("AdminChatId", sql.NVarChar(120), params.adminChatId.trim())
@@ -318,6 +336,7 @@ export async function saveAdminLoginSecuritySettings(params: {
     .query(`
       UPDATE dbo.App_Admin_Telegram_Settings
       SET LoginOtpEnabled = @LoginOtpEnabled,
+          AdminDeviceLockEnabled = @AdminDeviceLockEnabled,
           TelegramEnabled = @TelegramEnabled,
           BotToken = @BotToken,
           AdminChatId = @AdminChatId,
@@ -419,7 +438,10 @@ export async function writeLoginDeviceLog(
       | "OTP_VERIFIED_TRUSTED"
       | "ADMIN_REJECT"
       | "ADMIN_REVOKE"
-      | "ADMIN_RESTORE_TRUST";
+      | "ADMIN_RESTORE_TRUST"
+      | "ADMIN_AUTO_BIND"
+      | "ADMIN_BLOCKED_FOREIGN"
+      | "ADMIN_RESET_LOCK";
     userId: number;
     username: string;
     fullName: string;
@@ -1267,4 +1289,315 @@ export async function getAdminLoginDevicesOverview(): Promise<{
     devices,
     logs,
   };
+}
+
+// ============================================================================
+// Khóa cứng thiết bị Admin duy nhất (Admin Device Lock)
+// ============================================================================
+
+async function upsertTrustedAdminDeviceRow(
+  pool: sql.ConnectionPool,
+  params: {
+    userId: number;
+    username: string;
+    fullName: string;
+    boPhan?: string;
+    identity: BrowserDeviceIdentity;
+    reviewedBy: string;
+    reviewNote: string;
+  }
+): Promise<void> {
+  await pool
+    .request()
+    .input("UserId", sql.Int, params.userId)
+    .input("Username", sql.NVarChar(100), params.username)
+    .input("FullName", sql.NVarChar(200), params.fullName)
+    .input("UserRole", sql.NVarChar(100), "Admin")
+    .input("BoPhan", sql.NVarChar(100), params.boPhan || "Ban Giám đốc")
+    .input("DeviceTokenHash", sql.VarChar(128), params.identity.tokenHash)
+    .input("DeviceCode", sql.VarChar(64), params.identity.deviceCode)
+    .input("LanMac", sql.VarChar(32), params.identity.lanMac || null)
+    .input("ClientIP", sql.VarChar(64), params.identity.clientIp)
+    .input("DeviceInfo", sql.NVarChar(500), params.identity.userAgentSummary)
+    .input("ReviewedBy", sql.NVarChar(150), params.reviewedBy)
+    .input("ReviewNote", sql.NVarChar(500), params.reviewNote)
+    .query(`
+      IF EXISTS (
+        SELECT 1 FROM dbo.App_Login_Devices
+        WHERE UserId = @UserId AND DeviceTokenHash = @DeviceTokenHash
+      )
+      BEGIN
+        UPDATE dbo.App_Login_Devices
+        SET Username = @Username,
+            FullName = @FullName,
+            UserRole = @UserRole,
+            BoPhan = @BoPhan,
+            DeviceCode = @DeviceCode,
+            LanMac = COALESCE(@LanMac, LanMac),
+            ClientIP = @ClientIP,
+            DeviceInfo = @DeviceInfo,
+            Status = 'TRUSTED',
+            OtpHash = NULL,
+            OtpExpiresAt = NULL,
+            OtpAttempts = 0,
+            ReviewedBy = @ReviewedBy,
+            ReviewedAt = GETDATE(),
+            ReviewNote = @ReviewNote,
+            TrustedAt = COALESCE(TrustedAt, GETDATE()),
+            LastLoginAt = GETDATE(),
+            LastLoginIP = @ClientIP
+        WHERE UserId = @UserId AND DeviceTokenHash = @DeviceTokenHash;
+      END
+      ELSE
+      BEGIN
+        INSERT INTO dbo.App_Login_Devices (
+          UserId, Username, FullName, UserRole, BoPhan,
+          DeviceTokenHash, DeviceCode, LanMac, ClientIP, DeviceInfo,
+          Status, ReviewedBy, ReviewedAt, ReviewNote, TrustedAt, LastLoginAt, LastLoginIP
+        )
+        VALUES (
+          @UserId, @Username, @FullName, @UserRole, @BoPhan,
+          @DeviceTokenHash, @DeviceCode, @LanMac, @ClientIP, @DeviceInfo,
+          'TRUSTED', @ReviewedBy, GETDATE(), @ReviewNote, GETDATE(), GETDATE(), @ClientIP
+        );
+      END
+    `);
+}
+
+export async function isAdminSessionDeviceTrusted(
+  userId: number,
+  browserDeviceHash: string | null | undefined,
+  sessionDeviceHash: string | null | undefined
+): Promise<boolean> {
+  const settings = await getAdminLoginSecuritySettings();
+  if (!settings.adminDeviceLockEnabled) {
+    return true;
+  }
+
+  if (
+    !browserDeviceHash ||
+    !sessionDeviceHash ||
+    browserDeviceHash !== sessionDeviceHash
+  ) {
+    return false;
+  }
+
+  const cacheKey = `admin:${userId}:${browserDeviceHash}`;
+  const now = Date.now();
+  const hit = trustedDeviceFastCache.get(cacheKey);
+  if (hit && now - hit.checkedAt < 15_000) {
+    return hit.allowed;
+  }
+
+  try {
+    const pool = await ensureLoginSecuritySchema();
+    const res = await pool
+      .request()
+      .input("UserId", sql.Int, userId)
+      .input("DeviceTokenHash", sql.VarChar(128), browserDeviceHash)
+      .query(`
+        SELECT TOP 1 Id
+        FROM dbo.App_Login_Devices
+        WHERE UserId = @UserId
+          AND DeviceTokenHash = @DeviceTokenHash
+          AND Status = 'TRUSTED'
+      `);
+
+    const allowed = res.recordset.length > 0;
+    trustedDeviceFastCache.set(cacheKey, { checkedAt: now, allowed });
+    return allowed;
+  } catch {
+    return hit ? hit.allowed : true;
+  }
+}
+
+export async function checkOrAutoBindAdminDevice(params: {
+  userId: number;
+  username: string;
+  fullName: string;
+  boPhan?: string;
+  identity: BrowserDeviceIdentity;
+}): Promise<{ allowed: boolean; autoBound: boolean; lockEnabled: boolean }> {
+  const settings = await getAdminLoginSecuritySettings();
+  if (!settings.adminDeviceLockEnabled) {
+    return { allowed: true, autoBound: false, lockEnabled: false };
+  }
+
+  const pool = await ensureLoginSecuritySchema();
+  const res = await pool
+    .request()
+    .input("UserId", sql.Int, params.userId)
+    .query(`
+      SELECT Id, DeviceTokenHash
+      FROM dbo.App_Login_Devices
+      WHERE UserId = @UserId AND Status = 'TRUSTED'
+    `);
+
+  const trustedRows = res.recordset as Array<{
+    Id: number;
+    DeviceTokenHash: string;
+  }>;
+
+  if (trustedRows.length === 0) {
+    await upsertTrustedAdminDeviceRow(pool, {
+      userId: params.userId,
+      username: params.username,
+      fullName: params.fullName,
+      boPhan: params.boPhan,
+      identity: params.identity,
+      reviewedBy: "Auto-bind Máy Admin",
+      reviewNote: "Tự động khóa cứng máy Admin duy nhất",
+    });
+
+    await writeLoginDeviceLog(pool, {
+      actionType: "ADMIN_AUTO_BIND",
+      userId: params.userId,
+      username: params.username,
+      fullName: params.fullName,
+      userRole: "Admin",
+      deviceCode: params.identity.deviceCode,
+      lanMac: params.identity.lanMac,
+      clientIp: params.identity.clientIp,
+      deviceInfo: params.identity.userAgentSummary,
+      actorName: "Auto-bind Máy Admin",
+      details: "Tự động đăng ký và khóa cứng máy tính Admin duy nhất",
+    });
+
+    invalidateTrustedDeviceCache();
+    return { allowed: true, autoBound: true, lockEnabled: true };
+  }
+
+  const matched = trustedRows.find(
+    (r) => r.DeviceTokenHash === params.identity.tokenHash
+  );
+  if (matched) {
+    await pool
+      .request()
+      .input("Id", sql.Int, matched.Id)
+      .input("LastLoginIP", sql.VarChar(64), params.identity.clientIp)
+      .input("DeviceInfo", sql.NVarChar(500), params.identity.userAgentSummary)
+      .query(`
+        UPDATE dbo.App_Login_Devices
+        SET LastLoginAt = GETDATE(),
+            LastLoginIP = @LastLoginIP,
+            DeviceInfo = COALESCE(@DeviceInfo, DeviceInfo)
+        WHERE Id = @Id
+      `);
+    return { allowed: true, autoBound: false, lockEnabled: true };
+  }
+
+  await writeLoginDeviceLog(pool, {
+    actionType: "ADMIN_BLOCKED_FOREIGN",
+    userId: params.userId,
+    username: params.username,
+    fullName: params.fullName,
+    userRole: "Admin",
+    deviceCode: params.identity.deviceCode,
+    lanMac: params.identity.lanMac,
+    clientIp: params.identity.clientIp,
+    deviceInfo: params.identity.userAgentSummary,
+    details: "Chặn đăng nhập Admin từ thiết bị lạ",
+  });
+
+  return { allowed: false, autoBound: false, lockEnabled: true };
+}
+
+export async function bindCurrentMachineAsSoleAdminDevice(params: {
+  userId: number;
+  username: string;
+  fullName: string;
+  boPhan?: string;
+  identity: BrowserDeviceIdentity;
+  actorName: string;
+}): Promise<void> {
+  const pool = await ensureLoginSecuritySchema();
+
+  await pool
+    .request()
+    .input("UserId", sql.Int, params.userId)
+    .input("DeviceTokenHash", sql.VarChar(128), params.identity.tokenHash)
+    .input("ActorName", sql.NVarChar(150), params.actorName)
+    .query(`
+      UPDATE dbo.App_Login_Devices
+      SET Status = 'REVOKED',
+          ReviewedBy = @ActorName,
+          ReviewedAt = GETDATE(),
+          ReviewNote = N'Thu hồi để chuyển khóa cứng sang máy Admin hiện tại'
+      WHERE UserId = @UserId
+        AND Status = 'TRUSTED'
+        AND DeviceTokenHash <> @DeviceTokenHash
+    `);
+
+  await upsertTrustedAdminDeviceRow(pool, {
+    userId: params.userId,
+    username: params.username,
+    fullName: params.fullName,
+    boPhan: params.boPhan,
+    identity: params.identity,
+    reviewedBy: params.actorName,
+    reviewNote: "Khóa máy hiện tại làm máy Admin duy nhất",
+  });
+
+  await writeLoginDeviceLog(pool, {
+    actionType: "ADMIN_AUTO_BIND",
+    userId: params.userId,
+    username: params.username,
+    fullName: params.fullName,
+    userRole: "Admin",
+    deviceCode: params.identity.deviceCode,
+    lanMac: params.identity.lanMac,
+    clientIp: params.identity.clientIp,
+    deviceInfo: params.identity.userAgentSummary,
+    actorName: params.actorName,
+    details: "Khóa thủ công máy hiện tại làm máy Admin duy nhất",
+  });
+
+  invalidateTrustedDeviceCache();
+}
+
+export async function resetAdminTrustedDevices(
+  actorName: string
+): Promise<number> {
+  const pool = await ensureLoginSecuritySchema();
+  const toRevoke = await pool.request().query(`
+    SELECT Id, UserId, Username, FullName, UserRole, DeviceCode, LanMac, ClientIP, DeviceInfo
+    FROM dbo.App_Login_Devices
+    WHERE UserId IN (SELECT ID FROM App_Users WHERE Role = N'Admin')
+      AND Status = 'TRUSTED'
+  `);
+
+  const rows = toRevoke.recordset;
+  if (rows.length > 0) {
+    await pool
+      .request()
+      .input("ActorName", sql.NVarChar(150), actorName)
+      .query(`
+        UPDATE dbo.App_Login_Devices
+        SET Status = 'REVOKED',
+            ReviewedBy = @ActorName,
+            ReviewedAt = GETDATE(),
+            ReviewNote = N'Mở khóa thiết bị Admin qua Telegram để đăng ký máy mới'
+        WHERE UserId IN (SELECT ID FROM App_Users WHERE Role = N'Admin')
+          AND Status = 'TRUSTED'
+      `);
+
+    for (const row of rows) {
+      await writeLoginDeviceLog(pool, {
+        actionType: "ADMIN_RESET_LOCK",
+        userId: Number(row.UserId),
+        username: row.Username,
+        fullName: row.FullName,
+        userRole: row.UserRole,
+        deviceCode: row.DeviceCode,
+        lanMac: row.LanMac,
+        clientIp: row.ClientIP,
+        deviceInfo: row.DeviceInfo,
+        actorName,
+        details: "Mở khóa thiết bị Admin qua Telegram để đăng ký máy mới",
+      });
+    }
+  }
+
+  trustedDeviceFastCache.clear();
+  return rows.length;
 }

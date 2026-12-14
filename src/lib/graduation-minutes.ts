@@ -7,6 +7,7 @@ import {
   isMotoGraduationClass,
   isTienThanhGraduationCenter,
 } from "@/lib/graduation-logic";
+import { ensureGraduationStudentColumns } from "@/lib/graduation-student-schema";
 import {
   convertImageBufferToJpg,
   extractBaseNasCourseCode,
@@ -266,6 +267,7 @@ export async function listEligibleStudentsForGraduationMinutes(): Promise<{
     getDbConnection("DP_SH_System"),
   ]);
 
+  await ensureGraduationStudentColumns(shPool);
   await ensureCompletedOtoSyncedToGraduationQueue(dpPool, shPool);
 
   const [gradRes, tcMapRes] = await Promise.all([
@@ -282,10 +284,10 @@ export async function listEligibleStudentsForGraduationMinutes(): Promise<{
         LTRIM(RTRIM(ISNULL(g.exam_date, ''))) AS exam_date,
         LTRIM(RTRIM(ISNULL(g.file_completion_date, ''))) AS file_completion_date,
         LTRIM(RTRIM(ISNULL(g.kq_final, N''))) AS kq_final,
-        ISNULL(hv.MaDK, N'') AS ma_dk,
-        ISNULL(hv.MaKhoa, N'') AS ma_khoa,
-        ISNULL(hv.TenKhoa, N'') AS ten_khoa,
-        ISNULL(hv.GiaoVien, N'') AS giao_vien
+        COALESCE(NULLIF(LTRIM(RTRIM(g.ma_dk)), N''), hv.MaDK, N'') AS ma_dk,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.ma_khoa)), N''), hv.MaKhoa, N'') AS ma_khoa,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.ten_khoa)), N''), hv.TenKhoa, N'') AS ten_khoa,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.nguoi_phu_trach)), N''), hv.GiaoVien, N'') AS giao_vien
       FROM DP_SH_System.dbo.graduation_students g
       OUTER APPLY (
         SELECT TOP 1
@@ -300,7 +302,13 @@ export async function listEligibleStudentsForGraduationMinutes(): Promise<{
           ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
           OR LTRIM(RTRIM(k.TenKhoa)) = LTRIM(RTRIM(h.MaKhoa))
         WHERE LTRIM(RTRIM(h.CCCD)) = LTRIM(RTRIM(g.cccd))
-        ORDER BY h.NgayNhap DESC, h.MaDK DESC
+           OR (NULLIF(LTRIM(RTRIM(g.ma_dk)), N'') IS NOT NULL AND LTRIM(RTRIM(h.MaDK)) = LTRIM(RTRIM(g.ma_dk)))
+        ORDER BY
+          CASE WHEN NULLIF(LTRIM(RTRIM(g.ma_dk)), N'') IS NOT NULL AND LTRIM(RTRIM(h.MaDK)) = LTRIM(RTRIM(g.ma_dk)) THEN 0 ELSE 1 END ASC,
+          CASE WHEN NULLIF(LTRIM(RTRIM(g.ma_khoa)), N'') IS NOT NULL AND LTRIM(RTRIM(ISNULL(k.MaKhoa, h.MaKhoa))) = LTRIM(RTRIM(g.ma_khoa)) THEN 0 ELSE 1 END ASC,
+          CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(k.Hang, ISNULL(h.HangDangKy, N''))))) NOT LIKE 'A%' THEN 0 ELSE 1 END ASC,
+          h.NgayNhap DESC,
+          h.MaDK DESC
       ) hv
       WHERE ISNULL(g.has_5_pdf_lt, 0) = 1
         AND ISNULL(g.has_file_dat, 0) = 1
@@ -394,7 +402,7 @@ export async function listEligibleStudentsForGraduationMinutes(): Promise<{
       photoSource = "MANUAL";
       photoUrl = `/api/graduation/minutes/photo?cccd=${encodeURIComponent(
         cccd
-      )}&maDk=${encodeURIComponent(fptMaDk)}`;
+      )}&maDk=${encodeURIComponent(fptMaDk)}&maKhoa=${encodeURIComponent(maKhoa)}`;
     } else {
       const cached = findCachedTrainingCardPhoto(
         [nasFolderCode, ...folderCandidates, "HINHHV_FALLBACK"],
@@ -407,7 +415,7 @@ export async function listEligibleStudentsForGraduationMinutes(): Promise<{
           cccd
         )}&maDk=${encodeURIComponent(cached.key)}&folder=${encodeURIComponent(
           cached.folder
-        )}`;
+        )}&maKhoa=${encodeURIComponent(maKhoa)}`;
       }
     }
 
@@ -537,6 +545,63 @@ export async function resolveStudentPortraitBuffer(params: {
     return fs.readFileSync(cached.filePath);
   }
 
+  // 3. Fallback tra trực tiếp trên NAS nếu chưa có cache cục bộ (ưu tiên theo Mã ĐK + thư mục Khóa)
+  if (keys.length > 0 && folders.length > 0) {
+    try {
+      const backupRoot =
+        ("/" + (process.env.NAS_BACKUP_DIR || "/Backup_Server_D").replace(/\\/g, "/"))
+          .replace(/\/+/g, "/")
+          .replace(/\/$/, "") || "/Backup_Server_D";
+      const anhCmBase = `${backupRoot}/GPLX_DATA/GPLX_ANH/CSDT/ANH_CM`;
+      const hinhHvDir = `${backupRoot}/INPUTBB - New/hinhhv`;
+      let downloadedJpg: Buffer | null = null;
+
+      await withPooledNasSftp(async (sftp) => {
+        for (const f of folders) {
+          if (f === "HINHHV_FALLBACK") continue;
+          const courseDir = `${anhCmBase}/${f}`;
+          if ((await sftp.exists(courseDir)) !== "d") continue;
+          const listing = await sftp.list(courseDir).catch(() => [] as any[]);
+          const stemMap = new Map<string, string>();
+          for (const entry of listing) {
+            if (entry.type !== "-" && entry.type !== "l") continue;
+            const ext = path.extname(entry.name).toLowerCase();
+            if (![".jp2", ".j2k", ".jpg", ".jpeg", ".png"].includes(ext)) continue;
+            const stemUp = entry.name.slice(0, -ext.length).trim().toUpperCase();
+            if (stemUp && !stemMap.has(stemUp)) stemMap.set(stemUp, entry.name);
+          }
+          for (const k of keys) {
+            const fileName = stemMap.get(k.toUpperCase());
+            if (!fileName) continue;
+            const dl = await sftp.get(`${courseDir}/${fileName}`);
+            const raw = Buffer.isBuffer(dl) ? dl : Buffer.from(dl as any);
+            downloadedJpg = await convertImageBufferToJpg(raw);
+            fs.writeFileSync(getCachedJpgPath(f, k), downloadedJpg);
+            return;
+          }
+        }
+        if ((await sftp.exists(hinhHvDir)) === "d") {
+          for (const k of keys) {
+            for (const ext of [".jpg", ".jpeg", ".png", ".jp2", ".JP2", ".JPG"]) {
+              const p = `${hinhHvDir}/${k}${ext}`;
+              if (await sftp.exists(p)) {
+                const dl = await sftp.get(p);
+                const raw = Buffer.isBuffer(dl) ? dl : Buffer.from(dl as any);
+                downloadedJpg = await convertImageBufferToJpg(raw);
+                fs.writeFileSync(getCachedJpgPath("HINHHV_FALLBACK", k), downloadedJpg);
+                return;
+              }
+            }
+          }
+        }
+      });
+
+      if (downloadedJpg) return downloadedJpg;
+    } catch {
+      // Ignore transient NAS lookup errors
+    }
+  }
+
   return null;
 }
 
@@ -587,6 +652,73 @@ export async function scanNasPortraitsForEligibleGraduationStudents(
       await prepareCourseTrainingCards({ maKhoa: mk });
     } catch (err) {
       console.warn(`[graduation-minutes] Scan NAS course ${mk} warning:`, err);
+    }
+  }
+
+  // Quét trực tiếp ANH_CM/<folderCandidate> cho các học viên có Mã ĐK nhưng XML chưa khớp qua prepareCourseTrainingCards
+  const afterPrepare = await listEligibleStudentsForGraduationMinutes();
+  const stillMissingByCourse = new Map<string, typeof afterPrepare.students>();
+  for (const st of afterPrepare.students) {
+    if (st.hasPhoto || (filterCourseCode && st.maKhoa !== filterCourseCode)) continue;
+    if (!st.maKhoa) continue;
+    const list = stillMissingByCourse.get(st.maKhoa) || [];
+    list.push(st);
+    stillMissingByCourse.set(st.maKhoa, list);
+  }
+
+  if (stillMissingByCourse.size > 0) {
+    try {
+      const backupRoot =
+        ("/" + (process.env.NAS_BACKUP_DIR || "/Backup_Server_D").replace(/\\/g, "/"))
+          .replace(/\/+/g, "/")
+          .replace(/\/$/, "") || "/Backup_Server_D";
+      const anhCmBase = `${backupRoot}/GPLX_DATA/GPLX_ANH/CSDT/ANH_CM`;
+
+      await withPooledNasSftp(async (sftp) => {
+        for (const [mk, groupStudents] of stillMissingByCourse.entries()) {
+          const folderCands = getNasFolderCandidates(mk);
+          for (const fc of folderCands) {
+            const remoteCourseDir = `${anhCmBase}/${fc}`;
+            if ((await sftp.exists(remoteCourseDir)) !== "d") continue;
+            const listing = await sftp.list(remoteCourseDir).catch(() => [] as any[]);
+            const stemMap = new Map<string, string>();
+            for (const entry of listing) {
+              if (entry.type !== "-" && entry.type !== "l") continue;
+              const ext = path.extname(entry.name).toLowerCase();
+              if (![".jp2", ".j2k", ".jpg", ".jpeg", ".png"].includes(ext)) continue;
+              const stemUp = entry.name.slice(0, -ext.length).trim().toUpperCase();
+              if (stemUp && !stemMap.has(stemUp)) stemMap.set(stemUp, entry.name);
+            }
+            if (stemMap.size === 0) continue;
+
+            const cacheFolder = extractBaseNasCourseCode(mk) || fc;
+            for (const st of groupStudents) {
+              const keys = [st.fptMaDk, st.maDk, st.cccd].filter(Boolean);
+              let hitFile = "";
+              let hitKey = "";
+              for (const k of keys) {
+                const match = stemMap.get(k.toUpperCase());
+                if (match) {
+                  hitFile = match;
+                  hitKey = k;
+                  break;
+                }
+              }
+              if (!hitFile || !hitKey) continue;
+              try {
+                const dl = await sftp.get(`${remoteCourseDir}/${hitFile}`);
+                const rawBuf = Buffer.isBuffer(dl) ? dl : Buffer.from(dl as any);
+                const jpgBuf = await convertImageBufferToJpg(rawBuf);
+                fs.writeFileSync(getCachedJpgPath(cacheFolder, hitKey), jpgBuf);
+              } catch {
+                // Ignore broken single file
+              }
+            }
+          }
+        }
+      });
+    } catch {
+      // Ignore direct ANH_CM scan error
     }
   }
 

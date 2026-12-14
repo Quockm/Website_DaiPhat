@@ -57,7 +57,7 @@ export default function ExamReminderClient({
 
   const [examType, setExamType] = useState<"SH" | "TN">("SH");
   const [templateId, setTemplateId] = useState(
-    config?.TemplateID_Exam_SH || "587059"
+    config?.TemplateID_Exam_SH || "591410"
   );
 
   const [form, setForm] = useState({
@@ -68,6 +68,7 @@ export default function ExamReminderClient({
     ngay_cap_gxn_iso: addDaysIso(todayIsoDate(), -3),
     ngay_thi_iso: defaultExamIso,
     gio_tap_trung: "06:30",
+    noi_dung_tn: "Lý thuyết & Thực hành",
     ten_san_thi: "Trung tâm SHLX Hóc Môn",
     dia_diem_thi: "1968/10 Lê Quang Đạo, Ấp 10, Hóc Môn, Hồ Chí Minh",
     dia_diem_hoc:
@@ -84,9 +85,9 @@ export default function ExamReminderClient({
 
   useEffect(() => {
     if (examType === "SH") {
-      setTemplateId(config?.TemplateID_Exam_SH || "587059");
-    } else if (config?.TemplateID_Exam_TN) {
-      setTemplateId(config.TemplateID_Exam_TN);
+      setTemplateId(config?.TemplateID_Exam_SH || "591410");
+    } else {
+      setTemplateId(config?.TemplateID_Exam_TN || "681200");
     }
   }, [examType, config]);
 
@@ -329,6 +330,12 @@ export default function ExamReminderClient({
       ngay_thi_sat_hach: ngayThiDmy,
       ngay_thi: ngayThiDmy,
       ky_sat_hach: ngayThiDmy,
+      gio_tap_trung: form.gio_tap_trung,
+      noi_dung_tn: (
+        s.noiDungSh ||
+        form.noi_dung_tn ||
+        "Lý thuyết & Thực hành"
+      ).slice(0, 30),
       thoi_gian_tap_trung: `${form.gio_tap_trung} ${ngayThiDmy}`.trim(),
       ten_san_thi: form.ten_san_thi,
       dia_diem_thi: form.dia_diem_thi,
@@ -676,20 +683,37 @@ export default function ExamReminderClient({
             </div>
           </div>
 
-          {/* Hàng 2: Sân thi, Địa điểm & Hẹn giờ gửi */}
+          {/* Hàng 2: Sân thi / Nội dung TN, Địa điểm & Hẹn giờ gửi */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div className="space-y-1 min-w-0">
-              <label className="text-xs font-medium text-slate-600 block truncate">
-                Tên sân thi
-              </label>
-              <input
-                value={form.ten_san_thi}
-                onChange={(e) =>
-                  setForm({ ...form, ten_san_thi: e.target.value })
-                }
-                className="w-full h-9 px-3 border border-slate-200 rounded-lg text-xs"
-              />
-            </div>
+            {examType === "TN" ? (
+              <div className="space-y-1 min-w-0">
+                <label className="text-xs font-medium text-slate-600 block truncate">
+                  Nội dung thi Tốt nghiệp
+                </label>
+                <input
+                  value={form.noi_dung_tn}
+                  maxLength={30}
+                  onChange={(e) =>
+                    setForm({ ...form, noi_dung_tn: e.target.value })
+                  }
+                  placeholder="Lý thuyết & Thực hành"
+                  className="w-full h-9 px-3 border border-slate-200 rounded-lg text-xs"
+                />
+              </div>
+            ) : (
+              <div className="space-y-1 min-w-0">
+                <label className="text-xs font-medium text-slate-600 block truncate">
+                  Tên sân thi
+                </label>
+                <input
+                  value={form.ten_san_thi}
+                  onChange={(e) =>
+                    setForm({ ...form, ten_san_thi: e.target.value })
+                  }
+                  className="w-full h-9 px-3 border border-slate-200 rounded-lg text-xs"
+                />
+              </div>
+            )}
 
             <div className="space-y-1 min-w-0">
               <label className="text-xs font-medium text-slate-600 block truncate">

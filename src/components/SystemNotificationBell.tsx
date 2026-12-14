@@ -21,6 +21,9 @@ import type {
   NotificationCategory,
   SystemNotificationItem,
 } from "@/lib/system-notifications";
+import type { UserNotificationFlags } from "@/lib/notification-prefs";
+
+type BellAllowedFlags = UserNotificationFlags & { isAdmin?: boolean };
 
 export interface PushSettingsPrefs {
   newCourse: boolean;
@@ -143,8 +146,10 @@ function renderCategoryIcon(
 
 export default function SystemNotificationBell({
   enabled,
+  initialAllowedFlags,
 }: {
   enabled: boolean;
+  initialAllowedFlags?: BellAllowedFlags;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -152,6 +157,9 @@ export default function SystemNotificationBell({
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"all" | "expired" | "expiring" | "pending" | "events">("all");
   const [prefs, setPrefs] = useState<PushSettingsPrefs>(DEFAULT_PREFS);
+  const [allowedFlags, setAllowedFlags] = useState<BellAllowedFlags | null>(
+    initialAllowedFlags || null
+  );
   const [rawPinned, setRawPinned] = useState<SystemNotificationItem[]>([]);
   const [rawEvents, setRawEvents] = useState<SystemNotificationItem[]>([]);
   const [markingEvents, setMarkingEvents] = useState(false);
@@ -159,6 +167,12 @@ export default function SystemNotificationBell({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const initializedRef = useRef(false);
   const lastEventIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (initialAllowedFlags) {
+      setAllowedFlags(initialAllowedFlags);
+    }
+  }, [initialAllowedFlags]);
 
   useEffect(() => {
     setPrefs(readPushPrefsFromStorage());
@@ -185,6 +199,9 @@ export default function SystemNotificationBell({
         : [];
       const latestId = Number(data.latestEventId || 0);
 
+      if (data.allowedFlags) {
+        setAllowedFlags(data.allowedFlags);
+      }
       setRawPinned(pList);
       setRawEvents(eList);
 
@@ -407,24 +424,81 @@ export default function SystemNotificationBell({
 
   if (!enabled) return null;
 
-  const visibleExpired = tab === "all" || tab === "expired" ? expiredItems : [];
-  const visibleExpiring = tab === "all" || tab === "expiring" ? expiringSoonItems : [];
-  const visiblePending = tab === "all" || tab === "pending" ? pendingItems : [];
-  const visibleEvents = tab === "all" || tab === "events" ? eventItems : [];
+  const showCar = allowedFlags ? allowedFlags.car : true;
+  const showTeacher = allowedFlags ? allowedFlags.teacher : true;
+  const showAnyExpiry = showCar || showTeacher;
+
+  const formatBreakdownText = (carCnt: number, teacherCnt: number) => {
+    if (showCar && showTeacher) return `Xe: ${carCnt} • GV: ${teacherCnt}`;
+    if (showCar) return `Xe: ${carCnt}`;
+    if (showTeacher) return `GV: ${teacherCnt}`;
+    return "";
+  };
+
+  const renderBreakdownJsx = (carCnt: number, teacherCnt: number) => {
+    if (showCar && showTeacher) {
+      return (
+        <>
+          Xe: <b>{carCnt}</b> • GV: <b>{teacherCnt}</b>
+        </>
+      );
+    }
+    if (showCar) {
+      return (
+        <>
+          Xe: <b>{carCnt}</b>
+        </>
+      );
+    }
+    if (showTeacher) {
+      return (
+        <>
+          GV: <b>{teacherCnt}</b>
+        </>
+      );
+    }
+    return null;
+  };
+
+  const effectiveTab =
+    !showAnyExpiry && (tab === "expired" || tab === "expiring") ? "all" : tab;
+
+  const visibleExpired =
+    showAnyExpiry && (effectiveTab === "all" || effectiveTab === "expired")
+      ? expiredItems
+      : [];
+  const visibleExpiring =
+    showAnyExpiry && (effectiveTab === "all" || effectiveTab === "expiring")
+      ? expiringSoonItems
+      : [];
+  const visiblePending =
+    effectiveTab === "all" || effectiveTab === "pending" ? pendingItems : [];
+  const visibleEvents =
+    effectiveTab === "all" || effectiveTab === "events" ? eventItems : [];
   const hasVisibleItems =
     visibleExpired.length > 0 ||
     visibleExpiring.length > 0 ||
     visiblePending.length > 0 ||
     visibleEvents.length > 0;
 
+  const emptyStateSubtitle = !showAnyExpiry
+    ? "Thông báo khóa học, lịch thi và cập nhật thuộc phạm vi tài khoản của bạn sẽ hiển thị tại đây."
+    : showCar && !showTeacher
+      ? "Cảnh báo hạn Phương tiện, Phí DAT và lịch kiểm tra xe sẽ tự động hiện tại đây."
+      : !showCar && showTeacher
+        ? "Cảnh báo hạn GPLX của Đội ngũ Giáo viên sẽ tự động hiện tại đây."
+        : "Mọi cảnh báo hạn Xe, Giáo viên, khóa mới và lịch thi sẽ tự động hiện tại đây.";
+
   const tooltipSummary = (() => {
     if (badgeCount === 0) return "Thông báo hệ thống";
     const parts: string[] = [];
     if (expiredCount > 0) {
-      parts.push(`Đã quá hạn: ${expiredCount} (Xe: ${expiredCarCount}, GV: ${expiredTeacherCount})`);
+      const b = formatBreakdownText(expiredCarCount, expiredTeacherCount);
+      parts.push(`Đã quá hạn: ${expiredCount}${b ? ` (${b})` : ""}`);
     }
     if (expiringSoonCount > 0) {
-      parts.push(`Sắp hết hạn: ${expiringSoonCount} (Xe: ${expiringCarCount}, GV: ${expiringTeacherCount})`);
+      const b = formatBreakdownText(expiringCarCount, expiringTeacherCount);
+      parts.push(`Sắp hết hạn: ${expiringSoonCount}${b ? ` (${b})` : ""}`);
     }
     if (pendingItems.length > 0) {
       parts.push(`Chờ duyệt/cấp quyền: ${pendingItems.length}`);
@@ -468,7 +542,11 @@ export default function SystemNotificationBell({
         {expiredCount > 0 && (
           <span
             className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 rounded-full bg-rose-600 text-white text-[10.5px] font-extrabold leading-none tabular-nums"
-            title={`Đã quá hạn: ${expiredCount} (Xe: ${expiredCarCount}, GV: ${expiredTeacherCount})`}
+            title={`Đã quá hạn: ${expiredCount}${
+              formatBreakdownText(expiredCarCount, expiredTeacherCount)
+                ? ` (${formatBreakdownText(expiredCarCount, expiredTeacherCount)})`
+                : ""
+            }`}
           >
             <span className="hidden md:inline font-semibold mr-1">Quá hạn</span>
             <span>{expiredCount > 99 ? "99+" : expiredCount}</span>
@@ -477,7 +555,11 @@ export default function SystemNotificationBell({
         {expiringSoonCount > 0 && (
           <span
             className="inline-flex items-center justify-center min-w-[20px] h-[18px] px-1.5 rounded-full bg-amber-500 text-white text-[10.5px] font-extrabold leading-none tabular-nums"
-            title={`Sắp hết hạn: ${expiringSoonCount} (Xe: ${expiringCarCount}, GV: ${expiringTeacherCount})`}
+            title={`Sắp hết hạn: ${expiringSoonCount}${
+              formatBreakdownText(expiringCarCount, expiringTeacherCount)
+                ? ` (${formatBreakdownText(expiringCarCount, expiringTeacherCount)})`
+                : ""
+            }`}
           >
             <span className="hidden md:inline font-semibold mr-1">Sắp hết hạn</span>
             <span>{expiringSoonCount > 99 ? "99+" : expiringSoonCount}</span>
@@ -495,7 +577,7 @@ export default function SystemNotificationBell({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] sm:w-[460px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] z-50 overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 w-[calc(100vw-1.5rem)] sm:w-[460px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] z-50 overflow-hidden">
           {/* Header */}
           <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
@@ -535,13 +617,13 @@ export default function SystemNotificationBell({
           </div>
 
           {/* Tóm tắt tách biệt 2 nhóm: Đã quá hạn & Sắp hết hạn */}
-          {(expiredCount > 0 || expiringSoonCount > 0) && (
+          {showAnyExpiry && (expiredCount > 0 || expiringSoonCount > 0) && (
             <div className="px-3 pt-2.5 pb-1 bg-slate-50 grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => setTab(tab === "expired" ? "all" : "expired")}
+                onClick={() => setTab(effectiveTab === "expired" ? "all" : "expired")}
                 className={`text-left px-3 py-2 rounded-xl border transition-all cursor-pointer ${
-                  tab === "expired"
+                  effectiveTab === "expired"
                     ? "bg-rose-600 text-white border-rose-600 shadow-xs"
                     : "bg-rose-50/80 border-rose-200/90 text-rose-900 hover:bg-rose-100/70"
                 }`}
@@ -557,18 +639,18 @@ export default function SystemNotificationBell({
                 </div>
                 <p
                   className={`text-[10.5px] mt-1 tabular-nums ${
-                    tab === "expired" ? "text-rose-100" : "text-rose-700/90"
+                    effectiveTab === "expired" ? "text-rose-100" : "text-rose-700/90"
                   }`}
                 >
-                  Xe: <b>{expiredCarCount}</b> • GV: <b>{expiredTeacherCount}</b>
+                  {renderBreakdownJsx(expiredCarCount, expiredTeacherCount)}
                 </p>
               </button>
 
               <button
                 type="button"
-                onClick={() => setTab(tab === "expiring" ? "all" : "expiring")}
+                onClick={() => setTab(effectiveTab === "expiring" ? "all" : "expiring")}
                 className={`text-left px-3 py-2 rounded-xl border transition-all cursor-pointer ${
-                  tab === "expiring"
+                  effectiveTab === "expiring"
                     ? "bg-amber-600 text-white border-amber-600 shadow-xs"
                     : "bg-amber-50/80 border-amber-200/90 text-amber-950 hover:bg-amber-100/70"
                 }`}
@@ -584,10 +666,10 @@ export default function SystemNotificationBell({
                 </div>
                 <p
                   className={`text-[10.5px] mt-1 tabular-nums ${
-                    tab === "expiring" ? "text-amber-100" : "text-amber-800/90"
+                    effectiveTab === "expiring" ? "text-amber-100" : "text-amber-800/90"
                   }`}
                 >
-                  Xe: <b>{expiringCarCount}</b> • GV: <b>{expiringTeacherCount}</b>
+                  {renderBreakdownJsx(expiringCarCount, expiringTeacherCount)}
                 </p>
               </button>
             </div>
@@ -599,43 +681,47 @@ export default function SystemNotificationBell({
               type="button"
               onClick={() => setTab("all")}
               className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer tabular-nums ${
-                tab === "all"
+                effectiveTab === "all"
                   ? "bg-slate-900 text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
               }`}
             >
               Tất cả ({pinnedItems.length + eventItems.length})
             </button>
-            <button
-              type="button"
-              onClick={() => setTab("expired")}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
-                tab === "expired"
-                  ? "bg-rose-600 text-white"
-                  : "bg-white border border-rose-200 text-rose-700 hover:bg-rose-50"
-              }`}
-            >
-              <ShieldAlert className="w-3 h-3" />
-              <span>Quá hạn ({expiredCount})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("expiring")}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
-                tab === "expiring"
-                  ? "bg-amber-600 text-white"
-                  : "bg-white border border-amber-200 text-amber-800 hover:bg-amber-50"
-              }`}
-            >
-              <Clock className="w-3 h-3" />
-              <span>Sắp hết hạn ({expiringSoonCount})</span>
-            </button>
+            {showAnyExpiry && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setTab("expired")}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
+                    effectiveTab === "expired"
+                      ? "bg-rose-600 text-white"
+                      : "bg-white border border-rose-200 text-rose-700 hover:bg-rose-50"
+                  }`}
+                >
+                  <ShieldAlert className="w-3 h-3" />
+                  <span>Quá hạn ({expiredCount})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("expiring")}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
+                    effectiveTab === "expiring"
+                      ? "bg-amber-600 text-white"
+                      : "bg-white border border-amber-200 text-amber-800 hover:bg-amber-50"
+                  }`}
+                >
+                  <Clock className="w-3 h-3" />
+                  <span>Sắp hết hạn ({expiringSoonCount})</span>
+                </button>
+              </>
+            )}
             {pendingItems.length > 0 && (
               <button
                 type="button"
                 onClick={() => setTab("pending")}
                 className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer inline-flex items-center gap-1 tabular-nums ${
-                  tab === "pending"
+                  effectiveTab === "pending"
                     ? "bg-sky-600 text-white"
                     : "bg-white border border-sky-200 text-sky-700 hover:bg-sky-50"
                 }`}
@@ -648,7 +734,7 @@ export default function SystemNotificationBell({
               type="button"
               onClick={() => setTab("events")}
               className={`px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer tabular-nums ${
-                tab === "events"
+                effectiveTab === "events"
                   ? "bg-indigo-600 text-white"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
               }`}
@@ -668,7 +754,7 @@ export default function SystemNotificationBell({
                   Hệ thống chưa có cảnh báo mới
                 </p>
                 <p className="text-xs text-slate-400">
-                  Mọi cảnh báo hạn Xe, Giáo viên, khóa mới và lịch thi sẽ tự động hiện tại đây.
+                  {emptyStateSubtitle}
                 </p>
               </div>
             ) : !hasVisibleItems ? (
@@ -691,7 +777,7 @@ export default function SystemNotificationBell({
                         Đã quá hạn — Cần gia hạn / cập nhật ngay
                       </span>
                       <span className="tabular-nums">
-                        Xe: {expiredCarCount} • GV: {expiredTeacherCount}
+                        {formatBreakdownText(expiredCarCount, expiredTeacherCount)}
                       </span>
                     </div>
 
@@ -730,7 +816,7 @@ export default function SystemNotificationBell({
                         Sắp hết hạn — Chuẩn bị gia hạn
                       </span>
                       <span className="tabular-nums">
-                        Xe: {expiringCarCount} • GV: {expiringTeacherCount}
+                        {formatBreakdownText(expiringCarCount, expiringTeacherCount)}
                       </span>
                     </div>
 

@@ -15,6 +15,7 @@ import {
   checkInYardCarByQr,
   checkOutYardCarByQr,
   YardCarScanState,
+  YardCheckoutSummary,
 } from "@/actions/yard-practice/yard-checkin.actions";
 import {
   formatMinutesHumanVN,
@@ -51,27 +52,16 @@ export default function YardCarQrActionPopup({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [scanState, setScanState] = useState<YardCarScanState | null>(null);
 
-  // Form chọn Giáo viên / Đầu mối khi Quét Lần 1 (Check-in bắt đầu giờ tập)
+  // Form chọn Giáo viên / Đầu mối khi Quét Lần 1 (Check-in bắt đầu giờ tập - không chọn giờ)
   const [registrantType, setRegistrantType] = useState<"teacher" | "agent">(
     "teacher"
   );
   const [selectedPersonKey, setSelectedPersonKey] = useState("");
   const [useCustomName, setUseCustomName] = useState(false);
   const [customName, setCustomName] = useState("");
-  const [expectedHours, setExpectedHours] = useState(1);
-  const [useMatchingReservation, setUseMatchingReservation] = useState(false);
-  const [note, setNote] = useState("");
 
-  // Kết quả khi Quét Lần 2 (Tự động Check-out kết thúc giờ tập)
-  const [checkoutSummary, setCheckoutSummary] = useState<{
-    registrantName: string;
-    checkInHM: string;
-    checkOutHM: string;
-    actualMinutes: number;
-    billedHours: number;
-    gridStartHour: number;
-    gridEndHour: number;
-  } | null>(null);
+  // Kết quả khi Quét Lần 2 (Tự động Check-out kết thúc giờ tập & tính tiền)
+  const [checkoutSummary, setCheckoutSummary] = useState<YardCheckoutSummary | null>(null);
   const [justCheckedInGuard, setJustCheckedInGuard] = useState(false);
 
   const handledScanKeyRef = useRef<string>("");
@@ -94,7 +84,6 @@ export default function YardCarQrActionPopup({
       setErrorMsg(null);
       setCheckoutSummary(null);
       setJustCheckedInGuard(false);
-      setNote("");
 
       const res = await getYardCarScanState(qrCode);
       if (!res.success || !res.data) {
@@ -133,24 +122,25 @@ export default function YardCarQrActionPopup({
         const carLabel = st.car.so_xe
           ? `Xe số ${st.car.so_xe} (${st.car.bien_so})`
           : st.car.bien_so;
+        const feeText = outRes.summary
+          ? ` • Thành tiền: ${Math.round(outRes.summary.totalAmount).toLocaleString("vi-VN")} đ`
+          : "";
         onCompleted({
           kind: "out",
           message: `✅ Đã Check-out ${carLabel} — GV: ${
             outRes.summary?.registrantName || st.activeSession.registrant_name
           } (${outRes.summary?.checkInHM || ""} → ${
             outRes.summary?.checkOutHM || ""
-          })`,
+          })${feeText}`,
         });
         setLoading(false);
         return;
       }
 
-      // TRƯỜNG HỢP QUÉT LẦN 1: Xe ĐANG RẢNH -> Chuẩn bị Popup Chọn Giáo viên để Check-in giờ tập
+      // TRƯỜNG HỢP QUÉT LẦN 1: Xe ĐANG RẢNH -> Chuẩn bị Popup Chỉ nhập Tên GV để Check-in
       setRegistrantType("teacher");
-      setExpectedHours(1);
 
       if (st.matchingReservation) {
-        setUseMatchingReservation(true);
         const matchTeacher = st.teachers.find(
           (t) =>
             t.name.trim().toLowerCase() ===
@@ -164,7 +154,6 @@ export default function YardCarQrActionPopup({
           setCustomName(st.matchingReservation.registrant_name);
         }
       } else {
-        setUseMatchingReservation(false);
         setUseCustomName(false);
         setSelectedPersonKey("");
         setCustomName("");
@@ -199,9 +188,7 @@ export default function YardCarQrActionPopup({
     let regName = "";
     let regId = -1;
 
-    if (useMatchingReservation && scanState.matchingReservation) {
-      regName = scanState.matchingReservation.registrant_name;
-    } else if (useCustomName) {
+    if (useCustomName) {
       regName = customName.trim().replace(/\s+/g, " ");
       if (!regName) {
         alert("Vui lòng nhập họ tên Giáo viên!");
@@ -231,18 +218,20 @@ export default function YardCarQrActionPopup({
       }
     }
 
+    const matchingSameTeacher =
+      scanState.matchingReservation &&
+      scanState.matchingReservation.registrant_name.trim().toLowerCase() ===
+        regName.trim().toLowerCase()
+        ? scanState.matchingReservation.id
+        : null;
+
     setSubmitting(true);
     const res = await checkInYardCarByQr({
       qrCode: scanState.car.qr_code,
       registrantName: regName,
       registrantId: regId,
       registrantType,
-      expectedDurationHours: expectedHours,
-      reservationId:
-        useMatchingReservation && scanState.matchingReservation
-          ? scanState.matchingReservation.id
-          : null,
-      note,
+      reservationId: matchingSameTeacher,
     });
     setSubmitting(false);
 
@@ -281,7 +270,11 @@ export default function YardCarQrActionPopup({
     }
     onCompleted({
       kind: "out",
-      message: `✅ Đã Check-out xe ${scanState.car.bien_so}!`,
+      message: `✅ Đã Check-out xe ${scanState.car.bien_so}${
+        outRes.summary
+          ? ` — Thành tiền: ${Math.round(outRes.summary.totalAmount).toLocaleString("vi-VN")} đ`
+          : ""
+      }!`,
     });
   };
 
@@ -296,8 +289,8 @@ export default function YardCarQrActionPopup({
                 <Car className="w-5 h-5 text-emerald-400 shrink-0" />
                 {scanState
                   ? scanState.car.so_xe
-                    ? `XE SỐ ${scanState.car.so_xe} · ${scanState.car.bien_so}`
-                    : `XE ${scanState.car.bien_so}`
+                    ? `XE SỐ ${scanState.car.so_xe} · ${scanState.car.bien_so}${scanState.car.ten_xe ? ` · ${scanState.car.ten_xe}` : ""}`
+                    : `XE ${scanState.car.bien_so}${scanState.car.ten_xe ? ` · ${scanState.car.ten_xe}` : ""}`
                   : "Quét QR Xe Tập Sân"}
               </span>
               {scanState && (
@@ -371,8 +364,14 @@ export default function YardCarQrActionPopup({
                   <div className="flex justify-between pt-1 border-t border-slate-100">
                     <span className="text-slate-500">Giờ quy đổi tính tiền:</span>
                     <b className="text-indigo-700 text-sm">
-                      {checkoutSummary.billedHours} giờ ({checkoutSummary.gridStartHour}
-                      h-{checkoutSummary.gridEndHour}h)
+                      {checkoutSummary.billedHours} giờ ×{" "}
+                      {Math.round(checkoutSummary.unitPricePerHour).toLocaleString("vi-VN")} đ/h
+                    </b>
+                  </div>
+                  <div className="flex justify-between items-center pt-1.5 border-t border-emerald-200">
+                    <span className="text-emerald-800 font-extrabold">TỔNG TIỀN TẬP:</span>
+                    <b className="text-emerald-700 text-base font-black tabular-nums">
+                      {Math.round(checkoutSummary.totalAmount).toLocaleString("vi-VN")} VNĐ
                     </b>
                   </div>
                 </div>
@@ -446,144 +445,96 @@ export default function YardCarQrActionPopup({
                 </div>
               ) : (
                 <>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-600">
+                      Đơn giá hạng {scanState.car.hang_xe}:
+                    </span>
+                    <b className="text-indigo-700 font-extrabold">
+                      {Math.round(scanState.unitPricePerHour).toLocaleString("vi-VN")} đ / giờ
+                    </b>
+                  </div>
+
                   {scanState.matchingReservation && (
-                    <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-xs space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold text-indigo-950">
-                          📅 Có lịch đặt trước: {scanState.matchingReservation.registrant_name}
+                    <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs text-indigo-900 font-semibold">
+                      📅 Gợi ý lịch đặt: <b>{scanState.matchingReservation.registrant_name}</b> (
+                      {scanState.matchingReservation.start_hour}:00–
+                      {scanState.matchingReservation.start_hour +
+                        scanState.matchingReservation.duration_hours}
+                      :00)
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-extrabold text-slate-800 uppercase">
+                          Chọn người nhận xe Check-in:
                         </span>
-                        <span className="font-mono font-bold text-indigo-700">
-                          {scanState.matchingReservation.start_hour}:00–
-                          {scanState.matchingReservation.start_hour +
-                            scanState.matchingReservation.duration_hours}
-                          :00
-                        </span>
-                      </div>
-                      <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-indigo-800">
-                        <input
-                          type="checkbox"
-                          checked={useMatchingReservation}
-                          onChange={(e) =>
-                            setUseMatchingReservation(e.target.checked)
-                          }
-                          className="rounded border-indigo-300 text-indigo-600"
-                        />
-                        Check-in vào đúng ca đặt trước này
-                      </label>
-                    </div>
-                  )}
-
-                  {!useMatchingReservation && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-extrabold text-slate-800 uppercase">
-                            Chọn người nhận xe Check-in:
-                          </span>
-                          {allowAgents && agents.length > 0 && !useCustomName && (
-                            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRegistrantType("teacher");
-                                  setSelectedPersonKey("");
-                                }}
-                                className={`px-2 py-0.5 rounded-md cursor-pointer ${
-                                  registrantType === "teacher"
-                                    ? "bg-white text-indigo-700 shadow-2xs"
-                                    : "text-slate-500"
-                                }`}
-                              >
-                                Giáo viên
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRegistrantType("agent");
-                                  setSelectedPersonKey("");
-                                }}
-                                className={`px-2 py-0.5 rounded-md cursor-pointer ${
-                                  registrantType === "agent"
-                                    ? "bg-white text-indigo-700 shadow-2xs"
-                                    : "text-slate-500"
-                                }`}
-                              >
-                                Đầu mối
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setUseCustomName((v) => !v)}
-                          className="text-xs font-semibold text-indigo-600 underline cursor-pointer"
-                        >
-                          {useCustomName ? "Chọn từ danh sách" : "Tự nhập tên"}
-                        </button>
+                        {allowAgents && agents.length > 0 && !useCustomName && (
+                          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRegistrantType("teacher");
+                                setSelectedPersonKey("");
+                              }}
+                              className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                                registrantType === "teacher"
+                                  ? "bg-white text-indigo-700 shadow-2xs"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              Giáo viên
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRegistrantType("agent");
+                                setSelectedPersonKey("");
+                              }}
+                              className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                                registrantType === "agent"
+                                  ? "bg-white text-indigo-700 shadow-2xs"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              Đầu mối
+                            </button>
+                          </div>
+                        )}
                       </div>
 
-                      {useCustomName ? (
-                        <input
-                          type="text"
-                          value={customName}
-                          onChange={(e) => setCustomName(e.target.value)}
-                          placeholder="Nhập họ tên Giáo viên..."
-                          autoFocus
-                          className="w-full h-10 px-3.5 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-600"
-                        />
-                      ) : (
-                        <SearchableSelect
-                          options={personOptions}
-                          value={selectedPersonKey}
-                          onChange={setSelectedPersonKey}
-                          placeholder={
-                            registrantType === "agent"
-                              ? "-- Bấm chọn Đầu mối --"
-                              : "-- Bấm chọn Giáo viên bắt đầu tập --"
-                          }
-                          searchPlaceholder="Gõ tên hoặc số điện thoại..."
-                        />
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setUseCustomName((v) => !v)}
+                        className="text-xs font-semibold text-indigo-600 underline cursor-pointer"
+                      >
+                        {useCustomName ? "Chọn từ danh sách" : "Tự nhập tên"}
+                      </button>
                     </div>
-                  )}
 
-                  {!useMatchingReservation && (
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-slate-600 block">
-                        Thời lượng tạm giữ ô lịch (lúc Check-out sẽ tự chốt theo
-                        phút thực tế):
-                      </label>
-                      <div className="grid grid-cols-4 gap-2">
-                        {[1, 2, 3, 4].map((h) => (
-                          <button
-                            key={h}
-                            type="button"
-                            onClick={() => setExpectedHours(h)}
-                            className={`h-9 rounded-xl border text-xs font-extrabold transition-all cursor-pointer ${
-                              expectedHours === h
-                                ? "bg-indigo-600 border-indigo-600 text-white shadow-2xs"
-                                : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                            }`}
-                          >
-                            {h} giờ
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-600 block">
-                      Ghi chú (tùy chọn):
-                    </label>
-                    <input
-                      type="text"
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="Ghi chú thêm nếu cần..."
-                      className="w-full h-9 px-3 border border-slate-200 rounded-xl text-xs"
-                    />
+                    {useCustomName ? (
+                      <input
+                        type="text"
+                        value={customName}
+                        onChange={(e) => setCustomName(e.target.value)}
+                        placeholder="Nhập họ tên Giáo viên..."
+                        autoFocus
+                        className="w-full h-10 px-3.5 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-600"
+                      />
+                    ) : (
+                      <SearchableSelect
+                        options={personOptions}
+                        value={selectedPersonKey}
+                        onChange={setSelectedPersonKey}
+                        placeholder={
+                          registrantType === "agent"
+                            ? "-- Bấm chọn Đầu mối --"
+                            : "-- Bấm chọn Giáo viên bắt đầu tập --"
+                        }
+                        searchPlaceholder="Gõ tên hoặc số điện thoại..."
+                      />
+                    )}
                   </div>
 
                   <div className="pt-1 flex items-center gap-2">
@@ -605,7 +556,7 @@ export default function YardCarQrActionPopup({
                       ) : (
                         <Play className="w-4 h-4 fill-current" />
                       )}
-                      <span>BẮT ĐẦU TẬP (CHECK-IN {scanState.nowHM})</span>
+                      <span>BẮT ĐẦU CHECK-IN ({scanState.nowHM})</span>
                     </button>
                   </div>
                 </>

@@ -363,6 +363,7 @@ export async function GET(req: NextRequest) {
       "dao_tao_khoa",
       "dao_tao",
       "so_sach",
+      "tuyen_sinh",
     ]);
     actorName = user?.fullName || "";
   } catch (err: any) {
@@ -411,6 +412,7 @@ export async function POST(req: NextRequest) {
       "dao_tao_khoa",
       "dao_tao",
       "so_sach",
+      "tuyen_sinh",
     ]);
     actorName = user?.fullName || "";
   } catch (err: any) {

@@ -6,12 +6,11 @@ import { getDbConnection } from '@/lib/db';
 import { requireModulePermission } from '@/lib/auth';
 import { toDmyDash } from '@/lib/date-utils';
 
-export async function getConfigRates() {
+export async function getConfigRates(_trungTam?: string) {
   try {
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const result = await pool.request().query("SELECT Hang, SoHocVienTrenXe FROM App_CauHinh_Khoa");
-    // pool.close(); // Managed by db.ts
-    
+
     const rates: Record<string, number> = {};
     for (const row of result.recordset) {
       rates[row.Hang] = row.SoHocVienTrenXe;
@@ -726,6 +725,8 @@ export async function getCurrentCapacity(trungTam: string = 'Đại Phát', hang
       condition = "LTRIM(RTRIM(ISNULL(a.Hang, N''))) = 'A'";
     } else if (hang === 'MOTO') {
       condition = "LTRIM(RTRIM(ISNULL(a.Hang, N''))) IN ('A1', 'A', 'A2')";
+    } else if (hang === 'D2') {
+      condition = "LTRIM(RTRIM(ISNULL(a.Hang, N''))) = 'D2'";
     }
 
     const result = await pool.request()

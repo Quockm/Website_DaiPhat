@@ -5,6 +5,15 @@ import sql from "mssql";
 import { getDbConnection } from "@/lib/db";
 import { getSession, requireRoles } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import {
+  createEmptyStagesRecord,
+  type CourseScheduleMeta,
+  type JourneyCampaignType,
+  type JourneyCellState,
+  type JourneyStageConfig,
+  type JourneyStageNumber,
+  type JourneyStudentRow,
+} from "@/lib/zalo-journey-types";
 
 const MASKED_ZALO_SECRET = "••••••••••••";
 
@@ -49,6 +58,8 @@ async function ensureZaloSchema(pool: sql.ConnectionPool) {
       ALTER TABLE ZaloZNS_Config ADD TemplateID_Exam_SH NVARCHAR(50) NULL;
     IF COL_LENGTH('ZaloZNS_Config', 'TemplateID_Exam_TN') IS NULL
       ALTER TABLE ZaloZNS_Config ADD TemplateID_Exam_TN NVARCHAR(50) NULL;
+    IF COL_LENGTH('ZaloZNS_Config', 'TemplateID_SaHinh') IS NULL
+      ALTER TABLE ZaloZNS_Config ADD TemplateID_SaHinh NVARCHAR(50) NULL;
 
     IF COL_LENGTH('ZaloZNS_Queue', 'TemplateID') IS NULL
       ALTER TABLE ZaloZNS_Queue ADD TemplateID NVARCHAR(50) NULL;
@@ -60,6 +71,8 @@ async function ensureZaloSchema(pool: sql.ConnectionPool) {
       ALTER TABLE ZaloZNS_Queue ADD PayloadJson NVARCHAR(MAX) NULL;
     IF COL_LENGTH('ZaloZNS_Queue', 'ErrorDetail') IS NULL
       ALTER TABLE ZaloZNS_Queue ADD ErrorDetail NVARCHAR(MAX) NULL;
+    IF COL_LENGTH('ZaloZNS_Queue', 'JourneyKey') IS NULL
+      ALTER TABLE ZaloZNS_Queue ADD JourneyKey NVARCHAR(100) NULL;
 
     IF COL_LENGTH('ZaloZNS_History', 'PayloadJson') IS NULL
       ALTER TABLE ZaloZNS_History ADD PayloadJson NVARCHAR(MAX) NULL;
@@ -74,13 +87,34 @@ async function ensureZaloSchema(pool: sql.ConnectionPool) {
         CreatedAt DATETIME NOT NULL DEFAULT GETDATE()
       );
     END
+
+    IF OBJECT_ID('dbo.ZaloZNS_CourseJourney', 'U') IS NULL
+    BEGIN
+      CREATE TABLE dbo.ZaloZNS_CourseJourney (
+        ID INT IDENTITY(1,1) PRIMARY KEY,
+        CourseKey NVARCHAR(100) NOT NULL UNIQUE,
+        CourseName NVARCHAR(255) NOT NULL,
+        Hang NVARCHAR(50) NULL,
+        PresetType NVARCHAR(30) NULL,
+        StagesConfigJson NVARCHAR(MAX) NOT NULL,
+        ManualBC1Verified BIT NOT NULL DEFAULT 0,
+        ManualCardsVerified BIT NOT NULL DEFAULT 0,
+        UpdatedBy NVARCHAR(150) NULL,
+        UpdatedAt DATETIME NOT NULL DEFAULT GETDATE()
+      );
+    END
   `);
 
-  // Gán giá trị mặc định cho mẫu Trúng tuyển (631653) và Nhắc thi SH (587059) nếu đang trống
+  // Gán giá trị mặc định cho các mẫu ZNS chuẩn của Đại Phát nếu đang trống (và nâng cấp 587059 -> 591410)
   await pool.request().query(`
     UPDATE ZaloZNS_Config
     SET TemplateID_Admission = CASE WHEN ISNULL(LTRIM(RTRIM(TemplateID_Admission)), N'') = N'' THEN N'631653' ELSE TemplateID_Admission END,
-        TemplateID_Exam_SH = CASE WHEN ISNULL(LTRIM(RTRIM(TemplateID_Exam_SH)), N'') = N'' THEN N'587059' ELSE TemplateID_Exam_SH END
+        TemplateID_Oto = CASE WHEN ISNULL(LTRIM(RTRIM(TemplateID_Oto)), N'') = N'' THEN N'592002' ELSE TemplateID_Oto END,
+        TemplateID_Oto_Stage2 = CASE WHEN ISNULL(LTRIM(RTRIM(TemplateID_Oto_Stage2)), N'') = N'' THEN N'591528' ELSE TemplateID_Oto_Stage2 END,
+        TemplateID_SaHinh = CASE WHEN ISNULL(LTRIM(RTRIM(TemplateID_SaHinh)), N'') = N'' THEN N'681215' ELSE TemplateID_SaHinh END,
+        TemplateID_Exam_TN = CASE WHEN ISNULL(LTRIM(RTRIM(TemplateID_Exam_TN)), N'') = N'' THEN N'681200' ELSE TemplateID_Exam_TN END,
+        TemplateID_Exam_SH = CASE WHEN ISNULL(LTRIM(RTRIM(TemplateID_Exam_SH)), N'') IN (N'', N'587059') THEN N'591410' ELSE TemplateID_Exam_SH END,
+        TemplateID_Moto = CASE WHEN ISNULL(LTRIM(RTRIM(TemplateID_Moto)), N'') = N'' THEN N'591410' ELSE TemplateID_Moto END
   `);
 }
 
@@ -168,6 +202,11 @@ function resolveAliasValue(rawMap: Record<string, any>, paramName: string): any 
     ma_ho_so: ["ma_dk", "cccd"],
     so_bao_danh: ["sbd"],
     sbd: ["so_bao_danh"],
+    tu_ngay: ["ngay_bat_dau", "ngay_khai_giang"],
+    den_ngay: ["ngay_ket_thuc", "ngay_be_giang"],
+    ngay_thi: ["ngay_thi_sat_hach", "ky_sat_hach"],
+    gio_tap_trung: ["thoi_gian_tap_trung"],
+    noi_dung_tn: ["noi_dung_sh", "noi_dung"],
   };
 
   const candidates = aliasGroups[paramName] || [];
@@ -305,12 +344,13 @@ async function getRawZaloConfigInternal() {
       SecretKey: sanitizeAsciiToken(row.SecretKey),
       AccessToken: sanitizeAsciiToken(row.AccessToken),
       RefreshToken: sanitizeAsciiToken(row.RefreshToken),
-      TemplateID_Moto: String(row.TemplateID_Moto || ""),
-      TemplateID_Oto: String(row.TemplateID_Oto || ""),
-      TemplateID_Oto_Stage2: String(row.TemplateID_Oto_Stage2 || ""),
+      TemplateID_Moto: String(row.TemplateID_Moto || "591410"),
+      TemplateID_Oto: String(row.TemplateID_Oto || "592002"),
+      TemplateID_Oto_Stage2: String(row.TemplateID_Oto_Stage2 || "591528"),
+      TemplateID_SaHinh: String(row.TemplateID_SaHinh || "681215"),
       TemplateID_Admission: String(row.TemplateID_Admission || "631653"),
-      TemplateID_Exam_SH: String(row.TemplateID_Exam_SH || "587059"),
-      TemplateID_Exam_TN: String(row.TemplateID_Exam_TN || ""),
+      TemplateID_Exam_SH: String(row.TemplateID_Exam_SH || "591410"),
+      TemplateID_Exam_TN: String(row.TemplateID_Exam_TN || "681200"),
       OAuthRedirectUri: String(row.OAuthRedirectUri || ""),
       TokenExpiresAt: row.TokenExpiresAt || null,
       LastRefresh: row.LastRefresh || null,
@@ -349,6 +389,7 @@ export async function updateZaloConfig(data: {
   TemplateID_Moto: string;
   TemplateID_Oto: string;
   TemplateID_Oto_Stage2: string;
+  TemplateID_SaHinh?: string;
   TemplateID_Admission?: string;
   TemplateID_Exam_SH?: string;
   TemplateID_Exam_TN?: string;
@@ -369,12 +410,13 @@ export async function updateZaloConfig(data: {
     const secretKey = keepSecret ? "" : sanitizeAsciiToken(rawSecretKey);
     const accessToken = keepAccess ? "" : sanitizeAsciiToken(rawAccessToken);
     const refreshToken = keepRefresh ? "" : sanitizeAsciiToken(rawRefreshToken);
-    const tplMoto = (data.TemplateID_Moto || "").trim();
-    const tplOto = (data.TemplateID_Oto || "").trim();
-    const tplOto2 = (data.TemplateID_Oto_Stage2 || "").trim();
+    const tplMoto = (data.TemplateID_Moto || "591410").trim();
+    const tplOto = (data.TemplateID_Oto || "592002").trim();
+    const tplOto2 = (data.TemplateID_Oto_Stage2 || "591528").trim();
+    const tplSaHinh = (data.TemplateID_SaHinh ?? "681215").trim();
     const tplAdm = (data.TemplateID_Admission ?? "631653").trim();
-    const tplExamSh = (data.TemplateID_Exam_SH ?? "587059").trim();
-    const tplExamTn = (data.TemplateID_Exam_TN ?? "").trim();
+    const tplExamSh = (data.TemplateID_Exam_SH ?? "591410").trim();
+    const tplExamTn = (data.TemplateID_Exam_TN ?? "681200").trim();
     const redirectUri = (data.OAuthRedirectUri || "").trim();
 
     const existingRes = await pool
@@ -391,14 +433,15 @@ export async function updateZaloConfig(data: {
         .input("TemplateID_Moto", sql.NVarChar(50), tplMoto)
         .input("TemplateID_Oto", sql.NVarChar(50), tplOto)
         .input("TemplateID_Oto_Stage2", sql.NVarChar(255), tplOto2)
+        .input("TemplateID_SaHinh", sql.NVarChar(50), tplSaHinh)
         .input("TemplateID_Admission", sql.NVarChar(50), tplAdm)
         .input("TemplateID_Exam_SH", sql.NVarChar(50), tplExamSh)
         .input("TemplateID_Exam_TN", sql.NVarChar(50), tplExamTn)
         .input("OAuthRedirectUri", sql.NVarChar(500), redirectUri || null)
         .query(`
           INSERT INTO ZaloZNS_Config
-          (AppID, SecretKey, AccessToken, RefreshToken, TemplateID_Moto, TemplateID_Oto, TemplateID_Oto_Stage2, TemplateID_Admission, TemplateID_Exam_SH, TemplateID_Exam_TN, OAuthRedirectUri)
-          VALUES (@AppID, @SecretKey, @AccessToken, @RefreshToken, @TemplateID_Moto, @TemplateID_Oto, @TemplateID_Oto_Stage2, @TemplateID_Admission, @TemplateID_Exam_SH, @TemplateID_Exam_TN, @OAuthRedirectUri)
+          (AppID, SecretKey, AccessToken, RefreshToken, TemplateID_Moto, TemplateID_Oto, TemplateID_Oto_Stage2, TemplateID_SaHinh, TemplateID_Admission, TemplateID_Exam_SH, TemplateID_Exam_TN, OAuthRedirectUri)
+          VALUES (@AppID, @SecretKey, @AccessToken, @RefreshToken, @TemplateID_Moto, @TemplateID_Oto, @TemplateID_Oto_Stage2, @TemplateID_SaHinh, @TemplateID_Admission, @TemplateID_Exam_SH, @TemplateID_Exam_TN, @OAuthRedirectUri)
         `);
     } else {
       await pool
@@ -414,6 +457,7 @@ export async function updateZaloConfig(data: {
         .input("TemplateID_Moto", sql.NVarChar(50), tplMoto)
         .input("TemplateID_Oto", sql.NVarChar(50), tplOto)
         .input("TemplateID_Oto_Stage2", sql.NVarChar(255), tplOto2)
+        .input("TemplateID_SaHinh", sql.NVarChar(50), tplSaHinh)
         .input("TemplateID_Admission", sql.NVarChar(50), tplAdm)
         .input("TemplateID_Exam_SH", sql.NVarChar(50), tplExamSh)
         .input("TemplateID_Exam_TN", sql.NVarChar(50), tplExamTn)
@@ -427,6 +471,7 @@ export async function updateZaloConfig(data: {
               TemplateID_Moto = @TemplateID_Moto,
               TemplateID_Oto = @TemplateID_Oto,
               TemplateID_Oto_Stage2 = @TemplateID_Oto_Stage2,
+              TemplateID_SaHinh = @TemplateID_SaHinh,
               TemplateID_Admission = @TemplateID_Admission,
               TemplateID_Exam_SH = @TemplateID_Exam_SH,
               TemplateID_Exam_TN = @TemplateID_Exam_TN,
@@ -436,6 +481,8 @@ export async function updateZaloConfig(data: {
     }
 
     revalidatePath("/zalo-oa/config");
+    revalidatePath("/zalo-oa/sa-hinh");
+    revalidatePath("/zalo-oa/exam-reminder");
     return { success: true };
   } catch (err: any) {
     console.error("Error updating Zalo config:", err);
@@ -1290,10 +1337,11 @@ export async function resendFailedHistoryItem(
     if (!tplId) {
       if (cType === "MOTO") tplId = cfg?.TemplateID_Moto || "591410";
       else if (cType === "OTO_GD2") tplId = cfg?.TemplateID_Oto_Stage2 || "591528";
+      else if (cType === "HOC_SA_HINH") tplId = cfg?.TemplateID_SaHinh || "681215";
       else if (cType === "TUYEN_SINH") tplId = cfg?.TemplateID_Admission || "631653";
-      else if (cType === "NHAC_THI_SH") tplId = cfg?.TemplateID_Exam_SH || "587059";
+      else if (cType === "NHAC_THI_SH") tplId = cfg?.TemplateID_Exam_SH || "591410";
       else if (cType === "NHAC_THI_TN")
-        tplId = cfg?.TemplateID_Exam_TN || cfg?.TemplateID_Exam_SH || "587059";
+        tplId = cfg?.TemplateID_Exam_TN || "681200";
       else tplId = cfg?.TemplateID_Oto || "592002";
     }
 
@@ -1536,12 +1584,12 @@ export async function getZaloQueue(campaignFilter?: string) {
     await ensureZaloSchema(pool);
     const req = pool.request();
 
-    let whereClause = "";
+    const conditions: string[] = ["ISNULL(q.Status, 'Pending') <> 'Skipped'"];
     if (campaignFilter && campaignFilter !== "ALL") {
       req.input("CampaignFilter", sql.NVarChar(50), campaignFilter);
-      whereClause =
-        "WHERE ISNULL(q.CampaignType, N'OTO_GD2') = @CampaignFilter";
+      conditions.push("ISNULL(q.CampaignType, N'OTO_GD2') = @CampaignFilter");
     }
+    const whereClause = `WHERE ${conditions.join(" AND ")}`;
 
     const result = await req.query(`
       SELECT
@@ -1960,6 +2008,699 @@ export async function sendZaloQueueItemNow(queueId: number) {
     revalidatePath("/zalo-oa/history");
     return res;
   } catch (err: any) {
+    return { success: false, error: err.message };
+  }
+}
+
+const CAMPAIGN_TO_STAGE: Record<string, JourneyStageNumber> = {
+  TUYEN_SINH: 1,
+  OTO: 2,
+  OTO_GD2: 3,
+  HOC_SA_HINH: 4,
+  NHAC_THI_TN: 5,
+  NHAC_THI_SH: 6,
+};
+
+function normMatchCccd(raw?: string | null): string {
+  return String(raw || "").replace(/\D/g, "").trim();
+}
+
+function normMatchPhone(raw?: string | null): string {
+  let d = String(raw || "").replace(/\D/g, "");
+  if (!d) return "";
+  if (d.startsWith("84") && d.length >= 11) d = "0" + d.slice(2);
+  else if (!d.startsWith("0") && d.length === 9) d = "0" + d;
+  return d;
+}
+
+function detectIsMotoCourse(hang?: string | null, maKhoa?: string | null, tenKhoa?: string | null): boolean {
+  const h = String(hang || "").trim().toUpperCase();
+  if (h === "A1" || h === "A" || h.startsWith("A1") || h === "MOTO" || h === "MÔ TÔ") {
+    return true;
+  }
+  const combined = `${tenKhoa || ""} ${maKhoa || ""}`.toUpperCase();
+  if (!h && (combined.includes("A1") || /\bMOTO\b/.test(combined))) return true;
+  return false;
+}
+
+/**
+ * Lấy danh sách khóa học kèm Tiến độ đào tạo + trạng thái In BC1 / In Thẻ + Lộ trình ZNS đã lưu
+ */
+export async function getCoursesForZaloJourney(): Promise<CourseScheduleMeta[]> {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+    await ensureZaloSchema(pool);
+
+    const hasChecklistRes = await pool.request().query(`
+      SELECT CASE WHEN OBJECT_ID('dbo.App_Course_Records_Checklist', 'U') IS NOT NULL THEN 1 ELSE 0 END AS HasTbl
+    `);
+    const hasChecklist = Number(hasChecklistRes.recordset[0]?.HasTbl || 0) === 1;
+
+    const result = await pool.request().query(`
+      SELECT
+        LTRIM(RTRIM(k.MaKhoa)) AS MaKhoa,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.TenKhoa)), N''), LTRIM(RTRIM(k.MaKhoa))) AS TenKhoa,
+        ISNULL(LTRIM(RTRIM(k.Hang)), N'') AS Hang,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.TrungTam)), N''), N'Đại Phát') AS TrungTam,
+        ISNULL(NULLIF(LTRIM(RTRIM(k.TinhTrang)), N''), N'Đang đào tạo') AS TinhTrang,
+        ISNULL(NULLIF(LTRIM(RTRIM(d.NgayHoc)), N''), ISNULL(LTRIM(RTRIM(k.NgayKhaiGiang)), N'')) AS KhaiGiang,
+        ISNULL(NULLIF(LTRIM(RTRIM(d.NgayKt)), N''), ISNULL(LTRIM(RTRIM(k.NgayBeGiang)), N'')) AS BeGiang,
+        ISNULL(LTRIM(RTRIM(d.LtBD)), N'') AS LtBD,
+        ISNULL(LTRIM(RTRIM(d.LtKT)), N'') AS LtKT,
+        ISNULL(LTRIM(RTRIM(d.ShBD)), N'') AS ShBD,
+        ISNULL(LTRIM(RTRIM(d.ShKT)), N'') AS ShKT,
+        ISNULL(LTRIM(RTRIM(d.DatBD)), N'') AS DatBD,
+        ISNULL(LTRIM(RTRIM(d.DatKT)), N'') AS DatKT,
+        ISNULL(LTRIM(RTRIM(k.NgayTotNghiep)), N'') AS TotNghiep,
+        ISNULL(LTRIM(RTRIM(k.NgaySatHach)), N'') AS SatHach,
+        ISNULL(hv.cnt, 0) AS StudentCount,
+        ${
+          hasChecklist
+            ? "ISNULL(ck.HasBC1, 0) AS HasBC1, ISNULL(ck.TheDaoTaoVerified, 0) AS TheDaoTaoVerified,"
+            : "CAST(0 AS BIT) AS HasBC1, CAST(0 AS BIT) AS TheDaoTaoVerified,"
+        }
+        CASE WHEN j.ID IS NOT NULL THEN 1 ELSE 0 END AS HasSavedJourney
+      FROM dbo.App_Khoa k
+      LEFT JOIN dbo.App_DieuChinh_Khoa d ON LTRIM(RTRIM(d.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+      OUTER APPLY (
+        SELECT COUNT(*) AS cnt
+        FROM dbo.App_HocVien_V2 hv
+        WHERE LTRIM(RTRIM(hv.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+      ) hv
+      ${
+        hasChecklist
+          ? "LEFT JOIN dbo.App_Course_Records_Checklist ck ON LTRIM(RTRIM(ck.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))"
+          : ""
+      }
+      LEFT JOIN dbo.ZaloZNS_CourseJourney j ON LTRIM(RTRIM(j.CourseKey)) = LTRIM(RTRIM(k.MaKhoa))
+      WHERE k.MaKhoa IS NOT NULL
+        AND LTRIM(RTRIM(k.MaKhoa)) <> N''
+        AND LTRIM(RTRIM(k.MaKhoa)) <> N'HANG_CHO'
+      ORDER BY k.Id DESC
+    `);
+
+    return result.recordset.map((r: any) => ({
+      id: String(r.MaKhoa || "").trim(),
+      name: String(r.TenKhoa || r.MaKhoa || "").trim(),
+      hang: String(r.Hang || "").trim(),
+      trungTam: String(r.TrungTam || "Đại Phát").trim(),
+      tinhTrang: String(r.TinhTrang || "").trim(),
+      isMoto: detectIsMotoCourse(r.Hang, r.MaKhoa, r.TenKhoa),
+      studentCount: Number(r.StudentCount || 0),
+      khaiGiang: String(r.KhaiGiang || "").trim(),
+      beGiang: String(r.BeGiang || "").trim(),
+      ltBd: String(r.LtBD || "").trim(),
+      ltKt: String(r.LtKT || "").trim(),
+      shBd: String(r.ShBD || "").trim(),
+      shKt: String(r.ShKT || "").trim(),
+      datBd: String(r.DatBD || "").trim(),
+      datKt: String(r.DatKT || "").trim(),
+      totNghiep: String(r.TotNghiep || "").trim(),
+      satHach: String(r.SatHach || "").trim(),
+      hasBC1: Boolean(r.HasBC1),
+      theDaoTaoVerified: Boolean(r.TheDaoTaoVerified),
+      hasSavedJourney: Boolean(r.HasSavedJourney),
+    }));
+  } catch (err) {
+    console.error("Error fetching courses for Zalo journey:", err);
+    return [];
+  }
+}
+
+/**
+ * Tải chi tiết Lộ trình 6 Giai đoạn của 1 khóa + ghép ma trận trạng thái từng học viên từ History & Queue
+ */
+export async function getCourseZaloJourneyData(courseId: string): Promise<{
+  course: CourseScheduleMeta | null;
+  savedStages: JourneyStageConfig[] | null;
+  presetType: "OTO_FULL" | "MOTO_BASIC" | null;
+  manualBC1Verified: boolean;
+  manualCardsVerified: boolean;
+  students: JourneyStudentRow[];
+}> {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+    await ensureZaloSchema(pool);
+
+    const courses = await getCoursesForZaloJourney();
+    const cleanId = (courseId || "").trim();
+    const course = courses.find((c) => c.id === cleanId) || null;
+    const courseName = course?.name || cleanId;
+
+    const [savedRes, studentsRes, historyRes, queueRes] = await Promise.all([
+      pool
+        .request()
+        .input("CourseKey", sql.NVarChar(100), cleanId)
+        .query("SELECT TOP 1 * FROM dbo.ZaloZNS_CourseJourney WHERE CourseKey = @CourseKey"),
+      pool
+        .request()
+        .input("MaKhoa", sql.NVarChar(100), cleanId)
+        .query(`
+          SELECT h.MaDK, h.HoTen, h.NgaySinh, h.CCCD, h.SDT, h.GiaoVien
+          FROM dbo.App_HocVien_V2 h
+          WHERE LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
+          ORDER BY h.NgayNhap ASC, h.MaDK ASC
+        `),
+      pool
+        .request()
+        .input("CourseKey", sql.NVarChar(255), cleanId)
+        .input("CourseName", sql.NVarChar(255), courseName)
+        .query(`
+          SELECT ID, CampaignType, StudentName, CCCD, Phone, Status, ErrorDetail, SentTime
+          FROM dbo.ZaloZNS_History
+          WHERE LTRIM(RTRIM(CourseName)) IN (@CourseKey, @CourseName)
+          ORDER BY SentTime DESC, ID DESC
+        `),
+      pool
+        .request()
+        .input("CourseKey", sql.NVarChar(255), cleanId)
+        .input("CourseName", sql.NVarChar(255), courseName)
+        .query(`
+          SELECT ID, CampaignType, Stage, StudentName, CCCD, Phone, Status, ErrorDetail, ScheduledTime, UpdatedAt
+          FROM dbo.ZaloZNS_Queue
+          WHERE JourneyKey = @CourseKey OR LTRIM(RTRIM(CourseName)) IN (@CourseKey, @CourseName)
+          ORDER BY UpdatedAt DESC, ID DESC
+        `),
+    ]);
+
+    const savedRow = savedRes.recordset[0] || null;
+    let savedStages: JourneyStageConfig[] | null = null;
+    if (savedRow?.StagesConfigJson) {
+      try {
+        savedStages = JSON.parse(savedRow.StagesConfigJson);
+      } catch {
+        savedStages = null;
+      }
+    }
+
+    const byKeyStage = new Map<string, JourneyCellState>();
+    const setIfHigher = (
+      cccdRaw: string,
+      phoneRaw: string,
+      stage: JourneyStageNumber,
+      incoming: JourneyCellState
+    ) => {
+      const rank = { NONE: 0, SKIPPED: 1, FAILED: 2, PENDING: 3, SENT: 4 };
+      const keys = [
+        cccdRaw ? `C:${cccdRaw}:${stage}` : "",
+        phoneRaw ? `P:${phoneRaw}:${stage}` : "",
+      ].filter(Boolean);
+      for (const k of keys) {
+        const cur = byKeyStage.get(k);
+        if (!cur || rank[incoming.status] > rank[cur.status]) {
+          byKeyStage.set(k, incoming);
+        }
+      }
+    };
+
+    for (const h of historyRes.recordset) {
+      const stg = CAMPAIGN_TO_STAGE[String(h.CampaignType || "").toUpperCase()];
+      if (!stg) continue;
+      const cccd = normMatchCccd(h.CCCD);
+      const phone = normMatchPhone(h.Phone);
+      const isOk = String(h.Status || "").trim() === "Thành công";
+      setIfHigher(cccd, phone, stg, {
+        status: isOk ? "SENT" : "FAILED",
+        historyId: Number(h.ID),
+        sentTime: h.SentTime ? new Date(h.SentTime).toISOString() : undefined,
+        errorDetail: isOk ? undefined : String(h.ErrorDetail || ""),
+      });
+    }
+
+    for (const q of queueRes.recordset) {
+      const stg =
+        CAMPAIGN_TO_STAGE[String(q.CampaignType || "").toUpperCase()] ||
+        (Number(q.Stage) >= 1 && Number(q.Stage) <= 6
+          ? (Number(q.Stage) as JourneyStageNumber)
+          : undefined);
+      if (!stg) continue;
+      const cccd = normMatchCccd(q.CCCD);
+      const phone = normMatchPhone(q.Phone);
+      const qSt = String(q.Status || "Pending").trim().toLowerCase();
+      let mapped: JourneyCellState["status"] = "PENDING";
+      if (qSt === "sent") mapped = "SENT";
+      else if (qSt === "failed") mapped = "FAILED";
+      else if (qSt === "skipped") mapped = "SKIPPED";
+
+      setIfHigher(cccd, phone, stg, {
+        status: mapped,
+        queueId: Number(q.ID),
+        scheduledTime: q.ScheduledTime
+          ? new Date(q.ScheduledTime).toISOString()
+          : undefined,
+        errorDetail: q.ErrorDetail ? String(q.ErrorDetail) : undefined,
+      });
+    }
+
+    const students: JourneyStudentRow[] = studentsRes.recordset.map((s: any, idx: number) => {
+      const cccd = String(s.CCCD || "").trim();
+      const phone = normMatchPhone(s.SDT);
+      const normC = normMatchCccd(cccd);
+      const stages = createEmptyStagesRecord();
+      ([1, 2, 3, 4, 5, 6] as JourneyStageNumber[]).forEach((num) => {
+        const hit =
+          (normC && byKeyStage.get(`C:${normC}:${num}`)) ||
+          (phone && byKeyStage.get(`P:${phone}:${num}`));
+        if (hit) stages[num] = hit;
+      });
+
+      return {
+        rowKey: `j-${cleanId}-${idx}-${cccd || s.HoTen}`,
+        stt: idx + 1,
+        maHoSo: s.MaDK || "",
+        name: s.HoTen || "",
+        dob: normalizeDateForZalo(s.NgaySinh),
+        cccd,
+        sdt: phone || String(s.SDT || "").trim(),
+        gv: s.GiaoVien || "",
+        khoa: courseName,
+        hang: course?.hang || "",
+        khaiGiang: normalizeDateForZalo(course?.khaiGiang),
+        beGiang: normalizeDateForZalo(course?.beGiang),
+        ngayCapGxn: normalizeDateForZalo(course?.totNghiep),
+        stages,
+      };
+    });
+
+    return {
+      course,
+      savedStages,
+      presetType: (savedRow?.PresetType as any) || null,
+      manualBC1Verified: Boolean(savedRow?.ManualBC1Verified),
+      manualCardsVerified: Boolean(savedRow?.ManualCardsVerified),
+      students,
+    };
+  } catch (err) {
+    console.error("Error loading course Zalo journey:", err);
+    return {
+      course: null,
+      savedStages: null,
+      presetType: null,
+      manualBC1Verified: false,
+      manualCardsVerified: false,
+      students: [],
+    };
+  }
+}
+
+export async function saveCourseZaloJourneyConfig(params: {
+  courseKey: string;
+  courseName: string;
+  hang: string;
+  presetType: "OTO_FULL" | "MOTO_BASIC";
+  stages: JourneyStageConfig[];
+  manualBC1Verified: boolean;
+  manualCardsVerified: boolean;
+}) {
+  try {
+    const session = await getSession();
+    const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+    await ensureZaloSchema(pool);
+
+    const req = pool
+      .request()
+      .input("CourseKey", sql.NVarChar(100), params.courseKey.trim())
+      .input("CourseName", sql.NVarChar(255), params.courseName.trim())
+      .input("Hang", sql.NVarChar(50), params.hang.trim())
+      .input("PresetType", sql.NVarChar(30), params.presetType)
+      .input("StagesConfigJson", sql.NVarChar(sql.MAX), JSON.stringify(params.stages))
+      .input("ManualBC1Verified", sql.Bit, params.manualBC1Verified ? 1 : 0)
+      .input("ManualCardsVerified", sql.Bit, params.manualCardsVerified ? 1 : 0)
+      .input("UpdatedBy", sql.NVarChar(150), session?.fullName || session?.username || "User");
+
+    await req.query(`
+      IF EXISTS (SELECT 1 FROM dbo.ZaloZNS_CourseJourney WHERE CourseKey = @CourseKey)
+        UPDATE dbo.ZaloZNS_CourseJourney
+        SET CourseName = @CourseName,
+            Hang = @Hang,
+            PresetType = @PresetType,
+            StagesConfigJson = @StagesConfigJson,
+            ManualBC1Verified = @ManualBC1Verified,
+            ManualCardsVerified = @ManualCardsVerified,
+            UpdatedBy = @UpdatedBy,
+            UpdatedAt = GETDATE()
+        WHERE CourseKey = @CourseKey
+      ELSE
+        INSERT INTO dbo.ZaloZNS_CourseJourney
+          (CourseKey, CourseName, Hang, PresetType, StagesConfigJson, ManualBC1Verified, ManualCardsVerified, UpdatedBy, UpdatedAt)
+        VALUES
+          (@CourseKey, @CourseName, @Hang, @PresetType, @StagesConfigJson, @ManualBC1Verified, @ManualCardsVerified, @UpdatedBy, GETDATE())
+    `);
+
+    revalidatePath("/zalo-oa/journey");
+    return { success: true };
+  } catch (err: any) {
+    console.error("Error saving course Zalo journey config:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Xếp hàng đợi chống gửi trùng cho 1 giai đoạn trong Lộ trình ZNS
+ */
+export async function enqueueZaloJourneyStageBatch(params: {
+  journeyKey: string;
+  stage: JourneyStageNumber;
+  campaignType: JourneyCampaignType;
+  templateId: string;
+  scheduledTimeIso: string;
+  items: Array<{
+    studentName: string;
+    cccd: string;
+    phone: string;
+    courseName: string;
+    courseType: string;
+    teacherName: string;
+    templateData: Record<string, any>;
+  }>;
+}) {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+    await ensureZaloSchema(pool);
+
+    const cleanTpl = (params.templateId || "").trim();
+    if (!cleanTpl) {
+      return { success: false, error: "Chưa có Template ID cho giai đoạn này." };
+    }
+
+    const schedDate = new Date(params.scheduledTimeIso);
+    if (isNaN(schedDate.getTime())) {
+      return { success: false, error: "Thời gian hẹn gửi không hợp lệ." };
+    }
+
+    const courseKey = params.journeyKey.trim();
+    const courseNames = Array.from(
+      new Set([courseKey, ...params.items.map((i) => i.courseName.trim()).filter(Boolean)])
+    );
+
+    const [sentHistRes, existingQueueRes] = await Promise.all([
+      pool
+        .request()
+        .input("CampaignType", sql.NVarChar(50), params.campaignType)
+        .input("NamesJson", sql.NVarChar(sql.MAX), JSON.stringify(courseNames))
+        .query(`
+          SELECT CCCD, Phone
+          FROM dbo.ZaloZNS_History
+          WHERE CampaignType = @CampaignType
+            AND Status = N'Thành công'
+            AND LTRIM(RTRIM(CourseName)) IN (SELECT [value] FROM OPENJSON(@NamesJson))
+        `),
+      pool
+        .request()
+        .input("JourneyKey", sql.NVarChar(100), courseKey)
+        .input("CampaignType", sql.NVarChar(50), params.campaignType)
+        .input("NamesJson", sql.NVarChar(sql.MAX), JSON.stringify(courseNames))
+        .query(`
+          SELECT ID, CCCD, Phone, Status
+          FROM dbo.ZaloZNS_Queue
+          WHERE CampaignType = @CampaignType
+            AND (
+              JourneyKey = @JourneyKey
+              OR LTRIM(RTRIM(CourseName)) IN (SELECT [value] FROM OPENJSON(@NamesJson))
+            )
+          ORDER BY ID DESC
+        `),
+    ]);
+
+    const sentCccds = new Set<string>();
+    const sentPhones = new Set<string>();
+    for (const r of sentHistRes.recordset) {
+      const c = normMatchCccd(r.CCCD);
+      const p = normMatchPhone(r.Phone);
+      if (c) sentCccds.add(c);
+      if (p) sentPhones.add(p);
+    }
+
+    const queueByCccd = new Map<string, { ID: number; Status: string }>();
+    const queueByPhone = new Map<string, { ID: number; Status: string }>();
+    for (const q of existingQueueRes.recordset) {
+      const c = normMatchCccd(q.CCCD);
+      const p = normMatchPhone(q.Phone);
+      const entry = { ID: Number(q.ID), Status: String(q.Status || "Pending") };
+      if (c && !queueByCccd.has(c)) queueByCccd.set(c, entry);
+      if (p && !queueByPhone.has(p)) queueByPhone.set(p, entry);
+    }
+
+    let queued = 0;
+    let updated = 0;
+    let skippedSent = 0;
+    let skippedDisabled = 0;
+
+    for (const item of params.items) {
+      const cleanPhone = normMatchPhone(item.phone);
+      const cleanCccd = normMatchCccd(item.cccd);
+      if (!cleanPhone) continue;
+
+      if ((cleanCccd && sentCccds.has(cleanCccd)) || sentPhones.has(cleanPhone)) {
+        skippedSent += 1;
+        continue;
+      }
+
+      const existing =
+        (cleanCccd && queueByCccd.get(cleanCccd)) || queueByPhone.get(cleanPhone);
+
+      if (existing && existing.Status.toLowerCase() === "skipped") {
+        skippedDisabled += 1;
+        continue;
+      }
+
+      const sanitized = await buildSanitizedTemplateData(cleanTpl, item.templateData);
+
+      if (existing) {
+        await pool
+          .request()
+          .input("ID", sql.Int, existing.ID)
+          .input("Phone", sql.NVarChar(50), cleanPhone)
+          .input("CourseName", sql.NVarChar(255), item.courseName || courseKey)
+          .input("CourseType", sql.NVarChar(50), item.courseType || "")
+          .input("Stage", sql.Int, params.stage)
+          .input("ScheduledTime", sql.DateTime, schedDate)
+          .input("TemplateID", sql.NVarChar(50), cleanTpl)
+          .input("JourneyKey", sql.NVarChar(100), courseKey)
+          .input("TeacherName", sql.NVarChar(255), item.teacherName || "")
+          .input("PayloadJson", sql.NVarChar(sql.MAX), JSON.stringify(sanitized))
+          .query(`
+            UPDATE dbo.ZaloZNS_Queue
+            SET Phone = @Phone,
+                CourseName = @CourseName,
+                CourseType = @CourseType,
+                Stage = @Stage,
+                ScheduledTime = @ScheduledTime,
+                Status = 'Pending',
+                TemplateID = @TemplateID,
+                JourneyKey = @JourneyKey,
+                TeacherName = @TeacherName,
+                PayloadJson = @PayloadJson,
+                ErrorDetail = NULL,
+                UpdatedAt = GETDATE()
+            WHERE ID = @ID
+          `);
+        updated += 1;
+      } else {
+        await pool
+          .request()
+          .input("StudentName", sql.NVarChar(255), item.studentName || "")
+          .input("CCCD", sql.NVarChar(50), item.cccd || "")
+          .input("Phone", sql.NVarChar(50), cleanPhone)
+          .input("CourseName", sql.NVarChar(255), item.courseName || courseKey)
+          .input("CourseType", sql.NVarChar(50), item.courseType || "")
+          .input("Stage", sql.Int, params.stage)
+          .input("ScheduledTime", sql.DateTime, schedDate)
+          .input("TemplateID", sql.NVarChar(50), cleanTpl)
+          .input("CampaignType", sql.NVarChar(50), params.campaignType)
+          .input("JourneyKey", sql.NVarChar(100), courseKey)
+          .input("TeacherName", sql.NVarChar(255), item.teacherName || "")
+          .input("PayloadJson", sql.NVarChar(sql.MAX), JSON.stringify(sanitized))
+          .query(`
+            INSERT INTO dbo.ZaloZNS_Queue
+            (StudentName, CCCD, Phone, CourseName, CourseType, Stage, ScheduledTime, Status, TemplateID, CampaignType, JourneyKey, TeacherName, PayloadJson, CreatedAt, UpdatedAt)
+            VALUES (@StudentName, @CCCD, @Phone, @CourseName, @CourseType, @Stage, @ScheduledTime, 'Pending', @TemplateID, @CampaignType, @JourneyKey, @TeacherName, @PayloadJson, GETDATE(), GETDATE())
+          `);
+        queued += 1;
+      }
+    }
+
+    revalidatePath("/zalo-oa/journey");
+    revalidatePath("/zalo-oa/oto-queue");
+    return { success: true, queuedCount: queued, updatedCount: updated, skippedSent, skippedDisabled };
+  } catch (err: any) {
+    console.error("Error enqueueing Zalo journey stage:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Dời lịch + cập nhật biến ngày trong PayloadJson cho toàn bộ tin đang chờ (Pending) của 1 giai đoạn thuộc khóa
+ */
+export async function rescheduleZaloJourneyStage(params: {
+  journeyKey: string;
+  courseName: string;
+  campaignType: JourneyCampaignType;
+  templateId: string;
+  newScheduledTimeIso: string;
+  overridePayloadFields: Record<string, any>;
+}) {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+    await ensureZaloSchema(pool);
+
+    const schedDate = new Date(params.newScheduledTimeIso);
+    if (isNaN(schedDate.getTime())) {
+      return { success: false, error: "Thời gian dời lịch không hợp lệ." };
+    }
+
+    const pendingRes = await pool
+      .request()
+      .input("JourneyKey", sql.NVarChar(100), params.journeyKey.trim())
+      .input("CourseName", sql.NVarChar(255), params.courseName.trim())
+      .input("CampaignType", sql.NVarChar(50), params.campaignType)
+      .query(`
+        SELECT ID, PayloadJson, TemplateID
+        FROM dbo.ZaloZNS_Queue
+        WHERE Status = 'Pending'
+          AND CampaignType = @CampaignType
+          AND (JourneyKey = @JourneyKey OR LTRIM(RTRIM(CourseName)) IN (@JourneyKey, @CourseName))
+      `);
+
+    const rows = pendingRes.recordset;
+    if (rows.length === 0) {
+      return { success: true, updatedCount: 0 };
+    }
+
+    for (const r of rows) {
+      let existingPayload: Record<string, any> = {};
+      if (r.PayloadJson) {
+        try {
+          existingPayload = JSON.parse(r.PayloadJson);
+        } catch {
+          existingPayload = {};
+        }
+      }
+      const merged = { ...existingPayload, ...params.overridePayloadFields };
+      const tplId = (params.templateId || r.TemplateID || "").trim();
+      const sanitized = tplId ? await buildSanitizedTemplateData(tplId, merged) : merged;
+
+      await pool
+        .request()
+        .input("ID", sql.Int, r.ID)
+        .input("ScheduledTime", sql.DateTime, schedDate)
+        .input("TemplateID", sql.NVarChar(50), tplId)
+        .input("PayloadJson", sql.NVarChar(sql.MAX), JSON.stringify(sanitized))
+        .query(`
+          UPDATE dbo.ZaloZNS_Queue
+          SET ScheduledTime = @ScheduledTime,
+              TemplateID = @TemplateID,
+              PayloadJson = @PayloadJson,
+              UpdatedAt = GETDATE()
+          WHERE ID = @ID
+        `);
+    }
+
+    revalidatePath("/zalo-oa/journey");
+    revalidatePath("/zalo-oa/oto-queue");
+    return { success: true, updatedCount: rows.length };
+  } catch (err: any) {
+    console.error("Error rescheduling journey stage:", err);
+    return { success: false, error: err.message };
+  }
+}
+
+/**
+ * Đánh dấu Bỏ qua (hoặc Hủy bỏ qua) cho 1 hoặc nhiều học viên ở 1 giai đoạn (dùng khi lọc danh sách thi hoặc HV bảo lưu)
+ */
+export async function setZaloJourneyStageSkipStatus(params: {
+  journeyKey: string;
+  courseName: string;
+  stage: JourneyStageNumber;
+  campaignType: JourneyCampaignType;
+  skip: boolean;
+  reason?: string;
+  students: Array<{
+    studentName: string;
+    cccd: string;
+    phone: string;
+    courseType: string;
+    teacherName: string;
+  }>;
+}) {
+  try {
+    const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+    await ensureZaloSchema(pool);
+
+    const courseKey = params.journeyKey.trim();
+    const courseName = params.courseName.trim() || courseKey;
+
+    let affected = 0;
+    for (const st of params.students) {
+      const cleanCccd = normMatchCccd(st.cccd);
+      const cleanPhone = normMatchPhone(st.phone);
+
+      const existRes = await pool
+        .request()
+        .input("JourneyKey", sql.NVarChar(100), courseKey)
+        .input("CourseName", sql.NVarChar(255), courseName)
+        .input("CampaignType", sql.NVarChar(50), params.campaignType)
+        .input("CCCD", sql.NVarChar(50), cleanCccd)
+        .input("Phone", sql.NVarChar(50), cleanPhone)
+        .query(`
+          SELECT TOP 1 ID, Status
+          FROM dbo.ZaloZNS_Queue
+          WHERE CampaignType = @CampaignType
+            AND (JourneyKey = @JourneyKey OR LTRIM(RTRIM(CourseName)) IN (@JourneyKey, @CourseName))
+            AND (
+              (@CCCD <> '' AND REPLACE(ISNULL(CCCD, ''), ' ', '') = @CCCD)
+              OR (@Phone <> '' AND REPLACE(ISNULL(Phone, ''), ' ', '') = @Phone)
+            )
+          ORDER BY ID DESC
+        `);
+
+      const existing = existRes.recordset[0];
+      if (params.skip) {
+        const msg = (params.reason || "Bỏ qua thủ công / Không thuộc DS duyệt").slice(0, 300);
+        if (existing) {
+          await pool
+            .request()
+            .input("ID", sql.Int, existing.ID)
+            .input("ErrorDetail", sql.NVarChar(sql.MAX), msg)
+            .query(`
+              UPDATE dbo.ZaloZNS_Queue
+              SET Status = 'Skipped', ErrorDetail = @ErrorDetail, UpdatedAt = GETDATE()
+              WHERE ID = @ID
+            `);
+        } else {
+          await pool
+            .request()
+            .input("StudentName", sql.NVarChar(255), st.studentName || "")
+            .input("CCCD", sql.NVarChar(50), st.cccd || "")
+            .input("Phone", sql.NVarChar(50), cleanPhone || st.phone || "")
+            .input("CourseName", sql.NVarChar(255), courseName)
+            .input("CourseType", sql.NVarChar(50), st.courseType || "")
+            .input("Stage", sql.Int, params.stage)
+            .input("CampaignType", sql.NVarChar(50), params.campaignType)
+            .input("JourneyKey", sql.NVarChar(100), courseKey)
+            .input("TeacherName", sql.NVarChar(255), st.teacherName || "")
+            .input("ErrorDetail", sql.NVarChar(sql.MAX), msg)
+            .query(`
+              INSERT INTO dbo.ZaloZNS_Queue
+              (StudentName, CCCD, Phone, CourseName, CourseType, Stage, ScheduledTime, Status, TemplateID, CampaignType, JourneyKey, TeacherName, PayloadJson, ErrorDetail, CreatedAt, UpdatedAt)
+              VALUES (@StudentName, @CCCD, @Phone, @CourseName, @CourseType, @Stage, GETDATE(), 'Skipped', N'', @CampaignType, @JourneyKey, @TeacherName, N'{}', @ErrorDetail, GETDATE(), GETDATE())
+            `);
+        }
+        affected += 1;
+      } else if (existing && String(existing.Status || "").toLowerCase() === "skipped") {
+        await pool
+          .request()
+          .input("ID", sql.Int, existing.ID)
+          .query("DELETE FROM dbo.ZaloZNS_Queue WHERE ID = @ID");
+        affected += 1;
+      }
+    }
+
+    revalidatePath("/zalo-oa/journey");
+    revalidatePath("/zalo-oa/oto-queue");
+    return { success: true, affected };
+  } catch (err: any) {
+    console.error("Error updating journey stage skip status:", err);
     return { success: false, error: err.message };
   }
 }

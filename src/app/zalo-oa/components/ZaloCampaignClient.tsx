@@ -42,6 +42,8 @@ type ZaloCampaignClientProps = {
   courses: any[];
   config: any;
   initialGd2Queue?: any[];
+  embedded?: boolean;
+  embeddedInitialTab?: "send" | "gd2_queue";
 };
 
 export default function ZaloCampaignClient({
@@ -49,6 +51,8 @@ export default function ZaloCampaignClient({
   courses,
   config,
   initialGd2Queue = [],
+  embedded = false,
+  embeddedInitialTab,
 }: ZaloCampaignClientProps) {
   const isOto = campaignType === "OTO";
   const searchParams = useSearchParams();
@@ -56,9 +60,10 @@ export default function ZaloCampaignClient({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const filterFileRef = useRef<HTMLInputElement>(null);
 
-  const [otoSubTab, setOtoSubTab] = useState<"send" | "gd2_queue">(() =>
-    searchParams?.get("tab") === "gd2" ? "gd2_queue" : "send"
-  );
+  const [otoSubTab, setOtoSubTab] = useState<"send" | "gd2_queue">(() => {
+    if (embedded && embeddedInitialTab) return embeddedInitialTab;
+    return searchParams?.get("tab") === "gd2" ? "gd2_queue" : "send";
+  });
   const [gd2QueueList, setGd2QueueList] = useState<any[]>(initialGd2Queue || []);
   const [pendingGd2Count, setPendingGd2Count] = useState<number>(() =>
     (initialGd2Queue || []).filter(
@@ -112,17 +117,23 @@ export default function ZaloCampaignClient({
 
   useEffect(() => {
     if (!isOto) return;
+    if (embedded) {
+      if (embeddedInitialTab) setOtoSubTab(embeddedInitialTab);
+      return;
+    }
     const urlTab = searchParams?.get("tab");
     setOtoSubTab(urlTab === "gd2" ? "gd2_queue" : "send");
-  }, [isOto, searchParams]);
+  }, [isOto, searchParams, embedded, embeddedInitialTab]);
 
   const switchOtoSubTab = async (nextTab: "send" | "gd2_queue") => {
     setOtoSubTab(nextTab);
     if (isOto) {
-      router.replace(
-        nextTab === "gd2_queue" ? "/zalo-oa/oto?tab=gd2" : "/zalo-oa/oto",
-        { scroll: false }
-      );
+      if (!embedded) {
+        router.replace(
+          nextTab === "gd2_queue" ? "/zalo-oa/oto?tab=gd2" : "/zalo-oa/oto",
+          { scroll: false }
+        );
+      }
       if (nextTab === "gd2_queue") {
         const fresh = await getZaloQueue("OTO_GD2");
         setGd2QueueList(fresh || []);

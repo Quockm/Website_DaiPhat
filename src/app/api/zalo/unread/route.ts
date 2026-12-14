@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth";
 import { getDbConnection } from "@/lib/db";
 import { canReceiveZaloAlerts } from "@/lib/permissions";
 import { getLiveRbacMatrix } from "@/lib/rbac-server";
+import { getLiveUserNotificationFlags } from "@/lib/notification-prefs-server";
 import { ensureZaloChatSchema, syncRecentZaloFollowers } from "@/actions/zalo-chat";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +23,11 @@ export async function GET() {
     );
   }
 
-  const rbacMatrix = await getLiveRbacMatrix();
-  if (!canReceiveZaloAlerts(session.role, rbacMatrix)) {
+  const [rbacMatrix, notifFlags] = await Promise.all([
+    getLiveRbacMatrix(),
+    getLiveUserNotificationFlags(session),
+  ]);
+  if (!notifFlags.zalo || !canReceiveZaloAlerts(session.role, rbacMatrix)) {
     return NextResponse.json({
       ok: true,
       enabled: false,
@@ -118,8 +122,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, message: "Unauthorized" }, { status: 401 });
   }
 
-  const rbacMatrix = await getLiveRbacMatrix();
-  if (!canReceiveZaloAlerts(session.role, rbacMatrix)) {
+  const [rbacMatrix, notifFlags] = await Promise.all([
+    getLiveRbacMatrix(),
+    getLiveUserNotificationFlags(session),
+  ]);
+  if (!notifFlags.zalo || !canReceiveZaloAlerts(session.role, rbacMatrix)) {
     return NextResponse.json({ ok: false, message: "Forbidden" }, { status: 403 });
   }
 

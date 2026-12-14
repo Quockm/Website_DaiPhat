@@ -40,8 +40,10 @@ import {
   Search,
   Send,
   ArrowDownToLine,
+  FileText,
   Zap,
 } from "lucide-react";
+import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getDauMois, DauMoi } from "@/actions/daumoi";
@@ -115,6 +117,7 @@ export default function OtoAdmissionsClient({
   const [pullSourceFilter, setPullSourceFilter] = useState<string>("ALL");
   const [pullSearch, setPullSearch] = useState("");
   const [pulling, setPulling] = useState(false);
+  const [decisionModalCourseId, setDecisionModalCourseId] = useState<string | null>(null);
 
   const entrySectionRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -680,6 +683,17 @@ export default function OtoAdmissionsClient({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setDecisionModalCourseId(selectedCourseData.id)}
+                    className="h-8 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer"
+                    title="Xem trước, in hoặc tải file Word Quyết định mở khóa"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>In QĐ mở khóa</span>
+                  </Button>
+
                   {canPullFromQueue && matchingWaitingForSelectedCourse.length > 0 && (
                     <Button
                       type="button"
@@ -1098,6 +1112,12 @@ export default function OtoAdmissionsClient({
           </div>
         </DialogContent>
       </Dialog>
+
+      <CourseDecisionExportModal
+        open={Boolean(decisionModalCourseId)}
+        maKhoa={decisionModalCourseId}
+        onClose={() => setDecisionModalCourseId(null)}
+      />
     </div>
   );
 }

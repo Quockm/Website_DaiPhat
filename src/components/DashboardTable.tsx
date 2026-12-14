@@ -89,6 +89,13 @@ const DASHBOARD_HANG_META: Record<
     headerBg: "bg-purple-50/90 text-purple-950",
     badgeCls: "bg-purple-600 text-white",
   },
+  D2: {
+    order: 5,
+    shortLabel: "Hạng D2",
+    fullTitle: "Hạng D2 — Xe khách",
+    headerBg: "bg-slate-100 text-slate-900",
+    badgeCls: "bg-slate-800 text-white",
+  },
   A1: {
     order: 10,
     shortLabel: "Hạng A1",
@@ -117,16 +124,36 @@ function getMeta(group: string) {
   );
 }
 
+function isTienThanhCenter(trungTam?: string): boolean {
+  return (trungTam || "").toLowerCase().includes("tiến thành");
+}
+
+function getCourseCenterName(trungTam?: string): "Tiến Thành" | "Đại Phát" {
+  return isTienThanhCenter(trungTam) ? "Tiến Thành" : "Đại Phát";
+}
+
+function getTodayStartMs(todayIso?: string): number {
+  if (todayIso && /^\d{4}-\d{2}-\d{2}$/.test(todayIso)) {
+    const [y, m, d] = todayIso.split("-").map(Number);
+    return new Date(y, m - 1, d).getTime();
+  }
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+}
+
 export default function DashboardTable({
   initialCourses,
-  selectedCenter = "Đại Phát",
+  selectedCenter = "Tất cả",
+  todayIso,
 }: {
   initialCourses: Course[];
   selectedCenter?: string;
+  todayIso?: string;
 }) {
   const [coursesState, setCoursesState] = useState<Course[]>(initialCourses);
   const [editingCourse, setEditingCourse] = useState<EditableCourseValues | null>(null);
   const [activeTab, setActiveTab] = useState<"OTO" | "MOTO">("OTO");
+  const [centerSubFilter, setCenterSubFilter] = useState<"ALL" | "Đại Phát" | "Tiến Thành">("ALL");
   const [hangFilter, setHangFilter] = useState("ALL");
   const [phaseFilter, setPhaseFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -135,6 +162,10 @@ export default function DashboardTable({
   useEffect(() => {
     setCoursesState(initialCourses);
   }, [initialCourses]);
+
+  useEffect(() => {
+    setCenterSubFilter("ALL");
+  }, [selectedCenter]);
 
   const parseDate = (dateStr: string) => {
     if (!dateStr || dateStr === "-") return null;
@@ -151,9 +182,8 @@ export default function DashboardTable({
     return new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
   };
 
-  const { groupedCourses, totalCourses, otoCount, motoCount, hangOptions } = useMemo(() => {
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const { groupedCourses, totalCourses, otoCount, motoCount, dpTabCount, ttTabCount, hangOptions } = useMemo(() => {
+    const todayStart = getTodayStartMs(todayIso);
     const excludedStatuses = new Set([
       "Đã bế giảng",
       "Đã sát hạch",
@@ -163,8 +193,10 @@ export default function DashboardTable({
 
     // Trên Tổng quan: KHÔNG hiển thị khóa đã bế giảng; chỉ hiển thị khóa đang học + đang tuyển sinh / chưa khai giảng
     const isVisibleOnDashboard = (c: Course) => {
-      const center = (c.trungTam || selectedCenter).trim();
-      if (center !== selectedCenter) return false;
+      if (selectedCenter !== "Tất cả") {
+        const center = getCourseCenterName(c.trungTam);
+        if (center !== selectedCenter) return false;
+      }
       const rawStat = (c.status || "").trim();
       if (excludedStatuses.has(rawStat)) return false;
       const bgTs = parseDate(c.beGiang)?.getTime();
@@ -180,7 +212,14 @@ export default function DashboardTable({
 
     const oto = enriched.filter((c) => c.type?.toUpperCase() === "OTO");
     const moto = enriched.filter((c) => c.type?.toUpperCase() === "MOTO");
-    let pool = activeTab === "OTO" ? oto : moto;
+    const tabPool = activeTab === "OTO" ? oto : moto;
+    const dpTabCount = tabPool.filter((c) => !isTienThanhCenter(c.trungTam)).length;
+    const ttTabCount = tabPool.filter((c) => isTienThanhCenter(c.trungTam)).length;
+
+    let pool = tabPool;
+    if (selectedCenter === "Tất cả" && centerSubFilter !== "ALL") {
+      pool = pool.filter((c) => getCourseCenterName(c.trungTam) === centerSubFilter);
+    }
 
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
@@ -204,6 +243,11 @@ export default function DashboardTable({
     }
 
     const baseKeys = activeTab === "OTO" ? ["B-TD", "B-SS", "C1"] : ["A1", "A"];
+    if (activeTab === "OTO") {
+      for (const extra of ["C", "D2"]) {
+        if (pool.some((x) => x.hangGroup === extra)) baseKeys.push(extra);
+      }
+    }
     const opts = [
       { value: "ALL", label: `Tất cả hạng (${pool.length})` },
       ...baseKeys.map((k) => ({
@@ -245,9 +289,11 @@ export default function DashboardTable({
       totalCourses: sorted.length,
       otoCount: oto.length,
       motoCount: moto.length,
+      dpTabCount,
+      ttTabCount,
       hangOptions: opts,
     };
-  }, [coursesState, selectedCenter, activeTab, hangFilter, phaseFilter, searchQuery]);
+  }, [coursesState, selectedCenter, todayIso, centerSubFilter, activeTab, hangFilter, phaseFilter, searchQuery]);
 
   const getStatusBadge = (status: string) => {
     const stat = status.toLowerCase();
@@ -326,6 +372,43 @@ export default function DashboardTable({
               Mô tô ({motoCount})
             </button>
           </div>
+          {selectedCenter === "Tất cả" && (
+            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70 text-[11px] tabular-nums">
+              <button
+                type="button"
+                onClick={() => setCenterSubFilter("ALL")}
+                className={`px-2 py-1 rounded-md font-bold cursor-pointer transition-colors ${
+                  centerSubFilter === "ALL"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Cả 2 ({dpTabCount + ttTabCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCenterSubFilter("Đại Phát")}
+                className={`px-2 py-1 rounded-md font-bold cursor-pointer transition-colors ${
+                  centerSubFilter === "Đại Phát"
+                    ? "bg-indigo-600 text-white"
+                    : "text-indigo-700 hover:bg-white"
+                }`}
+              >
+                ĐP ({dpTabCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCenterSubFilter("Tiến Thành")}
+                className={`px-2 py-1 rounded-md font-bold cursor-pointer transition-colors ${
+                  centerSubFilter === "Tiến Thành"
+                    ? "bg-amber-500 text-slate-950"
+                    : "text-amber-700 hover:bg-white"
+                }`}
+              >
+                TT ({ttTabCount})
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -367,7 +450,11 @@ export default function DashboardTable({
           </select>
 
           <Link
-            href={`/courses?center=${encodeURIComponent(selectedCenter)}`}
+            href={
+              selectedCenter === "Tất cả"
+                ? "/courses"
+                : `/courses?center=${encodeURIComponent(selectedCenter)}`
+            }
             className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors ml-1"
           >
             Bảng điều độ đầy đủ <ArrowRight className="w-3.5 h-3.5" />
@@ -393,9 +480,26 @@ export default function DashboardTable({
               <div className="divide-y divide-slate-100">
                 {grp.items.map((course) => {
                   const badge = getStatusBadge(course.status);
+                  const isTT = isTienThanhCenter(course.trungTam);
                   return (
-                    <div key={course.id} className="p-3.5 bg-white">
+                    <div
+                      key={course.id}
+                      className={`p-3.5 border-l-4 ${
+                        isTT
+                          ? "border-l-amber-500 bg-amber-50/20"
+                          : "border-l-indigo-600 bg-white"
+                      }`}
+                    >
                       <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase shrink-0 ${
+                            isTT
+                              ? "bg-amber-500 text-slate-950"
+                              : "bg-indigo-600 text-white"
+                          }`}
+                        >
+                          {isTT ? "TT" : "ĐP"}
+                        </span>
                         <Link
                           href={`/courses/${course.id}`}
                           className="font-bold text-indigo-600 hover:underline whitespace-nowrap"
@@ -418,7 +522,9 @@ export default function DashboardTable({
                           onClick={() =>
                             setEditingCourse({
                               ...course,
-                              trungTam: course.trungTam || selectedCenter,
+                              trungTam:
+                                course.trungTam ||
+                                (selectedCenter === "Tất cả" ? "Đại Phát" : selectedCenter),
                             })
                           }
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold transition-colors cursor-pointer"
@@ -471,55 +577,55 @@ export default function DashboardTable({
             <tr>
               <th
                 rowSpan={2}
-                className="sticky left-0 z-40 px-3.5 py-2.5 border-r border-b border-slate-200 bg-slate-50 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap"
+                className="sticky left-0 z-40 w-[178px] min-w-[178px] px-3 py-2.5 border-r border-b border-slate-200 bg-slate-50 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap"
               >
                 Mã khóa
               </th>
               <th
                 rowSpan={2}
-                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
+                className="min-w-[310px] px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
               >
                 Tên khóa
               </th>
               <th
                 rowSpan={2}
-                className="px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
+                className="w-[68px] min-w-[68px] px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
               >
                 Xe
               </th>
               <th
                 rowSpan={2}
-                className="px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
+                className="w-[84px] min-w-[84px] px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
               >
                 Giáo viên
               </th>
               <th
                 rowSpan={2}
-                className="px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
+                className="w-[84px] min-w-[84px] px-3 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
               >
                 Học viên
               </th>
               <th
                 rowSpan={2}
-                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
+                className="w-[106px] min-w-[106px] px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
               >
                 Khai giảng ↑
               </th>
               <th
                 rowSpan={2}
-                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
+                className="w-[106px] min-w-[106px] px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
               >
                 Bế giảng
               </th>
               <th
                 rowSpan={2}
-                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 whitespace-nowrap"
+                className="w-[106px] min-w-[106px] px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
               >
                 Sát hạch
               </th>
               <th
                 rowSpan={2}
-                className="px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
+                className="w-[148px] min-w-[148px] px-3.5 py-2.5 bg-slate-50 border-r border-b border-slate-200 text-center whitespace-nowrap"
               >
                 Trạng thái
               </th>
@@ -553,17 +659,17 @@ export default function DashboardTable({
               )}
             </tr>
             <tr>
-              <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-emerald-50 text-emerald-800 text-center whitespace-nowrap">
+              <th className="w-[92px] min-w-[92px] px-2.5 py-1.5 border-r border-b border-slate-200 bg-emerald-50 text-emerald-800 text-center whitespace-nowrap">
                 BĐ
               </th>
-              <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-emerald-50 text-emerald-800 text-center whitespace-nowrap">
+              <th className="w-[92px] min-w-[92px] px-2.5 py-1.5 border-r border-b border-slate-200 bg-emerald-50 text-emerald-800 text-center whitespace-nowrap">
                 KT
               </th>
-              <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-amber-50 text-amber-800 text-center whitespace-nowrap">
+              <th className="w-[92px] min-w-[92px] px-2.5 py-1.5 border-r border-b border-slate-200 bg-amber-50 text-amber-800 text-center whitespace-nowrap">
                 BĐ
               </th>
               <th
-                className={`px-2.5 py-1.5 ${
+                className={`w-[92px] min-w-[92px] px-2.5 py-1.5 ${
                   isOto ? "border-r " : ""
                 }border-b border-slate-200 bg-amber-50 text-amber-800 text-center whitespace-nowrap`}
               >
@@ -571,16 +677,16 @@ export default function DashboardTable({
               </th>
               {isOto && (
                 <>
-                  <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-orange-50 text-orange-800 text-center whitespace-nowrap">
+                  <th className="w-[92px] min-w-[92px] px-2.5 py-1.5 border-r border-b border-slate-200 bg-orange-50 text-orange-800 text-center whitespace-nowrap">
                     BĐ
                   </th>
-                  <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-orange-50 text-orange-800 text-center whitespace-nowrap">
+                  <th className="w-[92px] min-w-[92px] px-2.5 py-1.5 border-r border-b border-slate-200 bg-orange-50 text-orange-800 text-center whitespace-nowrap">
                     KT
                   </th>
-                  <th className="px-2.5 py-1.5 border-r border-b border-slate-200 bg-sky-50 text-sky-800 text-center whitespace-nowrap">
+                  <th className="w-[92px] min-w-[92px] px-2.5 py-1.5 border-r border-b border-slate-200 bg-sky-50 text-sky-800 text-center whitespace-nowrap">
                     BĐ
                   </th>
-                  <th className="px-2.5 py-1.5 border-b border-slate-200 bg-sky-50 text-sky-800 text-center whitespace-nowrap">
+                  <th className="w-[92px] min-w-[92px] px-2.5 py-1.5 border-b border-slate-200 bg-sky-50 text-sky-800 text-center whitespace-nowrap">
                     KT
                   </th>
                 </>
@@ -628,60 +734,84 @@ export default function DashboardTable({
                     const inCb = stat.includes("cabin");
                     const inDat = stat.includes("dat");
                     const badge = getStatusBadge(course.status);
+                    const isTT = isTienThanhCenter(course.trungTam);
                     const isPlannedXeOnly =
                       (course.allocatedXe || 0) === 0 && (course.soXeKeHoach || 0) > 0;
 
                     return (
                       <tr
                         key={course.id}
-                        className="group hover:bg-slate-50 transition-colors bg-white [&>td]:border-b [&>td]:border-slate-100"
+                        className={`group transition-colors [&>td]:border-b [&>td]:border-slate-100 ${
+                          isTT
+                            ? "bg-amber-50/20 hover:bg-amber-50/45"
+                            : "bg-white hover:bg-slate-50"
+                        }`}
                       >
                         {/* 1. Mã khóa */}
-                        <td className="sticky left-0 z-20 px-3.5 py-2.5 font-mono text-xs font-semibold text-slate-700 border-r border-slate-200 bg-white group-hover:bg-slate-50 shadow-[2px_0_5px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap">
+                        <td
+                          className={`sticky left-0 z-20 w-[178px] min-w-[178px] px-3 py-2.5 font-mono text-xs font-semibold text-slate-700 border-r border-slate-200 border-l-[3.5px] shadow-[2px_0_5px_-2px_rgba(15,23,42,0.08)] whitespace-nowrap ${
+                            isTT
+                              ? "border-l-amber-500 bg-[#fffdf5] group-hover:bg-amber-50"
+                              : "border-l-indigo-600 bg-white group-hover:bg-slate-50"
+                          }`}
+                        >
                           <Link
                             href={`/courses/${course.id}`}
                             className="hover:text-indigo-700 inline-flex items-center gap-1.5 whitespace-nowrap"
                           >
-                            <span className="text-[11px] font-sans text-slate-400">
+                            <span className="inline-block w-5 text-right shrink-0 text-[11px] font-sans text-slate-400 tabular-nums">
                               {idx + 1}.
                             </span>
-                            {course.id}
+                            <span
+                              className={`inline-flex items-center justify-center w-6 py-0.5 rounded font-sans text-[9.5px] font-black uppercase shrink-0 ${
+                                isTT
+                                  ? "bg-amber-500 text-slate-950"
+                                  : "bg-indigo-600 text-white"
+                              }`}
+                            >
+                              {isTT ? "TT" : "ĐP"}
+                            </span>
+                            <span>{course.id}</span>
                           </Link>
                         </td>
 
-                        {/* 2. Tên khóa (kèm nút Sửa ngày & Phân công tách bạch) */}
-                        <td className="px-3.5 py-2.5 border-r border-slate-100 whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
+                        {/* 2. Tên khóa (kèm nút Sửa ngày & Phân công căn thẳng cột phải) */}
+                        <td className="min-w-[310px] px-3.5 py-2.5 border-r border-slate-100 whitespace-nowrap">
+                          <div className="flex items-center justify-between gap-3 w-full">
                             <Link
                               href={`/courses/${course.id}`}
-                              title="Xem chi tiết khóa học"
-                              className="font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 whitespace-nowrap"
+                              title={`Xem chi tiết khóa ${course.name || course.id}`}
+                              className="font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 min-w-0 truncate"
                             >
-                              {course.name || course.id}
+                              <span className="truncate">{course.name || course.id}</span>
                               <ExternalLink className="w-3 h-3 text-slate-300 group-hover:text-indigo-400 shrink-0 transition-colors" />
                             </Link>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditingCourse({
-                                  ...course,
-                                  trungTam: course.trungTam || selectedCenter,
-                                })
-                              }
-                              title="Chỉnh sửa lịch ngày khóa đào tạo"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold transition-colors cursor-pointer"
-                            >
-                              <Edit className="w-2.5 h-2.5 shrink-0" />
-                              <span>Sửa ngày</span>
-                            </button>
-                            <Link
-                              href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
-                              title="Phân công Xe & Giáo viên"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[10px] font-bold transition-colors"
-                            >
-                              <Car className="w-2.5 h-2.5 shrink-0" />
-                              <span>Phân công</span>
-                            </Link>
+                            <div className="inline-flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditingCourse({
+                                    ...course,
+                                    trungTam:
+                                      course.trungTam ||
+                                      (selectedCenter === "Tất cả" ? "Đại Phát" : selectedCenter),
+                                  })
+                                }
+                                title="Chỉnh sửa lịch ngày khóa đào tạo"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold transition-colors cursor-pointer"
+                              >
+                                <Edit className="w-2.5 h-2.5 shrink-0" />
+                                <span>Sửa ngày</span>
+                              </button>
+                              <Link
+                                href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
+                                title="Phân công Xe & Giáo viên"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[10px] font-bold transition-colors"
+                              >
+                                <Car className="w-2.5 h-2.5 shrink-0" />
+                                <span>Phân công</span>
+                              </Link>
+                            </div>
                           </div>
                         </td>
 
@@ -713,17 +843,17 @@ export default function DashboardTable({
                         </td>
 
                         {/* 6. Khai giảng */}
-                        <td className="px-3.5 py-2.5 text-slate-700 font-medium border-r border-slate-100 whitespace-nowrap tabular-nums">
+                        <td className="px-3.5 py-2.5 text-center text-slate-700 font-medium border-r border-slate-100 whitespace-nowrap tabular-nums">
                           {course.khaiGiang || "-"}
                         </td>
 
                         {/* 7. Bế giảng */}
-                        <td className="px-3.5 py-2.5 text-slate-700 border-r border-slate-100 whitespace-nowrap tabular-nums">
+                        <td className="px-3.5 py-2.5 text-center text-slate-700 border-r border-slate-100 whitespace-nowrap tabular-nums">
                           {course.beGiang || "-"}
                         </td>
 
                         {/* 8. Sát hạch */}
-                        <td className="px-3.5 py-2.5 font-semibold text-rose-600 border-r border-slate-100 whitespace-nowrap tabular-nums">
+                        <td className="px-3.5 py-2.5 text-center font-semibold text-rose-600 border-r border-slate-100 whitespace-nowrap tabular-nums">
                           {course.satHach || "-"}
                         </td>
 

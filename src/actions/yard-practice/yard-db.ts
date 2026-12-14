@@ -99,11 +99,17 @@ export async function ensureYardTables(pool: sql.ConnectionPool) {
       bien_so NVARCHAR(30) NOT NULL,
       hang_xe NVARCHAR(20) NOT NULL,
       so_xe NVARCHAR(20) NULL,
+      ten_xe NVARCHAR(100) NULL,
       yard_site_id INT NOT NULL,
       qr_code NVARCHAR(32) NOT NULL,
       is_active BIT NOT NULL DEFAULT 1,
       created_at DATETIME NOT NULL DEFAULT GETDATE()
     );
+
+    IF COL_LENGTH('dbo.yard_cars', 'ten_xe') IS NULL
+    BEGIN
+      ALTER TABLE yard_cars ADD ten_xe NVARCHAR(100) NULL;
+    END
 
     IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'UX_yard_cars_qr_code' AND object_id = OBJECT_ID('yard_cars'))
     CREATE UNIQUE INDEX UX_yard_cars_qr_code ON yard_cars(qr_code);

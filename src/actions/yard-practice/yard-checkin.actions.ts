@@ -37,12 +37,80 @@ export type TodayCarBookingItem = {
   check_out_hm: string | null;
 };
 
+export type YardCheckoutSummary = {
+  registrantName: string;
+  bienSo: string;
+  tenXe: string | null;
+  soXe: string | null;
+  hangXe: string;
+  tenSan: string;
+  checkInHM: string;
+  checkOutHM: string;
+  actualMinutes: number;
+  billedHours: number;
+  unitPricePerHour: number;
+  totalAmount: number;
+  gridStartHour: number;
+  gridEndHour: number;
+};
+
+const FALLBACK_YARD_RATES: Record<string, number> = {
+  "B STD": 250000,
+  "B SS": 250000,
+  "B.01": 250000,
+  B: 250000,
+  C1: 350000,
+  C: 400000,
+  D2: 500000,
+  A1: 100000,
+  A: 150000,
+};
+
+function normalizeHangForYardRate(rawHang?: string | null): string {
+  const h = (rawHang || "").trim();
+  if (!h) return "B SS";
+  if (h === "B-TD" || h === "B01" || h === "B.01") return "B STD";
+  if (h === "B-SS" || h === "B1" || h === "B2" || h === "B") return "B SS";
+  return h;
+}
+
+async function resolveYardHourlyRateForHang(
+  pool: sql.ConnectionPool,
+  rawHang?: string | null
+): Promise<number> {
+  const raw = (rawHang || "").trim();
+  const norm = normalizeHangForYardRate(raw);
+  try {
+    const res = await pool
+      .request()
+      .input("raw", sql.NVarChar, raw)
+      .input("norm", sql.NVarChar, norm)
+      .query(`
+        SELECT hang_xe, price_per_hour
+        FROM yard_practice_rates
+        WHERE hang_xe IN (@raw, @norm)
+      `);
+    const byRaw = res.recordset.find((r: any) => r.hang_xe === raw);
+    if (byRaw && Number(byRaw.price_per_hour) >= 0) {
+      return Number(byRaw.price_per_hour);
+    }
+    const byNorm = res.recordset.find((r: any) => r.hang_xe === norm);
+    if (byNorm && Number(byNorm.price_per_hour) >= 0) {
+      return Number(byNorm.price_per_hour);
+    }
+  } catch {
+    // fallback below
+  }
+  return FALLBACK_YARD_RATES[raw] ?? FALLBACK_YARD_RATES[norm] ?? 0;
+}
+
 export type YardCarScanState = {
   car: {
     id: number;
     bien_so: string;
     hang_xe: string;
     so_xe: string | null;
+    ten_xe: string | null;
     qr_code: string;
     is_active: boolean;
   };
@@ -56,6 +124,7 @@ export type YardCarScanState = {
     rounding_mode: YardRoundingMode;
     is_active: boolean;
   };
+  unitPricePerHour: number;
   todayISO: string;
   nowHour: number;
   nowHM: string;
@@ -103,7 +172,7 @@ export async function getYardCarScanState(qrCode: string): Promise<{
       .input("today", sql.Date, vnNow.dateISO)
       .query(`
         SELECT TOP 1
-          c.id as car_id, c.bien_so, c.hang_xe, c.so_xe, c.qr_code, c.is_active as car_active,
+          c.id as car_id, c.bien_so, c.hang_xe, c.so_xe, c.ten_xe, c.qr_code, c.is_active as car_active,
           ys.id as site_id, ys.ten_san, ys.dia_diem, ys.start_hour, ys.end_hour,
           ys.grace_minutes, ys.rounding_mode, ys.is_active as site_active,
           ISNULL(o.is_closed, 0) as is_closed,
@@ -131,7 +200,7 @@ export async function getYardCarScanState(qrCode: string): Promise<{
     }
 
     // Kiểm tra có ca nào đang ở trạng thái 'Đang tập' trên xe này không (kể cả quên checkout từ trước)
-    const [activeRes, todaySchedRes, teachersRes] = await Promise.all([
+    const [activeRes, todaySchedRes, teachersRes, unitPricePerHour] = await Promise.all([
       pool
         .request()
         .input("carId", sql.Int, row.car_id)
@@ -156,6 +225,7 @@ export async function getYardCarScanState(qrCode: string): Promise<{
           ORDER BY start_hour ASC, id ASC
         `),
       getAllTeachersForYardSelect(),
+      resolveYardHourlyRateForHang(pool, row.hang_xe),
     ]);
 
     let activeSession: ActiveCarSession | null = null;
@@ -222,6 +292,7 @@ export async function getYardCarScanState(qrCode: string): Promise<{
           bien_so: row.bien_so,
           hang_xe: row.hang_xe,
           so_xe: row.so_xe,
+          ten_xe: row.ten_xe || null,
           qr_code: row.qr_code,
           is_active: Boolean(row.car_active),
         },
@@ -235,6 +306,7 @@ export async function getYardCarScanState(qrCode: string): Promise<{
           rounding_mode: (row.rounding_mode || "half_hour") as YardRoundingMode,
           is_active: Boolean(row.site_active),
         },
+        unitPricePerHour,
         todayISO: vnNow.dateISO,
         nowHour: vnNow.hour,
         nowHM: vnNow.hm,
@@ -515,53 +587,56 @@ export async function checkInYardCarByQr(params: {
     );
 
     if (conflictingNow) {
-      if (
-        conflictingNow.status === "Đã đăng ký" &&
-        conflictingNow.registrant_name.trim().toLowerCase() ===
+      if (conflictingNow.status === "Đã đăng ký") {
+        // Nếu đúng người đã đặt lịch lên nhận xe -> chuyển thẳng ca đặt trước sang 'Đang tập'
+        // Nếu người khác đến quét nhận xe thực tế ngoài sân -> không chặn lỗi, vẫn mở ca mới theo thực tế
+        if (
+          conflictingNow.registrant_name.trim().toLowerCase() ===
           cleanName.trim().toLowerCase()
-      ) {
-        await pool
-          .request()
-          .input("id", sql.Int, conflictingNow.id)
-          .input("now", sql.DateTime2, now)
-          .query(`
-            UPDATE yard_practice_schedules
-            SET status = N'Đang tập',
-                check_in_at = @now
-            WHERE id = @id
-          `);
+        ) {
+          await pool
+            .request()
+            .input("id", sql.Int, conflictingNow.id)
+            .input("now", sql.DateTime2, now)
+            .query(`
+              UPDATE yard_practice_schedules
+              SET status = N'Đang tập',
+                  check_in_at = @now
+              WHERE id = @id
+            `);
 
-        void notifyYardPracticeTelegram({
-          event_type: "checkin",
-          registrant_type: conflictingNow.registrant_type,
-          registrant_id: conflictingNow.registrant_id,
-          registrant_name: conflictingNow.registrant_name,
-          booking_source: conflictingNow.booking_source,
-          practice_date: conflictingNow.practice_date,
-          start_hour: Number(conflictingNow.start_hour),
-          duration_hours: Number(conflictingNow.duration_hours),
-          check_in_hm: vnNow.hm,
-          so_xe: car.so_xe,
-          bien_so: car.bien_so,
-          hang_xe: car.hang_xe,
-          ten_san: car.ten_san,
-        });
+          void notifyYardPracticeTelegram({
+            event_type: "checkin",
+            registrant_type: conflictingNow.registrant_type,
+            registrant_id: conflictingNow.registrant_id,
+            registrant_name: conflictingNow.registrant_name,
+            booking_source: conflictingNow.booking_source,
+            practice_date: conflictingNow.practice_date,
+            start_hour: Number(conflictingNow.start_hour),
+            duration_hours: Number(conflictingNow.duration_hours),
+            check_in_hm: vnNow.hm,
+            so_xe: car.so_xe,
+            bien_so: car.bien_so,
+            hang_xe: car.hang_xe,
+            ten_san: car.ten_san,
+          });
 
-        revalidatePath("/yard-practice");
+          revalidatePath("/yard-practice");
+          return {
+            success: true,
+            scheduleId: Number(conflictingNow.id),
+            registrantName: conflictingNow.registrant_name,
+            checkInHM: vnNow.hm,
+          };
+        }
+      } else {
         return {
-          success: true,
-          scheduleId: Number(conflictingNow.id),
-          registrantName: conflictingNow.registrant_name,
-          checkInHM: vnNow.hm,
+          success: false,
+          error: `Xe đang trong ca tập của ${conflictingNow.registrant_name} (${conflictingNow.start_hour}:00 - ${
+            Number(conflictingNow.start_hour) + Number(conflictingNow.duration_hours)
+          }:00). Vui lòng Check-out trước!`,
         };
       }
-
-      return {
-        success: false,
-        error: `Khung giờ ${conflictingNow.start_hour}:00 - ${
-          Number(conflictingNow.start_hour) + Number(conflictingNow.duration_hours)
-        }:00 đã có lịch đặt trước của ${conflictingNow.registrant_name}!`,
-      };
     }
 
     // Tính số giờ trống tối đa từ startHour đến ca đặt kế tiếp (tối thiểu gán 1 giờ trên lưới để ca tập chạy ngay)
@@ -664,7 +739,7 @@ export async function checkOutYardCarByQr(params: {
         SELECT s.id, s.registrant_type, s.registrant_id, s.registrant_name, s.booking_source,
           CONVERT(varchar, s.practice_date, 23) as practice_date,
           s.start_hour, s.duration_hours, s.yard_car_id, s.status, s.check_in_at, s.note,
-          c.bien_so, c.hang_xe, c.so_xe,
+          c.bien_so, c.hang_xe, c.so_xe, c.ten_xe,
           ys.ten_san, ys.start_hour as site_start, ys.end_hour as site_end,
           ys.grace_minutes, ys.rounding_mode
         FROM yard_practice_schedules s
@@ -692,6 +767,8 @@ export async function checkOutYardCarByQr(params: {
     const grace = Number(row.grace_minutes ?? 15);
     const roundingMode = (row.rounding_mode || "half_hour") as YardRoundingMode;
     const billedHours = computeBilledHours(actualMinutes, roundingMode, grace);
+    const unitPricePerHour = await resolveYardHourlyRateForHang(pool, row.hang_xe);
+    const totalAmount = Math.round(billedHours * unitPricePerHour);
 
     // Đồng bộ khung giờ hiển thị trên Bảng Lưới Lịch Tập (start_hour & duration_hours):
     let updatedStartHour = Number(row.start_hour);
@@ -796,6 +873,8 @@ export async function checkOutYardCarByQr(params: {
       bien_so: row.bien_so,
       hang_xe: row.hang_xe,
       ten_san: row.ten_san,
+      unit_price: unitPricePerHour,
+      total_amount: totalAmount,
     });
 
     revalidatePath("/yard-practice");
@@ -803,13 +882,20 @@ export async function checkOutYardCarByQr(params: {
       success: true,
       summary: {
         registrantName: row.registrant_name,
+        bienSo: row.bien_so,
+        tenXe: row.ten_xe || null,
+        soXe: row.so_xe || null,
+        hangXe: row.hang_xe,
+        tenSan: row.ten_san,
         checkInHM: vnIn.hm,
         checkOutHM: vnOut.hm,
         actualMinutes,
         billedHours,
+        unitPricePerHour,
+        totalAmount,
         gridStartHour: updatedStartHour,
         gridEndHour: updatedStartHour + updatedDuration,
-      },
+      } satisfies YardCheckoutSummary,
     };
   } catch (error: any) {
     console.error("Lỗi khi Check-out QR xe tập sân:", error);
@@ -837,15 +923,7 @@ export async function toggleYardCarByQrScan(params: {
   scheduleId?: number;
   registrantName?: string;
   checkInHM?: string;
-  checkoutSummary?: {
-    registrantName: string;
-    checkInHM: string;
-    checkOutHM: string;
-    actualMinutes: number;
-    billedHours: number;
-    gridStartHour: number;
-    gridEndHour: number;
-  };
+  checkoutSummary?: YardCheckoutSummary;
   scanState?: YardCarScanState;
 }> {
   const cleanCode = extractCarQrToken(params.qrCode);
@@ -918,6 +996,7 @@ export async function toggleYardCarByQrScan(params: {
       if (ro?.check_out_at) {
         const outMs = new Date(ro.check_out_at).getTime();
         if (nowMs - outMs >= 0 && nowMs - outMs < debounceSec * 1000) {
+          const roBilled = Number(ro.billed_hours || 0.5);
           return {
             success: true,
             actionPerformed: "ALREADY_JUST_CHECKED_OUT",
@@ -927,10 +1006,17 @@ export async function toggleYardCarByQrScan(params: {
             registrantName: ro.registrant_name,
             checkoutSummary: {
               registrantName: ro.registrant_name,
+              bienSo: st.car.bien_so,
+              tenXe: st.car.ten_xe || null,
+              soXe: st.car.so_xe || null,
+              hangXe: st.car.hang_xe,
+              tenSan: st.site.ten_san,
               checkInHM: formatVietnamHM(ro.check_in_at) || st.nowHM,
               checkOutHM: formatVietnamHM(ro.check_out_at) || st.nowHM,
               actualMinutes: Number(ro.actual_minutes || 1),
-              billedHours: Number(ro.billed_hours || 0.5),
+              billedHours: roBilled,
+              unitPricePerHour: st.unitPricePerHour,
+              totalAmount: Math.round(roBilled * st.unitPricePerHour),
               gridStartHour: Number(ro.start_hour),
               gridEndHour: Number(ro.start_hour) + Number(ro.duration_hours),
             },

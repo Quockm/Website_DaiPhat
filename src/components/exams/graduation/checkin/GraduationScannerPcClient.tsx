@@ -13,8 +13,10 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   CheckCircle2,
+  ClipboardList,
   Edit3,
   Expand,
+  Eye,
   Keyboard,
   Minimize2,
   Printer,
@@ -30,6 +32,7 @@ import {
   Wifi,
   X,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import type {
   GraduationCheckinSnapshotDto,
   GraduationCheckinStudentDto,
@@ -41,6 +44,8 @@ import type {
 } from "@/lib/graduation-checkin-types";
 import {
   GraduationThermalReceiptPreview,
+  buildGraduationTransferNote,
+  buildVietQrPayload,
   formatPaymentMethodLabel,
   formatVnd,
   printGraduationThermalReceipt,
@@ -178,6 +183,8 @@ export function GraduationScannerPcClient({
   // Modals
   const [openFeeModal, setOpenFeeModal] = useState<boolean>(false);
   const [openLedgerModal, setOpenLedgerModal] = useState<boolean>(false);
+  const [openReceiptPreviewModal, setOpenReceiptPreviewModal] =
+    useState<boolean>(false);
   const [editingBillStudent, setEditingBillStudent] =
     useState<GraduationCheckinStudentDto | null>(null);
 
@@ -299,6 +306,57 @@ export function GraduationScannerPcClient({
     }
     return snapshot.students[0] || null;
   }, [activeStudentCccd, lastScanResult, snapshot.students]);
+
+  const previewStudent = useMemo<GraduationCheckinStudentDto | null>(() => {
+    if (!activeStudent) return null;
+    if (activeStudent.checkedIn) return activeStudent;
+    const overrideNum = customOverrideFee.trim()
+      ? Math.max(
+          0,
+          Math.round(Number(customOverrideFee.replace(/[^\d]/g, "")) || 0)
+        )
+      : null;
+    const feeAmount =
+      activePaymentMethod === "EXEMPT"
+        ? 0
+        : overrideNum !== null
+          ? overrideNum
+          : activeStudent.suggestedFeeAmount;
+    const effectiveMethod: GraduationPaymentMethod =
+      feeAmount === 0 ? "EXEMPT" : activePaymentMethod;
+    return {
+      ...activeStudent,
+      paymentMethod: effectiveMethod,
+      feeAmount,
+    };
+  }, [activeStudent, activePaymentMethod, customOverrideFee]);
+
+  const liveTransferQr = useMemo(() => {
+    const target = previewStudent;
+    if (
+      !target ||
+      target.paymentMethod !== "TRANSFER" ||
+      target.billCancelled ||
+      target.feeAmount <= 0 ||
+      !snapshot.feeConfig.bankBin ||
+      !snapshot.feeConfig.bankAccountNo
+    ) {
+      return null;
+    }
+    const note = buildGraduationTransferNote(target);
+    const payload = buildVietQrPayload({
+      bankBin: snapshot.feeConfig.bankBin,
+      accountNo: snapshot.feeConfig.bankAccountNo,
+      amount: target.feeAmount,
+      description: note,
+    });
+    if (!payload) return null;
+    return {
+      payload,
+      note,
+      amount: target.feeAmount,
+    };
+  }, [previewStudent, snapshot.feeConfig]);
 
   const executeScanAndBill = useCallback(
     async (rawPayload: string) => {
@@ -454,6 +512,14 @@ export function GraduationScannerPcClient({
   // Lắng nghe phím tắt Desktop PC ([F4] In lại Bill, [F2] Sửa Bill, [Esc] Focus ô quét) & thu phím cứng Súng QR
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (openReceiptPreviewModal) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setOpenReceiptPreviewModal(false);
+          scanInputRef.current?.focus({ preventScroll: true });
+        }
+        return;
+      }
       if (openFeeModal || openLedgerModal || editingBillStudent) return;
 
       if (e.key === "F4") {
@@ -517,6 +583,7 @@ export function GraduationScannerPcClient({
   }, [
     openFeeModal,
     openLedgerModal,
+    openReceiptPreviewModal,
     editingBillStudent,
     activeStudent,
     handleReprintStudent,
@@ -707,6 +774,18 @@ export function GraduationScannerPcClient({
           </button>
 
           <Link
+            href={`/exams/graduation/checkin/roster${
+              selectedExamDate
+                ? `?examDate=${encodeURIComponent(selectedExamDate)}`
+                : ""
+            }`}
+            className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <ClipboardList className="w-3.5 h-3.5" />
+            Danh sách thi TN
+          </Link>
+
+          <Link
             href={`/exams/graduation/checkin${
               selectedExamDate
                 ? `?examDate=${encodeURIComponent(selectedExamDate)}`
@@ -753,7 +832,7 @@ export function GraduationScannerPcClient({
       {/* 2. BỐ CỤC CHIA ĐÔI MÀN HÌNH MÁY TÍNH (7/12 TRÁI: SÚNG QR + HỒ SƠ + BILL • 5/12 PHẢI: DANH SÁCH BILL & KỲ THI) */}
       <div className="grid grid-cols-12 gap-3 flex-1 min-h-0">
         {/* CỘT TRÁI (7/12): Ô QUÉT SÚNG QR + THẺ HỌC VIÊN + LIVE THERMAL BILL PREVIEW */}
-        <div className="col-span-12 xl:col-span-7 flex flex-col gap-3">
+        <div className="col-span-12 xl:col-span-7 flex flex-col gap-3 min-w-0">
           {/* Thanh cấu hình Bill nhanh & Ô hút mã Súng QR */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-3.5 space-y-3">
             {/* Dòng tùy chọn thu phí trước khi quét */}
@@ -947,15 +1026,13 @@ export function GraduationScannerPcClient({
             )}
           </div>
 
-          {/* KHỐI CHI TIẾT HỌC VIÊN VỪA QUÉT + BẢN XEM TRƯỚC BIÊN LAI NHIỆT */}
+          {/* KHỐI CHI TIẾT HỌC VIÊN VỪA QUÉT */}
           {activeStudent ? (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 grid grid-cols-12 gap-4 flex-1">
-              {/* Nửa trái: Hồ sơ + Ảnh 3x4 + STT cực lớn + Thi song song */}
-              <div className="col-span-12 md:col-span-7 flex flex-col justify-between gap-3">
-                <div className="space-y-3">
-                  {/* Dải STT nổi bật khớp đầu Biên bản TN */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 flex-1 min-w-0 flex flex-col justify-between gap-3">
+              <div className="space-y-3">
+                {/* Dải STT nổi bật khớp đầu Biên bản TN + nút Preview Bill */}
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-3 min-w-0">
                       <div className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-center min-w-[84px] shadow-xs">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
                           STT HỒ SƠ
@@ -970,15 +1047,19 @@ export function GraduationScannerPcClient({
                             HẠNG {activeStudent.displayHang}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                              activeStudent.isRetake
-                                ? "bg-amber-100 text-amber-900 border border-amber-300"
-                                : "bg-slate-100 text-slate-700 border border-slate-200"
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                              activeStudent.candidateType === "FAILED"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                : activeStudent.candidateType === "ABSENT"
+                                  ? "bg-amber-100 text-amber-900 border-amber-300"
+                                  : "bg-slate-100 text-slate-700 border-slate-200"
                             }`}
                           >
-                            {activeStudent.isRetake
-                              ? "Thi lại TN"
-                              : "Chính khóa"}
+                            {activeStudent.candidateType === "FAILED"
+                              ? "Rớt • Không thu tiền"
+                              : activeStudent.candidateType === "ABSENT"
+                                ? "Vắng • Thu như mới"
+                                : "Hồ sơ mới"}
                           </span>
                           {activeStudent.checkedIn ? (
                             <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-extrabold">
@@ -995,6 +1076,16 @@ export function GraduationScannerPcClient({
                         </h2>
                       </div>
                     </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setOpenReceiptPreviewModal(true)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-2xs transition cursor-pointer"
+                    title="Xem trước mẫu biên lai nhiệt"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                    Xem mẫu Bill ({paperWidth})
+                  </button>
                   </div>
 
                   {/* Khối Ảnh 3x4 & Thông tin chi tiết */}
@@ -1145,6 +1236,50 @@ export function GraduationScannerPcClient({
                       </button>
                     </div>
                   </div>
+
+                  {/* Hiển thị nhanh QR Chuyển khoản (VietQR) ngay trên màn hình khi chọn Chuyển khoản */}
+                  {liveTransferQr && (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 flex items-center gap-3.5">
+                      <div className="p-2 bg-white rounded-lg border border-indigo-200 shadow-2xs shrink-0">
+                        <QRCodeSVG
+                          value={liveTransferQr.payload}
+                          size={104}
+                          level="M"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1 text-xs">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-black text-indigo-950 uppercase">
+                            QR Chuyển Khoản (VietQR)
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold">
+                            Tự điền tiền &amp; nội dung
+                          </span>
+                        </div>
+                        <div className="font-bold text-slate-900">
+                          {snapshot.feeConfig.bankAccountName} •{" "}
+                          <span className="font-mono">
+                            {snapshot.feeConfig.bankAccountNo}
+                          </span>{" "}
+                          ({snapshot.feeConfig.bankName})
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
+                          <span>
+                            Số tiền:{" "}
+                            <strong className="text-emerald-700 font-mono">
+                              {formatVnd(liveTransferQr.amount)}
+                            </strong>
+                          </span>
+                          <span className="truncate">
+                            Nội dung CK:{" "}
+                            <strong className="font-mono text-indigo-900">
+                              {liveTransferQr.note}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Thanh phím tắt thao tác nhanh trên Máy tính */}
@@ -1185,20 +1320,6 @@ export function GraduationScannerPcClient({
                     <strong>F2</strong> Sửa Bill • <strong>Esc</strong> Ô quét
                   </div>
                 </div>
-              </div>
-
-              {/* Nửa phải: Tờ Biên lai nhiệt trực quan (K80 / K58) */}
-              <div className="col-span-12 md:col-span-5 bg-slate-100 rounded-xl border border-slate-200 p-3 flex flex-col items-center justify-center">
-                <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
-                  <Printer className="w-3.5 h-3.5 text-slate-700" />
-                  Mẫu Biên Lai Nhiệt ({paperWidth})
-                </div>
-                <GraduationThermalReceiptPreview
-                  student={activeStudent}
-                  feeConfig={snapshot.feeConfig}
-                  paperWidth={paperWidth}
-                />
-              </div>
             </div>
           ) : (
             <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500 flex-1 flex flex-col items-center justify-center">
@@ -1215,7 +1336,7 @@ export function GraduationScannerPcClient({
         </div>
 
         {/* CỘT PHẢI (5/12): BẢNG MÁY TÍNH MẬT ĐỘ CAO (VỪA XUẤT BILL / TOÀN BỘ DANH SÁCH STT 1..N) */}
-        <div className="col-span-12 xl:col-span-5 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col overflow-hidden max-h-[calc(100vh-145px)]">
+        <div className="col-span-12 xl:col-span-5 min-w-0 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col overflow-hidden max-h-[calc(100vh-145px)]">
           <div className="px-3.5 pt-2.5 pb-2 border-b border-slate-200 space-y-2 bg-slate-50/70">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1">
@@ -1351,7 +1472,9 @@ export function GraduationScannerPcClient({
                             </>
                           ) : (
                             <span className="text-[11px] text-slate-400 font-mono">
-                              {formatVnd(st.suggestedFeeAmount)}
+                              {st.suggestedFeeAmount === 0
+                                ? "0 đ (Rớt)"
+                                : formatVnd(st.suggestedFeeAmount)}
                             </span>
                           )}
                         </td>
@@ -1400,6 +1523,105 @@ export function GraduationScannerPcClient({
       </div>
 
       {/* MODALS */}
+      {openReceiptPreviewModal && activeStudent && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => {
+            setOpenReceiptPreviewModal(false);
+            scanInputRef.current?.focus({ preventScroll: true });
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                  <Printer className="w-4 h-4 text-indigo-600 shrink-0" />
+                  Xem trước Mẫu Biên Lai Nhiệt
+                </h3>
+                <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                  STT {activeStudent.stt} • {activeStudent.name}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden bg-white">
+                  {(["K80", "K58"] as const).map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setPaperWidth(w)}
+                      className={`px-2 py-1 text-[11px] font-bold transition cursor-pointer ${
+                        paperWidth === w
+                          ? "bg-slate-900 text-white"
+                          : "bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenReceiptPreviewModal(false);
+                    scanInputRef.current?.focus({ preventScroll: true });
+                  }}
+                  className="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 cursor-pointer"
+                  aria-label="Đóng"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-slate-100 p-5 overflow-y-auto flex justify-center">
+              <GraduationThermalReceiptPreview
+                student={previewStudent || activeStudent}
+                feeConfig={snapshot.feeConfig}
+                paperWidth={paperWidth}
+              />
+            </div>
+
+            <div className="px-4 py-3 border-t border-slate-200 bg-white flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenReceiptPreviewModal(false);
+                  scanInputRef.current?.focus({ preventScroll: true });
+                }}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Đóng (Esc)
+              </button>
+              {activeStudent.checkedIn ? (
+                <button
+                  type="button"
+                  onClick={() => handleReprintStudent(activeStudent)}
+                  className="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5 text-emerald-400" />
+                  In lại Bill nhiệt
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenReceiptPreviewModal(false);
+                    executeScanAndBill(activeStudent.cccd);
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  Check-in &amp; In Bill
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <GraduationFeeConfigModal
         open={openFeeModal}
         initialConfig={snapshot.feeConfig}

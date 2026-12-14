@@ -31,6 +31,7 @@ const CAMPAIGN_LABELS: Record<string, string> = {
   OTO: "Ô tô GĐ1",
   OTO_GD2: "Ô tô GĐ2",
   TUYEN_SINH: "Trúng tuyển",
+  HOC_SA_HINH: "Học Sa hình",
   NHAC_THI_SH: "Nhắc thi SH",
   NHAC_THI_TN: "Nhắc thi TN",
   RESEND: "Gửi lại",
@@ -344,6 +345,7 @@ export default function HistoryClient({
               <option value="OTO">Ô tô — GĐ1</option>
               <option value="OTO_GD2">Ô tô — GĐ2</option>
               <option value="MOTO">Mô tô</option>
+              <option value="HOC_SA_HINH">Thông báo Học Sa hình</option>
               <option value="NHAC_THI_SH">Nhắc thi Sát hạch</option>
               <option value="NHAC_THI_TN">Nhắc thi Tốt nghiệp</option>
             </select>

@@ -23,6 +23,7 @@ import {
 } from "@/actions/graduation/graduation.actions";
 import { getExamSchedules } from "@/actions/exam-schedules.actions";
 import { toDmyDash } from "@/lib/date-utils";
+import { parseGraduationUploadWorkbookRows } from "@/lib/graduation-excel-parser";
 import { useToast } from "@/components/ui/toast";
 import { GraduationWorkflowBar } from "./GraduationWorkflowBar";
 
@@ -113,19 +114,39 @@ export function GraduationUploadTab() {
     const sample = [
       {
         STT: 1,
-        SBD: "001",
-        CCCD: "079200012345",
+        SBD: "1",
+        "Mã đăng ký": "79106-20260817-000009",
         "Họ và tên": "NGUYỄN VĂN A",
-        "Ngày sinh": "15-05-2000",
-        Hạng: "B",
+        "Ngày sinh": "15/05/2000",
+        CCCD: "079200012345",
+        "Nơi cư trú": "Phường Tân Thới Hiệp, Thành phố Hồ Chí Minh",
+        "HẠNG": "C1",
+        "Hạng GPLX đã có": "A1",
+        "Khóa": "79106K260017",
+        "Mã khóa": "C1_K09",
+        "Người phụ trách": "Nguyễn Văn Thầy",
+        "Số HỢP ĐỒNG": "1/HĐĐT-79106K260017.C1.26",
+        "Ngày ký hợp đồng": "13/09/2026",
+        "Số TLHĐ": "1/TLHĐ-79106K260017.C1.26",
+        "Ngày ký TLHĐ": "14/12/2026",
       },
       {
         STT: 2,
-        SBD: "002",
-        CCCD: "079201054321",
+        SBD: "2",
+        "Mã đăng ký": "79106-20260818-000004",
         "Họ và tên": "TRẦN THỊ B",
-        "Ngày sinh": "20-10-2001",
-        Hạng: "B01",
+        "Ngày sinh": "20/10/2001",
+        CCCD: "079201054321",
+        "Nơi cư trú": "Xã Hóc Môn, Thành phố Hồ Chí Minh",
+        "HẠNG": "B",
+        "Hạng GPLX đã có": "",
+        "Khóa": "79106K260019",
+        "Mã khóa": "B_K12",
+        "Người phụ trách": "Trần Văn Giáo",
+        "Số HỢP ĐỒNG": "2/HĐĐT-79106K260019.B.26",
+        "Ngày ký hợp đồng": "13/09/2026",
+        "Số TLHĐ": "2/TLHĐ-79106K260019.B.26",
+        "Ngày ký TLHĐ": "14/12/2026",
       },
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
@@ -140,16 +161,6 @@ export function GraduationUploadTab() {
   ) => {
     const targetSchedule = isRetake ? retakeTargetSchedule : newListTargetSchedule;
 
-    if (isRetake && !targetSchedule) {
-      toast({
-        type: "warning",
-        title: "Chưa chọn Lịch thi TN cho danh sách thi lại",
-        description: "Vui lòng chọn ngày thi tốt nghiệp mới để gán cho học viên thi lại.",
-      });
-      if (e.target) e.target.value = "";
-      return;
-    }
-
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -160,63 +171,11 @@ export function GraduationUploadTab() {
       const data = await file.arrayBuffer();
       const workbook = XLSX.read(data);
       const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-      const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-      let headerRowIndex = 0;
-      for (let i = 0; i < Math.min(12, jsonData.length); i++) {
-        const row = jsonData[i] as any[];
-        if (
-          row?.some(
-            (cell) =>
-              typeof cell === "string" &&
-              (cell.toLowerCase().includes("cccd") ||
-                cell.toLowerCase().includes("cmnd") ||
-                cell.toLowerCase().includes("căn cước"))
-          )
-        ) {
-          headerRowIndex = i;
-          break;
-        }
-      }
-
-      const headers = ((jsonData[headerRowIndex] as any[]) || []).map((h) =>
-        typeof h === "string" ? h.toLowerCase().trim() : ""
+      const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as any[][];
+      const parsedStudents = parseGraduationUploadWorkbookRows(
+        jsonData,
+        targetSchedule
       );
-      const cccdIdx = headers.findIndex(
-        (h) => h.includes("cccd") || h.includes("cmnd") || h.includes("căn cước")
-      );
-      const sbdIdx = headers.findIndex(
-        (h) => h.includes("sbd") || h.includes("báo danh")
-      );
-      const nameIdx = headers.findIndex(
-        (h) => h.includes("họ và tên") || h.includes("họ tên") || h === "tên"
-      );
-      const dobIdx = headers.findIndex(
-        (h) => h.includes("ngày sinh") || h.includes("năm sinh")
-      );
-      const hangIdx = headers.findIndex((h) => h.includes("hạng"));
-
-      if (cccdIdx === -1) {
-        throw new Error(
-          "Không tìm thấy cột 'CCCD' (hoặc 'CMND') trong file Excel."
-        );
-      }
-
-      const parsedStudents: any[] = [];
-      for (let i = headerRowIndex + 1; i < jsonData.length; i++) {
-        const row = jsonData[i] as any[];
-        if (!row || row.length === 0 || !row[cccdIdx]) continue;
-
-        parsedStudents.push({
-          cccd: String(row[cccdIdx]).trim(),
-          stt: String(parsedStudents.length + 1),
-          sbd: sbdIdx !== -1 ? String(row[sbdIdx] || "").trim() : "",
-          name: nameIdx !== -1 ? String(row[nameIdx] || "").trim() : "",
-          dob: dobIdx !== -1 ? String(row[dobIdx] || "").trim() : "",
-          hang: hangIdx !== -1 ? String(row[hangIdx] || "").trim() : "",
-          exam_date: targetSchedule,
-        });
-      }
 
       if (parsedStudents.length === 0) {
         throw new Error("File Excel không có dòng học viên hợp lệ.");
@@ -428,7 +387,7 @@ export function GraduationUploadTab() {
                   : "Bấm chọn file Excel Danh Sách Dự Thi Mới"}
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                Cột nhận diện tự động: CCCD/CMND, SBD, Họ và tên, Ngày sinh, Hạng
+                Nhận diện đủ 16 cột: STT, SBD, Mã đăng ký, Họ tên, Ngày sinh, CCCD, Nơi cư trú, Hạng, GPLX đã có, Khóa, Mã khóa, Người phụ trách, HĐ &amp; TLHĐ
               </p>
             </div>
 
@@ -464,7 +423,7 @@ export function GraduationUploadTab() {
           <div className="p-4 sm:p-5 space-y-4 flex flex-col flex-1">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Chọn Ngày thi Tốt nghiệp mới (Tự động xóa KQ Rớt/Vắng kỳ trước):
+                Đích đến cho Học viên Thi lại (Tự kế thừa đủ 4 ĐK &amp; xóa KQ Rớt/Vắng cũ):
               </label>
               <select
                 value={retakeTargetSchedule}
@@ -472,10 +431,12 @@ export function GraduationUploadTab() {
                 aria-label="Chọn lịch thi lại"
                 className="w-full h-9 px-3 rounded-lg border border-amber-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
               >
-                <option value="">-- Chọn lịch thi TN cho đợt thi lại --</option>
+                <option value="">
+                  ★ Đưa vào Phòng chờ Xét điều kiện trước (Đã kế thừa đủ 4 ĐK)
+                </option>
                 {schedules.map((sc) => (
                   <option key={sc.id} value={sc.exam_date}>
-                    {sc.title} ({toDmyDash(sc.exam_date) || sc.exam_date})
+                    Xếp thẳng vào lịch: {sc.title} ({toDmyDash(sc.exam_date) || sc.exam_date})
                   </option>
                 ))}
               </select>
@@ -504,7 +465,7 @@ export function GraduationUploadTab() {
                   : "Bấm chọn file Excel Học Viên Thi Lại"}
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                Tự động gán nhãn Thi lại, kế thừa đủ hồ sơ &amp; gán sang Ngày thi mới
+                Nhận diện đủ 16 cột (Mã ĐK ghép ảnh NAS, Khóa/Mã khóa, Người phụ trách, lưu ngầm Nơi cư trú &amp; HĐ/TLHĐ) • Tự gán Thi lại &amp; đủ 4 ĐK
               </p>
             </div>
 

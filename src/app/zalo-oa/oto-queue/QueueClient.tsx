@@ -31,6 +31,7 @@ import { toDdMmYyyy, todayIsoDate } from "../components/zalo-file-utils";
 const CAMPAIGN_LABELS: Record<string, string> = {
   OTO_GD2: "Ô tô GĐ2",
   TUYEN_SINH: "Trúng tuyển",
+  HOC_SA_HINH: "Học Sa hình",
   NHAC_THI_SH: "Nhắc thi SH",
   NHAC_THI_TN: "Nhắc thi TN",
 };
@@ -390,7 +391,7 @@ export default function QueueClient({
               >
                 <option value="ALL">Tất cả chiến dịch hẹn giờ</option>
                 <option value="OTO_GD2">Chỉ Hàng chờ Ô tô GĐ2</option>
-                <option value="OTHER">Trúng tuyển / Nhắc lịch thi</option>
+                <option value="OTHER">Trúng tuyển / Sa hình / Nhắc thi</option>
               </select>
             )}
 

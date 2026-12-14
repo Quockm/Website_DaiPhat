@@ -18,6 +18,8 @@ const DEFAULT_YARD_RATES: Record<string, number> = {
   C1: 350000,
   C: 400000,
   D2: 500000,
+  A1: 100000,
+  A: 150000,
 };
 
 async function seedDefaultYardRates(pool: sql.ConnectionPool) {

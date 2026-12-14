@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import {
   MessageSquareMore,
@@ -67,17 +68,23 @@ export function notifyZaloUnreadChanged() {
 export default function ZaloUnreadNotifier({
   userRole = "Guest",
   rbacMatrix,
+  zaloEnabled,
   onUnreadCountChange,
 }: {
   userRole?: string;
   rbacMatrix?: RbacMatrixMap | null;
+  zaloEnabled?: boolean;
   onUnreadCountChange?: (totalUnreadMessages: number) => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const enabled = canReceiveZaloAlerts(userRole, rbacMatrix);
+  const enabled =
+    typeof zaloEnabled === "boolean"
+      ? zaloEnabled
+      : canReceiveZaloAlerts(userRole, rbacMatrix);
 
   const [open, setOpen] = useState(false);
+  const [portalBody, setPortalBody] = useState<HTMLElement | null>(null);
   const [unreadConversations, setUnreadConversations] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [items, setItems] = useState<ZaloUnreadItem[]>([]);
@@ -96,6 +103,10 @@ export default function ZaloUnreadNotifier({
   const lastSignatureRef = useRef<string>("");
   const lastCountRef = useRef<number>(0);
   const popupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setPortalBody(document.body);
+  }, []);
 
   const showPopup = useCallback(
     (payload: {
@@ -305,7 +316,7 @@ export default function ZaloUnreadNotifier({
 
         {/* BẢNG DROPDOWN DANH SÁCH KHÁCH NHẮN CHƯA ĐỌC */}
         {open && (
-          <div className="absolute right-0 mt-2 w-[calc(100vw-1.5rem)] sm:w-[380px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)] z-50 overflow-hidden">
+          <div className="absolute right-0 top-full mt-2 w-[calc(100vw-1.5rem)] sm:w-[380px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)] z-50 overflow-hidden">
             <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <MessageSquareMore className="w-4 h-4 text-sky-400 shrink-0" />
@@ -428,65 +439,68 @@ export default function ZaloUnreadNotifier({
       </div>
 
       {/* 2. THẺ THÔNG BÁO NỔI GÓC DƯỚI PHẢI KHI CÓ TIN NHẮN ZALO CHƯA ĐỌC / VỪA ĐẾN */}
-      {floatingPopup && (
-        <div className="fixed bottom-5 right-5 z-[95] w-[calc(100vw-2rem)] sm:w-[370px] rounded-2xl border border-sky-200 bg-white shadow-[0_20px_48px_-10px_rgba(2,132,199,0.28)] overflow-hidden animate-ui-in">
-          <div className="px-3.5 py-2 bg-gradient-to-r from-sky-600 to-indigo-600 text-white flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <MessageSquareMore className="w-4 h-4 shrink-0" />
-              <span className="text-xs font-extrabold truncate">
-                {floatingPopup.mode === "new"
-                  ? "Tin nhắn Zalo OA mới vừa đến!"
-                  : `Có ${floatingPopup.unreadMessages} tin nhắn Zalo OA chưa đọc`}
-              </span>
+      {floatingPopup &&
+        portalBody &&
+        createPortal(
+          <div className="fixed bottom-5 right-5 z-[95] w-[calc(100vw-2rem)] sm:w-[370px] rounded-2xl border border-sky-200 bg-white shadow-[0_20px_48px_-10px_rgba(2,132,199,0.28)] overflow-hidden animate-ui-in">
+            <div className="px-3.5 py-2 bg-gradient-to-r from-sky-600 to-indigo-600 text-white flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <MessageSquareMore className="w-4 h-4 shrink-0" />
+                <span className="text-xs font-extrabold truncate">
+                  {floatingPopup.mode === "new"
+                    ? "Tin nhắn Zalo OA mới vừa đến!"
+                    : `Có ${floatingPopup.unreadMessages} tin nhắn Zalo OA chưa đọc`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFloatingPopup(null)}
+                className="text-white/80 hover:text-white p-0.5 rounded cursor-pointer"
+                title="Đóng thông báo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setFloatingPopup(null)}
-              className="text-white/80 hover:text-white p-0.5 rounded cursor-pointer"
-              title="Đóng thông báo"
+
+            <div
+              onClick={() => handleOpenConversation(floatingPopup.topItem.zaloUserId)}
+              className="p-3.5 hover:bg-sky-50/50 transition-colors cursor-pointer flex items-start gap-3"
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
+              {floatingPopup.topItem.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={floatingPopup.topItem.avatarUrl}
+                  alt={floatingPopup.topItem.displayName}
+                  className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white font-bold text-sm flex items-center justify-center uppercase shrink-0">
+                  {floatingPopup.topItem.displayName.charAt(0)}
+                </div>
+              )}
 
-          <div
-            onClick={() => handleOpenConversation(floatingPopup.topItem.zaloUserId)}
-            className="p-3.5 hover:bg-sky-50/50 transition-colors cursor-pointer flex items-start gap-3"
-          >
-            {floatingPopup.topItem.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={floatingPopup.topItem.avatarUrl}
-                alt={floatingPopup.topItem.displayName}
-                className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-white font-bold text-sm flex items-center justify-center uppercase shrink-0">
-                {floatingPopup.topItem.displayName.charAt(0)}
-              </div>
-            )}
-
-            <div className="flex-1 min-w-0">
-              <p className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                {floatingPopup.topItem.displayName}
-              </p>
-              <p className="text-xs text-slate-600 line-clamp-2 mt-0.5 leading-relaxed">
-                {floatingPopup.topItem.preview || "Khách hàng vừa gửi tin nhắn mới qua Zalo OA."}
-              </p>
-              <div className="mt-2 flex items-center justify-between">
-                <span className="text-[11px] text-slate-400">
-                  {floatingPopup.unreadConversations > 1
-                    ? `Và ${floatingPopup.unreadConversations - 1} khách hàng khác chưa đọc`
-                    : formatRelativeVi(floatingPopup.topItem.lastMessageAt)}
-                </span>
-                <span className="text-xs font-bold text-sky-700 inline-flex items-center gap-1">
-                  Trả lời ngay <ArrowRight className="w-3.5 h-3.5" />
-                </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                  {floatingPopup.topItem.displayName}
+                </p>
+                <p className="text-xs text-slate-600 line-clamp-2 mt-0.5 leading-relaxed">
+                  {floatingPopup.topItem.preview || "Khách hàng vừa gửi tin nhắn mới qua Zalo OA."}
+                </p>
+                <div className="mt-2 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400">
+                    {floatingPopup.unreadConversations > 1
+                      ? `Và ${floatingPopup.unreadConversations - 1} khách hàng khác chưa đọc`
+                      : formatRelativeVi(floatingPopup.topItem.lastMessageAt)}
+                  </span>
+                  <span className="text-xs font-bold text-sky-700 inline-flex items-center gap-1">
+                    Trả lời ngay <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          portalBody
+        )}
     </>
   );
 }

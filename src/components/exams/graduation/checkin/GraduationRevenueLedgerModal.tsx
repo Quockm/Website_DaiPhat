@@ -200,7 +200,12 @@ export function GraduationRevenueLedgerModal({
       "Ngày Sinh": s.dob,
       "Số CCCD": s.cccd,
       "Hạng Xe": s.displayHang,
-      "Loại Thi": s.isRetake ? "Thi lại TN" : "Chính khóa",
+      "Loại Thi":
+        s.candidateType === "FAILED"
+          ? "Rớt (Miễn thu)"
+          : s.candidateType === "ABSENT"
+            ? "Vắng (Thi lại)"
+            : "Hồ sơ mới",
       "Khóa Học": s.maKhoa || s.tenKhoa,
       "Giáo Viên": s.gv,
       "Số Tiền Thu (VNĐ)": s.billCancelled ? 0 : s.feeAmount,

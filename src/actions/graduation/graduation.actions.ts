@@ -10,6 +10,9 @@ import {
   isMotoGraduationClass,
   isTienThanhGraduationCenter,
 } from "@/lib/graduation-logic";
+import { ensureGraduationStudentColumns } from "@/lib/graduation-student-schema";
+import { normalizeCccd12, resolveCourseCodePair } from "@/lib/graduation-excel-parser";
+import { extractBaseNasCourseCode } from "@/lib/training-cards";
 
 function revalidateGraduationPaths() {
   revalidatePath("/exams/graduation/upload");
@@ -145,6 +148,7 @@ export async function getGraduationStudents() {
   try {
     await requireModulePermission("tot_nghiep");
     const pool = await getDbConnection("DP_SH_System");
+    await ensureGraduationStudentColumns(pool);
     const defaultDb = (process.env.SQL_DATABASE || "dp_system").replace(
       /[^a-zA-Z0-9_]/g,
       ""
@@ -155,6 +159,7 @@ export async function getGraduationStudents() {
         g.id,
         LTRIM(RTRIM(ISNULL(g.cccd, ''))) AS cccd,
         g.stt,
+        LTRIM(RTRIM(ISNULL(g.stt_goc, ''))) AS stt_goc,
         g.sbd,
         g.name,
         g.dob,
@@ -173,13 +178,21 @@ export async function getGraduationStudents() {
         ISNULL(g.kq_final, N'') AS kq_final,
         ISNULL(g.is_retake, 0) AS is_retake,
         g.file_completion_date,
-        ISNULL(hv.MaKhoa, N'') AS khoa,
-        ISNULL(hv.TenKhoa, N'') AS ten_khoa,
-        CAST(CASE WHEN EXISTS (
+        COALESCE(NULLIF(LTRIM(RTRIM(g.ma_dk)), N''), hv.MaDK, N'') AS ma_dk,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.ma_khoa)), N''), hv.MaKhoa, N'') AS khoa,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.ten_khoa)), N''), hv.TenKhoa, N'') AS ten_khoa,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.dia_chi)), N''), hv.DiaChi, N'') AS dia_chi,
+        LTRIM(RTRIM(ISNULL(g.hang_gplx_da_co, N''))) AS hang_gplx_da_co,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.nguoi_phu_trach)), N''), hv.GiaoVien, N'') AS nguoi_phu_trach,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.so_hop_dong)), N''), hv.SoHopDong_Oto, N'') AS so_hop_dong,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.ngay_ky_hd)), N''), hv.NgayKyHD_Oto, N'') AS ngay_ky_hd,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.so_tlhd)), N''), hv.SoTLHD_Oto, N'') AS so_tlhd,
+        COALESCE(NULLIF(LTRIM(RTRIM(g.ngay_ky_tlhd)), N''), hv.NgayKyTLHD_Oto, N'') AS ngay_ky_tlhd,
+        CAST(CASE WHEN COALESCE(NULLIF(LTRIM(RTRIM(g.so_hop_dong)), N''), hv.SoHopDong_Oto, N'') <> N'' OR EXISTS (
           SELECT 1 FROM DP_SH_System.dbo.print_logs p
           WHERE p.entity_type = 'STUDENT' AND LTRIM(RTRIM(p.entity_id)) = LTRIM(RTRIM(g.cccd)) AND p.document_type = 'HOP_DONG'
         ) THEN 1 ELSE 0 END AS BIT) AS in_hop_dong,
-        CAST(CASE WHEN EXISTS (
+        CAST(CASE WHEN COALESCE(NULLIF(LTRIM(RTRIM(g.so_tlhd)), N''), hv.SoTLHD_Oto, N'') <> N'' OR EXISTS (
           SELECT 1 FROM DP_SH_System.dbo.print_logs p
           WHERE p.entity_type = 'STUDENT' AND LTRIM(RTRIM(p.entity_id)) = LTRIM(RTRIM(g.cccd)) AND p.document_type = 'THANH_LY'
         ) THEN 1 ELSE 0 END AS BIT) AS in_thanh_ly,
@@ -190,18 +203,31 @@ export async function getGraduationStudents() {
       FROM DP_SH_System.dbo.graduation_students g
       OUTER APPLY (
         SELECT TOP 1
+          LTRIM(RTRIM(ISNULL(h.MaDK, N''))) AS MaDK,
           ISNULL(k.MaKhoa, h.MaKhoa) AS MaKhoa,
           ISNULL(NULLIF(LTRIM(RTRIM(k.TenKhoa)), N''), ISNULL(k.MaKhoa, h.MaKhoa)) AS TenKhoa,
           ISNULL(NULLIF(LTRIM(RTRIM(k.Hang)), N''), ISNULL(h.HangDangKy, N'')) AS Hang,
-          ISNULL(NULLIF(LTRIM(RTRIM(k.TrungTam)), N''), N'Đại Phát') AS TrungTam
+          ISNULL(NULLIF(LTRIM(RTRIM(k.TrungTam)), N''), N'Đại Phát') AS TrungTam,
+          LTRIM(RTRIM(ISNULL(h.DiaChi, N''))) AS DiaChi,
+          LTRIM(RTRIM(ISNULL(h.GiaoVien, N''))) AS GiaoVien,
+          LTRIM(RTRIM(ISNULL(h.SoHopDong_Oto, N''))) AS SoHopDong_Oto,
+          LTRIM(RTRIM(ISNULL(h.NgayKyHD_Oto, N''))) AS NgayKyHD_Oto,
+          LTRIM(RTRIM(ISNULL(h.SoTLHD_Oto, N''))) AS SoTLHD_Oto,
+          LTRIM(RTRIM(ISNULL(h.NgayKyTLHD_Oto, N''))) AS NgayKyTLHD_Oto
         FROM ${defaultDb}.dbo.App_HocVien_V2 h
         LEFT JOIN ${defaultDb}.dbo.App_Khoa k
           ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
           OR LTRIM(RTRIM(k.TenKhoa)) = LTRIM(RTRIM(h.MaKhoa))
         WHERE LTRIM(RTRIM(h.CCCD)) = LTRIM(RTRIM(g.cccd))
-        ORDER BY h.NgayNhap DESC, h.MaDK DESC
+           OR (NULLIF(LTRIM(RTRIM(g.ma_dk)), N'') IS NOT NULL AND LTRIM(RTRIM(h.MaDK)) = LTRIM(RTRIM(g.ma_dk)))
+        ORDER BY
+          CASE WHEN NULLIF(LTRIM(RTRIM(g.ma_dk)), N'') IS NOT NULL AND LTRIM(RTRIM(h.MaDK)) = LTRIM(RTRIM(g.ma_dk)) THEN 0 ELSE 1 END ASC,
+          CASE WHEN NULLIF(LTRIM(RTRIM(g.ma_khoa)), N'') IS NOT NULL AND LTRIM(RTRIM(ISNULL(k.MaKhoa, h.MaKhoa))) = LTRIM(RTRIM(g.ma_khoa)) THEN 0 ELSE 1 END ASC,
+          CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(k.Hang, ISNULL(h.HangDangKy, N''))))) NOT LIKE 'A%' THEN 0 ELSE 1 END ASC,
+          h.NgayNhap DESC,
+          h.MaDK DESC
       ) hv
-      WHERE UPPER(LTRIM(RTRIM(ISNULL(NULLIF(LTRIM(RTRIM(g.hang)), ''), ISNULL(hv.Hang, ''))))) NOT LIKE 'A%'
+      WHERE UPPER(LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(g.hang)), ''), hv.Hang, '')))) NOT LIKE 'A%'
       ORDER BY TRY_CAST(g.stt AS INT) ASC, g.id DESC
     `);
 
@@ -292,6 +318,7 @@ export async function pullCourseToGraduationEligibility(
 
     const dpPool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     const shPool = await getDbConnection("DP_SH_System");
+    await ensureGraduationStudentColumns(shPool);
 
     const courseRes = await dpPool
       .request()
@@ -330,10 +357,17 @@ export async function pullCourseToGraduationEligibility(
       .input("TenKhoa", sql.NVarChar(100), course.TenKhoa)
       .query(`
         SELECT
+          LTRIM(RTRIM(ISNULL(MaDK, N''))) AS MaDK,
           LTRIM(RTRIM(ISNULL(CCCD, N''))) AS CCCD,
           LTRIM(RTRIM(ISNULL(HoTen, N''))) AS HoTen,
           LTRIM(RTRIM(ISNULL(NgaySinh, N''))) AS NgaySinh,
+          LTRIM(RTRIM(ISNULL(DiaChi, N''))) AS DiaChi,
+          LTRIM(RTRIM(ISNULL(GiaoVien, N''))) AS GiaoVien,
           LTRIM(RTRIM(ISNULL(HangDangKy, N''))) AS HangDangKy,
+          LTRIM(RTRIM(ISNULL(SoHopDong_Oto, N''))) AS SoHopDong_Oto,
+          LTRIM(RTRIM(ISNULL(NgayKyHD_Oto, N''))) AS NgayKyHD_Oto,
+          LTRIM(RTRIM(ISNULL(SoTLHD_Oto, N''))) AS SoTLHD_Oto,
+          LTRIM(RTRIM(ISNULL(NgayKyTLHD_Oto, N''))) AS NgayKyTLHD_Oto,
           KT_XangDau, DT_LT_PhapLuat, DT_LT_KyThuat, DT_LT_DaoDuc, DT_LT_CauTao, DT_LT_MoPhong, DT_Cabin, DT_DAT
         FROM dbo.App_HocVien_V2
         WHERE (
@@ -391,10 +425,19 @@ export async function pullCourseToGraduationEligibility(
         await shPool
           .request()
           .input("cccd", sql.VarChar(30), cccd)
-          .input("name", sql.NVarChar(150), s.HoTen)
+          .input("name", sql.NVarChar(200), s.HoTen)
           .input("dob", sql.VarChar(30), s.NgaySinh)
           .input("hang", sql.VarChar(20), s.HangDangKy || course.Hang)
           .input("school", sql.NVarChar(100), course.TrungTam)
+          .input("ma_dk", sql.NVarChar(80), s.MaDK || "")
+          .input("ma_khoa", sql.NVarChar(80), course.MaKhoa || "")
+          .input("ten_khoa", sql.NVarChar(150), course.TenKhoa || "")
+          .input("dia_chi", sql.NVarChar(500), s.DiaChi || "")
+          .input("nguoi_phu_trach", sql.NVarChar(200), s.GiaoVien || "")
+          .input("so_hop_dong", sql.NVarChar(100), s.SoHopDong_Oto || "")
+          .input("ngay_ky_hd", sql.NVarChar(30), s.NgayKyHD_Oto || "")
+          .input("so_tlhd", sql.NVarChar(100), s.SoTLHD_Oto || "")
+          .input("ngay_ky_tlhd", sql.NVarChar(30), s.NgayKyTLHD_Oto || "")
           .input("lt", sql.Bit, ltDone ? 1 : 0)
           .input("dat", sql.Bit, datDone ? 1 : 0)
           .input("mp", sql.Bit, mpDone ? 1 : 0)
@@ -405,6 +448,15 @@ export async function pullCourseToGraduationEligibility(
                 dob = COALESCE(NULLIF(@dob, ''), dob),
                 hang = COALESCE(NULLIF(@hang, ''), hang),
                 school = @school,
+                ma_dk = COALESCE(NULLIF(@ma_dk, N''), ma_dk),
+                ma_khoa = COALESCE(NULLIF(@ma_khoa, N''), ma_khoa),
+                ten_khoa = COALESCE(NULLIF(@ten_khoa, N''), ten_khoa),
+                dia_chi = COALESCE(NULLIF(@dia_chi, N''), dia_chi),
+                nguoi_phu_trach = COALESCE(NULLIF(@nguoi_phu_trach, N''), nguoi_phu_trach),
+                so_hop_dong = COALESCE(NULLIF(@so_hop_dong, N''), so_hop_dong),
+                ngay_ky_hd = COALESCE(NULLIF(@ngay_ky_hd, N''), ngay_ky_hd),
+                so_tlhd = COALESCE(NULLIF(@so_tlhd, N''), so_tlhd),
+                ngay_ky_tlhd = COALESCE(NULLIF(@ngay_ky_tlhd, N''), ngay_ky_tlhd),
                 has_5_pdf_lt = CASE WHEN @lt = 1 THEN 1 ELSE ISNULL(has_5_pdf_lt, 0) END,
                 has_file_dat = CASE WHEN @dat = 1 THEN 1 ELSE ISNULL(has_file_dat, 0) END,
                 has_file_mp = CASE WHEN @mp = 1 THEN 1 ELSE ISNULL(has_file_mp, 0) END,
@@ -419,10 +471,19 @@ export async function pullCourseToGraduationEligibility(
           .request()
           .input("cccd", sql.VarChar(30), cccd)
           .input("stt", sql.VarChar(20), String(i + 1))
-          .input("name", sql.NVarChar(150), s.HoTen)
+          .input("name", sql.NVarChar(200), s.HoTen)
           .input("dob", sql.VarChar(30), s.NgaySinh)
           .input("school", sql.NVarChar(100), course.TrungTam)
           .input("hang", sql.VarChar(20), s.HangDangKy || course.Hang)
+          .input("ma_dk", sql.NVarChar(80), s.MaDK || "")
+          .input("ma_khoa", sql.NVarChar(80), course.MaKhoa || "")
+          .input("ten_khoa", sql.NVarChar(150), course.TenKhoa || "")
+          .input("dia_chi", sql.NVarChar(500), s.DiaChi || "")
+          .input("nguoi_phu_trach", sql.NVarChar(200), s.GiaoVien || "")
+          .input("so_hop_dong", sql.NVarChar(100), s.SoHopDong_Oto || "")
+          .input("ngay_ky_hd", sql.NVarChar(30), s.NgayKyHD_Oto || "")
+          .input("so_tlhd", sql.NVarChar(100), s.SoTLHD_Oto || "")
+          .input("ngay_ky_tlhd", sql.NVarChar(30), s.NgayKyTLHD_Oto || "")
           .input("lt", sql.Bit, ltDone ? 1 : 0)
           .input("dat", sql.Bit, datDone ? 1 : 0)
           .input("mp", sql.Bit, mpDone ? 1 : 0)
@@ -430,10 +491,14 @@ export async function pullCourseToGraduationEligibility(
           .query(`
             INSERT INTO graduation_students (
               cccd, stt, sbd, name, dob, school, hang, exam_date, is_retake,
+              ma_dk, ma_khoa, ten_khoa, dia_chi, nguoi_phu_trach,
+              so_hop_dong, ngay_ky_hd, so_tlhd, ngay_ky_tlhd,
               has_5_pdf_lt, has_file_dat, has_file_mp, has_xang_dau, file_completion_date
             )
             VALUES (
               @cccd, @stt, '', @name, @dob, @school, @hang, '', 0,
+              NULLIF(@ma_dk, N''), NULLIF(@ma_khoa, N''), NULLIF(@ten_khoa, N''), NULLIF(@dia_chi, N''), NULLIF(@nguoi_phu_trach, N''),
+              NULLIF(@so_hop_dong, N''), NULLIF(@ngay_ky_hd, N''), NULLIF(@so_tlhd, N''), NULLIF(@ngay_ky_tlhd, N''),
               @lt, @dat, @mp, @xd,
               ${allDone ? "CONVERT(VARCHAR(10), GETDATE(), 120)" : "NULL"}
             )
@@ -456,9 +521,225 @@ export async function pullCourseToGraduationEligibility(
   }
 }
 
+async function ensureDpSyncSupportTables(dpPool: sql.ConnectionPool) {
+  await dpPool.request().query(`
+    IF OBJECT_ID(N'dbo.App_TrainingCard_StudentMap', N'U') IS NULL
+    BEGIN
+      CREATE TABLE dbo.App_TrainingCard_StudentMap (
+        NasFolderCode NVARCHAR(80) NOT NULL,
+        MaDK NVARCHAR(80) NOT NULL,
+        SoTT INT NOT NULL DEFAULT 0,
+        HoTen NVARCHAR(200) NOT NULL,
+        CCCD NVARCHAR(40) NULL,
+        NgaySinh NVARCHAR(40) NULL,
+        Hang NVARCHAR(20) NULL,
+        UpdatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+        CONSTRAINT PK_App_TrainingCard_StudentMap PRIMARY KEY (NasFolderCode, MaDK)
+      );
+      CREATE INDEX IX_App_TrainingCard_StudentMap_MaDK
+        ON dbo.App_TrainingCard_StudentMap (MaDK);
+    END;
+    IF COL_LENGTH('dbo.App_HocVien_V2', 'DiaChi') IS NULL
+      ALTER TABLE dbo.App_HocVien_V2 ADD DiaChi NVARCHAR(500) NULL;
+    IF COL_LENGTH('dbo.App_HocVien_V2', 'HangDangKy') IS NULL
+      ALTER TABLE dbo.App_HocVien_V2 ADD HangDangKy NVARCHAR(20) NULL;
+    IF COL_LENGTH('dbo.App_HocVien_V2', 'TrungTamDangKy') IS NULL
+      ALTER TABLE dbo.App_HocVien_V2 ADD TrungTamDangKy NVARCHAR(100) NULL;
+    IF COL_LENGTH('dbo.App_HocVien_V2', 'SoHopDong_Oto') IS NULL
+      ALTER TABLE dbo.App_HocVien_V2 ADD SoHopDong_Oto NVARCHAR(50) NULL;
+    IF COL_LENGTH('dbo.App_HocVien_V2', 'NgayKyHD_Oto') IS NULL
+      ALTER TABLE dbo.App_HocVien_V2 ADD NgayKyHD_Oto NVARCHAR(50) NULL;
+    IF COL_LENGTH('dbo.App_HocVien_V2', 'SoTLHD_Oto') IS NULL
+      ALTER TABLE dbo.App_HocVien_V2 ADD SoTLHD_Oto NVARCHAR(50) NULL;
+    IF COL_LENGTH('dbo.App_HocVien_V2', 'NgayKyTLHD_Oto') IS NULL
+      ALTER TABLE dbo.App_HocVien_V2 ADD NgayKyTLHD_Oto NVARCHAR(50) NULL;
+  `);
+}
+
+async function syncGraduationStudentToDpSystem(
+  dpPool: sql.ConnectionPool,
+  item: {
+    cccd: string;
+    sttNum: number;
+    maDk: string;
+    hoTen: string;
+    dob: string;
+    diaChi: string;
+    hang: string;
+    maKhoa: string;
+    tenKhoa: string;
+    school: string;
+    nguoiPhuTrach: string;
+    soHopDong: string;
+    ngayKyHd: string;
+    soTlhd: string;
+    ngayKyTlhd: string;
+  }
+) {
+  const maKhoa = item.maKhoa.trim();
+  const maDk = item.maDk.trim();
+  if (!item.cccd || (!maKhoa && !maDk)) return;
+
+  // 1. Đồng bộ sang App_TrainingCard_StudentMap để ghép ảnh NAS ANH_CM/<NasFolderCode>/<MaDK>.*
+  if (maDk && maKhoa) {
+    const folderCode = extractBaseNasCourseCode(maKhoa).toUpperCase();
+    if (folderCode) {
+      await dpPool
+        .request()
+        .input("FolderCode", sql.NVarChar(80), folderCode)
+        .input("MaDK", sql.NVarChar(80), maDk.toUpperCase())
+        .input("SoTT", sql.Int, item.sttNum || 0)
+        .input("HoTen", sql.NVarChar(200), (item.hoTen || "").trim().toUpperCase())
+        .input("CCCD", sql.NVarChar(40), item.cccd)
+        .input("NgaySinh", sql.NVarChar(40), item.dob || "")
+        .input("Hang", sql.NVarChar(20), item.hang || "B")
+        .query(`
+          MERGE dbo.App_TrainingCard_StudentMap AS target
+          USING (SELECT @FolderCode AS NasFolderCode, @MaDK AS MaDK) AS src
+          ON target.NasFolderCode = src.NasFolderCode AND target.MaDK = src.MaDK
+          WHEN MATCHED THEN
+            UPDATE SET
+              SoTT = CASE WHEN @SoTT > 0 THEN @SoTT ELSE target.SoTT END,
+              HoTen = CASE WHEN @HoTen <> N'' THEN @HoTen ELSE target.HoTen END,
+              CCCD = CASE WHEN @CCCD <> N'' THEN @CCCD ELSE target.CCCD END,
+              NgaySinh = CASE WHEN @NgaySinh <> N'' THEN @NgaySinh ELSE target.NgaySinh END,
+              Hang = CASE WHEN @Hang <> N'' THEN @Hang ELSE target.Hang END,
+              UpdatedAt = SYSDATETIME()
+          WHEN NOT MATCHED THEN
+            INSERT (NasFolderCode, MaDK, SoTT, HoTen, CCCD, NgaySinh, Hang, UpdatedAt)
+            VALUES (@FolderCode, @MaDK, @SoTT, @HoTen, @CCCD, @NgaySinh, @Hang, SYSDATETIME());
+        `)
+        .catch(() => null);
+    }
+  }
+
+  // 2. Đồng bộ sang App_HocVien_V2 (chỉ khớp đúng MaDK hoặc đúng khóa Ô tô, không ghi đè khóa Mô tô cũ)
+  const effectiveMaKhoa = maKhoa || item.tenKhoa.trim();
+  const targetCourseKey = effectiveMaKhoa || "";
+  const existingHv = await dpPool
+    .request()
+    .input("MaDK", sql.NVarChar(50), maDk.slice(0, 50))
+    .input("CCCD", sql.NVarChar(20), item.cccd.slice(0, 20))
+    .input("MaKhoa", sql.NVarChar(50), targetCourseKey.slice(0, 50))
+    .input("TenKhoa", sql.NVarChar(50), item.tenKhoa.trim().slice(0, 50))
+    .query(`
+      SELECT TOP 1 LTRIM(RTRIM(MaDK)) AS MaDK, LTRIM(RTRIM(ISNULL(MaKhoa, N''))) AS MaKhoa
+      FROM dbo.App_HocVien_V2
+      WHERE (@MaDK <> N'' AND LTRIM(RTRIM(MaDK)) = @MaDK)
+         OR (
+           LTRIM(RTRIM(CCCD)) = @CCCD
+           AND @MaKhoa <> N''
+           AND (LTRIM(RTRIM(MaKhoa)) = @MaKhoa OR (@TenKhoa <> N'' AND LTRIM(RTRIM(MaKhoa)) = @TenKhoa))
+         )
+      ORDER BY CASE WHEN @MaDK <> N'' AND LTRIM(RTRIM(MaDK)) = @MaDK THEN 0 ELSE 1 END ASC
+    `);
+
+  const dobDash = item.dob ? toDmyDash(item.dob, true) || item.dob : "";
+  const hdDateDash = item.ngayKyHd ? toDmyDash(item.ngayKyHd, true) || item.ngayKyHd : "";
+  const tlDateDash = item.ngayKyTlhd ? toDmyDash(item.ngayKyTlhd, true) || item.ngayKyTlhd : "";
+
+  if (existingHv.recordset.length > 0) {
+    const row = existingHv.recordset[0];
+    const oldMaDk = String(row.MaDK || "").trim();
+    const isTempKey = /^(WEB|GRAD)-/i.test(oldMaDk);
+    const canSwapMaDk =
+      Boolean(maDk) &&
+      isTempKey &&
+      oldMaDk.toUpperCase() !== maDk.toUpperCase();
+
+    let nextMaDk = oldMaDk;
+    if (canSwapMaDk) {
+      const dupCheck = await dpPool
+        .request()
+        .input("CheckMaDK", sql.NVarChar(50), maDk.slice(0, 50))
+        .query(`SELECT 1 FROM dbo.App_HocVien_V2 WHERE LTRIM(RTRIM(MaDK)) = @CheckMaDK`);
+      if (dupCheck.recordset.length === 0) {
+        nextMaDk = maDk.slice(0, 50);
+      }
+    }
+
+    await dpPool
+      .request()
+      .input("OldMaDK", sql.NVarChar(50), oldMaDk)
+      .input("NewMaDK", sql.NVarChar(50), nextMaDk)
+      .input("MaKhoa", sql.NVarChar(50), targetCourseKey.slice(0, 50))
+      .input("HoTen", sql.NVarChar(255), item.hoTen.slice(0, 255))
+      .input("NgaySinh", sql.VarChar(20), dobDash.slice(0, 20))
+      .input("DiaChi", sql.NVarChar(500), item.diaChi.slice(0, 500))
+      .input("GiaoVien", sql.NVarChar(255), item.nguoiPhuTrach.slice(0, 255))
+      .input("Hang", sql.NVarChar(20), item.hang.slice(0, 20))
+      .input("TrungTam", sql.NVarChar(100), item.school.slice(0, 100))
+      .input("SoHD", sql.NVarChar(50), item.soHopDong.slice(0, 50))
+      .input("NgayHD", sql.NVarChar(50), hdDateDash.slice(0, 50))
+      .input("SoTL", sql.NVarChar(50), item.soTlhd.slice(0, 50))
+      .input("NgayTL", sql.NVarChar(50), tlDateDash.slice(0, 50))
+      .query(`
+        UPDATE dbo.App_HocVien_V2
+        SET MaDK = @NewMaDK,
+            MaKhoa = COALESCE(NULLIF(@MaKhoa, N''), MaKhoa),
+            HoTen = COALESCE(NULLIF(@HoTen, N''), HoTen),
+            NgaySinh = COALESCE(NULLIF(@NgaySinh, ''), NgaySinh),
+            DiaChi = COALESCE(NULLIF(@DiaChi, N''), DiaChi),
+            GiaoVien = COALESCE(NULLIF(@GiaoVien, N''), GiaoVien),
+            NguoiNop = COALESCE(NULLIF(NguoiNop, N''), NULLIF(@GiaoVien, N'')),
+            HangDangKy = COALESCE(NULLIF(@Hang, N''), HangDangKy),
+            TrungTamDangKy = COALESCE(NULLIF(@TrungTam, N''), TrungTamDangKy),
+            SoHopDong_Oto = COALESCE(NULLIF(@SoHD, N''), SoHopDong_Oto),
+            NgayKyHD_Oto = COALESCE(NULLIF(@NgayHD, N''), NgayKyHD_Oto),
+            SoTLHD_Oto = COALESCE(NULLIF(@SoTL, N''), SoTLHD_Oto),
+            NgayKyTLHD_Oto = COALESCE(NULLIF(@NgayTL, N''), NgayKyTLHD_Oto),
+            HS_HopDong = CASE WHEN @SoHD <> N'' THEN 1 ELSE ISNULL(HS_HopDong, 0) END,
+            HS_ThanhLy = CASE WHEN @SoTL <> N'' THEN 1 ELSE ISNULL(HS_ThanhLy, 0) END
+        WHERE LTRIM(RTRIM(MaDK)) = @OldMaDK
+      `)
+      .catch(() => null);
+  } else {
+    let insertKey = (maDk || `GRAD-${item.cccd}-${effectiveMaKhoa}`).slice(0, 50);
+    const keyDup = await dpPool
+      .request()
+      .input("Key", sql.NVarChar(50), insertKey)
+      .query(`SELECT 1 FROM dbo.App_HocVien_V2 WHERE LTRIM(RTRIM(MaDK)) = @Key`);
+    if (keyDup.recordset.length > 0) {
+      insertKey = `GRAD-${item.cccd}-${Date.now().toString().slice(-6)}`.slice(0, 50);
+    }
+
+    await dpPool
+      .request()
+      .input("MaDK", sql.NVarChar(50), insertKey)
+      .input("MaKhoa", sql.NVarChar(50), targetCourseKey.slice(0, 50))
+      .input("HoTen", sql.NVarChar(255), item.hoTen.slice(0, 255))
+      .input("NgaySinh", sql.VarChar(20), dobDash.slice(0, 20))
+      .input("CCCD", sql.NVarChar(20), item.cccd.slice(0, 20))
+      .input("DiaChi", sql.NVarChar(500), item.diaChi.slice(0, 500))
+      .input("GiaoVien", sql.NVarChar(255), item.nguoiPhuTrach.slice(0, 255))
+      .input("Hang", sql.NVarChar(20), item.hang.slice(0, 20))
+      .input("TrungTam", sql.NVarChar(100), item.school.slice(0, 100))
+      .input("SoHD", sql.NVarChar(50), item.soHopDong.slice(0, 50))
+      .input("NgayHD", sql.NVarChar(50), hdDateDash.slice(0, 50))
+      .input("SoTL", sql.NVarChar(50), item.soTlhd.slice(0, 50))
+      .input("NgayTL", sql.NVarChar(50), tlDateDash.slice(0, 50))
+      .input("HasHD", sql.Int, item.soHopDong ? 1 : 0)
+      .input("HasTL", sql.Int, item.soTlhd ? 1 : 0)
+      .query(`
+        INSERT INTO dbo.App_HocVien_V2 (
+          MaDK, MaKhoa, HoTen, NgaySinh, CCCD, DiaChi, GiaoVien, NguoiNop,
+          HangDangKy, TrungTamDangKy, NgayNhap,
+          SoHopDong_Oto, NgayKyHD_Oto, SoTLHD_Oto, NgayKyTLHD_Oto,
+          HS_HopDong, HS_ThanhLy
+        )
+        VALUES (
+          @MaDK, NULLIF(@MaKhoa, N''), @HoTen, NULLIF(@NgaySinh, ''), @CCCD, NULLIF(@DiaChi, N''), NULLIF(@GiaoVien, N''), NULLIF(@GiaoVien, N''),
+          NULLIF(@Hang, N''), NULLIF(@TrungTam, N''), GETDATE(),
+          NULLIF(@SoHD, N''), NULLIF(@NgayHD, N''), NULLIF(@SoTL, N''), NULLIF(@NgayTL, N''),
+          @HasHD, @HasTL
+        )
+      `)
+      .catch(() => null);
+  }
+}
+
 /**
- * Thêm / cập nhật học viên từ file Excel Upload (hỗ trợ cả chế độ vào Phòng chờ Xét ĐK hoặc xếp thẳng Ngày thi TN,
- * và xử lý chuẩn xác cập nhật exam_date + xóa kết quả RỚT/VẮNG cũ khi upload Danh sách Thi lại!)
+ * Thêm / cập nhật học viên từ file Excel Upload (hỗ trợ đầy đủ 16 trường & đồng bộ App_HocVien_V2 + App_TrainingCard_StudentMap)
  */
 export async function addGraduationStudents(
   students: any[],
@@ -467,7 +748,37 @@ export async function addGraduationStudents(
 ) {
   try {
     await requireModulePermission("tot_nghiep");
-    const pool = await getDbConnection("DP_SH_System");
+    const defaultDb = (process.env.SQL_DATABASE || "dp_system").replace(
+      /[^a-zA-Z0-9_]/g,
+      ""
+    );
+    const [pool, dpPool] = await Promise.all([
+      getDbConnection("DP_SH_System"),
+      getDbConnection(defaultDb),
+    ]);
+    await ensureGraduationStudentColumns(pool);
+    await ensureDpSyncSupportTables(dpPool);
+
+    // Nạp bảng tra cứu khóa để chuẩn hóa cặp MaKhoa / TenKhoa / Hang / TrungTam
+    const courseRows = await dpPool
+      .request()
+      .query(`SELECT LTRIM(RTRIM(MaKhoa)) AS MaKhoa, LTRIM(RTRIM(ISNULL(TenKhoa, N''))) AS TenKhoa, LTRIM(RTRIM(ISNULL(Hang, N''))) AS Hang, LTRIM(RTRIM(ISNULL(TrungTam, N''))) AS TrungTam FROM dbo.App_Khoa`)
+      .catch(() => ({ recordset: [] as any[] }));
+    const courseByKey = new Map<
+      string,
+      { maKhoa: string; tenKhoa: string; hang: string; trungTam: string }
+    >();
+    for (const c of courseRows.recordset) {
+      const info = {
+        maKhoa: String(c.MaKhoa || "").trim(),
+        tenKhoa: String(c.TenKhoa || "").trim(),
+        hang: String(c.Hang || "").trim(),
+        trungTam: String(c.TrungTam || "").trim(),
+      };
+      if (info.maKhoa) courseByKey.set(info.maKhoa.toUpperCase(), info);
+      if (info.tenKhoa) courseByKey.set(info.tenKhoa.toUpperCase(), info);
+    }
+
     let addedCount = 0;
     let updatedCount = 0;
     let skippedMotoCount = 0;
@@ -477,10 +788,26 @@ export async function addGraduationStudents(
       : "";
 
     for (const st of students) {
-      const cleanCccd = String(st.cccd || "").trim();
+      const cleanCccd = normalizeCccd12(st.cccd);
       if (!cleanCccd) continue;
 
-      if (isMotoGraduationClass(st.hang, "")) {
+      const pair = resolveCourseCodePair(st.ma_khoa || st.khoa, st.ten_khoa);
+      const matchedCourse =
+        courseByKey.get(pair.maKhoa.toUpperCase()) ||
+        courseByKey.get(pair.tenKhoa.toUpperCase());
+
+      const finalMaKhoa = (matchedCourse?.maKhoa || pair.maKhoa || "").trim();
+      const finalTenKhoa = (
+        pair.tenKhoa ||
+        matchedCourse?.tenKhoa ||
+        finalMaKhoa
+      ).trim();
+      const finalHang = String(st.hang || matchedCourse?.hang || "").trim();
+      const finalSchool = String(
+        st.school || matchedCourse?.trungTam || "Đại Phát"
+      ).trim();
+
+      if (isMotoGraduationClass(finalHang, finalMaKhoa)) {
         skippedMotoCount++;
         continue;
       }
@@ -489,7 +816,15 @@ export async function addGraduationStudents(
         ? toIsoYmd(String(st.exam_date), true) || String(st.exam_date).trim()
         : cleanSchedule;
 
-      const isMoto = false;
+      const maDk = String(st.ma_dk || st.maDk || "").trim();
+      const sttGoc = String(st.stt_goc || "").trim();
+      const diaChi = String(st.dia_chi || "").trim();
+      const hangGplxDaCo = String(st.hang_gplx_da_co || "").trim();
+      const nguoiPhuTrach = String(st.nguoi_phu_trach || "").trim();
+      const soHopDong = String(st.so_hop_dong || "").trim();
+      const ngayKyHd = String(st.ngay_ky_hd || "").trim();
+      const soTlhd = String(st.so_tlhd || "").trim();
+      const ngayKyTlhd = String(st.ngay_ky_tlhd || "").trim();
 
       const checkRes = await pool
         .request()
@@ -507,27 +842,49 @@ export async function addGraduationStudents(
         const updReq = pool.request();
         updReq.input("cccd", sql.VarChar(30), cleanCccd);
         updReq.input("stt", sql.VarChar(20), String(st.stt || ""));
+        updReq.input("stt_goc", sql.VarChar(20), sttGoc);
         updReq.input("sbd", sql.VarChar(50), String(st.sbd || ""));
-        updReq.input("name", sql.NVarChar(150), String(st.name || ""));
+        updReq.input("name", sql.NVarChar(200), String(st.name || ""));
         updReq.input("dob", sql.VarChar(30), String(st.dob || ""));
-        updReq.input("school", sql.NVarChar(100), String(st.school || "Đại Phát"));
-        updReq.input("hang", sql.VarChar(20), String(st.hang || ""));
+        updReq.input("school", sql.NVarChar(100), finalSchool);
+        updReq.input("hang", sql.VarChar(20), finalHang);
         updReq.input("exam_date", sql.VarChar(30), rowExamDate);
         updReq.input("is_retake", sql.Bit, isRetake ? 1 : 0);
+        updReq.input("ma_dk", sql.NVarChar(80), maDk);
+        updReq.input("ma_khoa", sql.NVarChar(80), finalMaKhoa);
+        updReq.input("ten_khoa", sql.NVarChar(150), finalTenKhoa);
+        updReq.input("dia_chi", sql.NVarChar(500), diaChi);
+        updReq.input("hang_gplx_da_co", sql.NVarChar(50), hangGplxDaCo);
+        updReq.input("nguoi_phu_trach", sql.NVarChar(200), nguoiPhuTrach);
+        updReq.input("so_hop_dong", sql.NVarChar(100), soHopDong);
+        updReq.input("ngay_ky_hd", sql.NVarChar(30), ngayKyHd);
+        updReq.input("so_tlhd", sql.NVarChar(100), soTlhd);
+        updReq.input("ngay_ky_tlhd", sql.NVarChar(30), ngayKyTlhd);
 
         await updReq.query(`
           UPDATE graduation_students 
           SET stt = COALESCE(NULLIF(@stt, ''), stt),
-              sbd = @sbd,
+              stt_goc = COALESCE(NULLIF(@stt_goc, ''), stt_goc),
+              sbd = COALESCE(NULLIF(@sbd, ''), sbd),
               name = COALESCE(NULLIF(@name, N''), name),
               dob = COALESCE(NULLIF(@dob, ''), dob),
               school = COALESCE(NULLIF(@school, N''), school),
               hang = COALESCE(NULLIF(@hang, ''), hang),
-              exam_date = @exam_date,
+              ma_dk = COALESCE(NULLIF(@ma_dk, N''), ma_dk),
+              ma_khoa = COALESCE(NULLIF(@ma_khoa, N''), ma_khoa),
+              ten_khoa = COALESCE(NULLIF(@ten_khoa, N''), ten_khoa),
+              dia_chi = COALESCE(NULLIF(@dia_chi, N''), dia_chi),
+              hang_gplx_da_co = COALESCE(NULLIF(@hang_gplx_da_co, N''), hang_gplx_da_co),
+              nguoi_phu_trach = COALESCE(NULLIF(@nguoi_phu_trach, N''), nguoi_phu_trach),
+              so_hop_dong = COALESCE(NULLIF(@so_hop_dong, N''), so_hop_dong),
+              ngay_ky_hd = COALESCE(NULLIF(@ngay_ky_hd, N''), ngay_ky_hd),
+              so_tlhd = COALESCE(NULLIF(@so_tlhd, N''), so_tlhd),
+              ngay_ky_tlhd = COALESCE(NULLIF(@ngay_ky_tlhd, N''), ngay_ky_tlhd),
+              exam_date = ${isRetake ? "@exam_date" : "CASE WHEN @exam_date <> '' THEN @exam_date ELSE exam_date END"},
               is_retake = @is_retake,
               ${
                 isRetake
-                  ? "has_5_pdf_lt = 1, has_file_dat = 1, has_file_mp = 1, has_xang_dau = 1,"
+                  ? "has_5_pdf_lt = 1, has_file_dat = 1, has_file_mp = 1, has_xang_dau = 1, file_completion_date = COALESCE(NULLIF(file_completion_date, ''), CONVERT(VARCHAR(10), GETDATE(), 120)),"
                   : ""
               }
               ${
@@ -543,29 +900,62 @@ export async function addGraduationStudents(
         const insReq = pool.request();
         insReq.input("cccd", sql.VarChar(30), cleanCccd);
         insReq.input("stt", sql.VarChar(20), String(st.stt || ""));
+        insReq.input("stt_goc", sql.VarChar(20), sttGoc);
         insReq.input("sbd", sql.VarChar(50), String(st.sbd || ""));
-        insReq.input("name", sql.NVarChar(150), String(st.name || ""));
+        insReq.input("name", sql.NVarChar(200), String(st.name || ""));
         insReq.input("dob", sql.VarChar(30), String(st.dob || ""));
-        insReq.input("school", sql.NVarChar(100), String(st.school || "Đại Phát"));
-        insReq.input("hang", sql.VarChar(20), String(st.hang || ""));
+        insReq.input("school", sql.NVarChar(100), finalSchool);
+        insReq.input("hang", sql.VarChar(20), finalHang);
         insReq.input("exam_date", sql.VarChar(30), rowExamDate);
         insReq.input("is_retake", sql.Bit, isRetake ? 1 : 0);
+        insReq.input("ma_dk", sql.NVarChar(80), maDk);
+        insReq.input("ma_khoa", sql.NVarChar(80), finalMaKhoa);
+        insReq.input("ten_khoa", sql.NVarChar(150), finalTenKhoa);
+        insReq.input("dia_chi", sql.NVarChar(500), diaChi);
+        insReq.input("hang_gplx_da_co", sql.NVarChar(50), hangGplxDaCo);
+        insReq.input("nguoi_phu_trach", sql.NVarChar(200), nguoiPhuTrach);
+        insReq.input("so_hop_dong", sql.NVarChar(100), soHopDong);
+        insReq.input("ngay_ky_hd", sql.NVarChar(30), ngayKyHd);
+        insReq.input("so_tlhd", sql.NVarChar(100), soTlhd);
+        insReq.input("ngay_ky_tlhd", sql.NVarChar(30), ngayKyTlhd);
         const autoTrueForRetakeOrMoto = isRetake ? 1 : 0;
-        const autoMotoExempt = isRetake || isMoto ? 1 : 0;
 
         await insReq.query(`
           INSERT INTO graduation_students (
-            cccd, stt, sbd, name, dob, school, hang, exam_date, is_retake,
+            cccd, stt, stt_goc, sbd, name, dob, school, hang, exam_date, is_retake,
+            ma_dk, ma_khoa, ten_khoa, dia_chi, hang_gplx_da_co, nguoi_phu_trach,
+            so_hop_dong, ngay_ky_hd, so_tlhd, ngay_ky_tlhd,
             has_5_pdf_lt, has_file_dat, has_file_mp, has_xang_dau, file_completion_date
           )
           VALUES (
-            @cccd, @stt, @sbd, @name, @dob, @school, @hang, @exam_date, @is_retake,
-            ${autoTrueForRetakeOrMoto}, ${autoMotoExempt}, ${autoMotoExempt}, ${autoMotoExempt},
+            @cccd, @stt, NULLIF(@stt_goc, ''), @sbd, @name, @dob, @school, @hang, @exam_date, @is_retake,
+            NULLIF(@ma_dk, N''), NULLIF(@ma_khoa, N''), NULLIF(@ten_khoa, N''), NULLIF(@dia_chi, N''), NULLIF(@hang_gplx_da_co, N''), NULLIF(@nguoi_phu_trach, N''),
+            NULLIF(@so_hop_dong, N''), NULLIF(@ngay_ky_hd, N''), NULLIF(@so_tlhd, N''), NULLIF(@ngay_ky_tlhd, N''),
+            ${autoTrueForRetakeOrMoto}, ${autoTrueForRetakeOrMoto}, ${autoTrueForRetakeOrMoto}, ${autoTrueForRetakeOrMoto},
             ${isRetake ? "CONVERT(VARCHAR(10), GETDATE(), 120)" : "NULL"}
           )
         `);
         addedCount++;
       }
+
+      // Đồng bộ 2 chiều sang App_TrainingCard_StudentMap & App_HocVien_V2 để tìm ảnh NAS + hiển thị đầy đủ trên Hồ sơ/Thẻ
+      await syncGraduationStudentToDpSystem(dpPool, {
+        cccd: cleanCccd,
+        sttNum: parseInt(String(st.sbd || st.stt || "0"), 10) || 0,
+        maDk,
+        hoTen: String(st.name || ""),
+        dob: String(st.dob || ""),
+        diaChi,
+        hang: finalHang,
+        maKhoa: finalMaKhoa,
+        tenKhoa: finalTenKhoa,
+        school: finalSchool,
+        nguoiPhuTrach,
+        soHopDong,
+        ngayKyHd,
+        soTlhd,
+        ngayKyTlhd,
+      });
     }
 
     if (cleanSchedule) {

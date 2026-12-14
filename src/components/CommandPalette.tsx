@@ -81,6 +81,7 @@ const ALL_COMMANDS: CommandEntry[] = [
   { id: "grad-elig", label: "Xét điều kiện dự thi Tốt nghiệp", group: "Khảo thí & Sát hạch", permissionKey: "Tốt nghiệp", href: "/exams/graduation/eligibility", keywords: "xet du thi tn", icon: GraduationCap },
   { id: "grad-minutes", label: "Biên bản Tốt nghiệp (Chèn thông tin & Ảnh 3x4 học viên)", group: "Khảo thí & Sát hạch", permissionKey: "Tốt nghiệp", href: "/exams/graduation/minutes", keywords: "bien ban tot nghiep chen hinh anh 3x4 htkh", icon: GraduationCap },
   { id: "grad-students", label: "Danh sách dự thi Tốt nghiệp", group: "Khảo thí & Sát hạch", permissionKey: "Tốt nghiệp", href: "/exams/graduation/students", keywords: "ds thi tn stt", icon: GraduationCap },
+  { id: "grad-checkin-roster", label: "Checkin Tốt Nghiệp — Danh sách thi Tốt nghiệp (Thêm/Sửa & Đồng bộ 2 máy)", group: "Khảo thí & Sát hạch", permissionKey: "/exams/graduation/checkin/roster", href: "/exams/graduation/checkin/roster", keywords: "danh sach thi tot nghiep them sua dong bo may quet may duyet stt", icon: GraduationCap },
   { id: "grad-checkin-admin", label: "Checkin Tốt Nghiệp — Máy Duyệt Hồ Sơ (Dò STT & Thi song song Luật/Hình)", group: "Khảo thí & Sát hạch", permissionKey: "/exams/graduation/checkin", href: "/exams/graduation/checkin", keywords: "checkin tot nghiep duyet ho so stt thi song song luat hinh oto dai phat", icon: GraduationCap },
   { id: "grad-checkin-scanner", label: "Checkin Tốt Nghiệp — Máy Quét CCCD & In Biên Lai Nhiệt (K80/K58)", group: "Khảo thí & Sát hạch", permissionKey: "/exams/graduation/checkin/scanner", href: "/exams/graduation/checkin/scanner", keywords: "quet cccd in bill bien lai nhiet thu tien ngay thi tot nghiep k80 k58", icon: GraduationCap },
   { id: "grad-scores", label: "Cập nhật điểm thi Tốt nghiệp", group: "Khảo thí & Sát hạch", permissionKey: "Tốt nghiệp", href: "/exams/graduation/scores", keywords: "diem tn stt", icon: GraduationCap },
@@ -116,11 +117,14 @@ const ALL_COMMANDS: CommandEntry[] = [
   // 6. Tư vấn & CSKH (Zalo OA)
   { id: "zalo-inbox", label: "Hộp thư Tư vấn — Trò chuyện Zalo OA", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Hộp thư Tư vấn", href: "/zalo-oa/inbox", keywords: "chat nhan tin tu van hop thu cskh zalo oa", icon: MessageSquare },
   { id: "zalo-ai-bot", label: "Trợ lý AI Tự động — Chatbot Tư vấn Zalo OA", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Trợ lý AI Tự động", href: "/zalo-oa/ai-bot", keywords: "ai bot chatbot tu dong tra loi gemini openai faq zalo oa", icon: MessageSquare },
-  { id: "zalo-admission", label: "Thông báo Trúng tuyển (Zalo ZNS)", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/admission-notice", keywords: "trung tuyen nhap hoc zalo zns 631653", icon: MessageSquare },
-  { id: "zalo-oto", label: "Học Online Ô tô — Gửi ZNS GĐ1", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/oto", keywords: "tin nhan zalo oto hoc online gd1", icon: MessageSquare },
-  { id: "zalo-oto-gd2", label: "Học Online Ô tô (GĐ2 — Đã gửi GĐ1 chờ GĐ2)", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/oto?tab=gd2", keywords: "hang cho gd2 hoc phan 2 da gui gd1", icon: MessageSquare },
-  { id: "zalo-moto", label: "Chiến dịch ZNS Mô tô", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/moto", keywords: "tin nhan zalo moto", icon: MessageSquare },
-  { id: "zalo-exam", label: "Nhắc lịch thi Tốt nghiệp & Sát hạch (ZNS)", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/exam-reminder", keywords: "nhac lich thi sat hach tot nghiep zalo zns", icon: MessageSquare },
+  { id: "zalo-journey", label: "Lộ trình ZNS 6 Giai đoạn liên tục", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/journey", keywords: "lo trinh zns 6 giai doan lien tuc trung tuyen hoc online sa hinh tot nghiep sat hach", icon: MessageSquare },
+  { id: "zalo-campaigns", label: "Chiến dịch đơn lẻ (Zalo ZNS)", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/campaigns", keywords: "chien dich don le gui tin le zalo zns", icon: MessageSquare },
+  { id: "zalo-admission", label: "Thông báo Trúng tuyển (Zalo ZNS)", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/campaigns?tab=admission", keywords: "trung tuyen nhap hoc zalo zns 631653", icon: MessageSquare },
+  { id: "zalo-oto", label: "Học Online Ô tô — Gửi ZNS GĐ1", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/campaigns?tab=oto", keywords: "tin nhan zalo oto hoc online gd1 592002", icon: MessageSquare },
+  { id: "zalo-oto-gd2", label: "Học Online Ô tô (GĐ2 — Đã gửi GĐ1 chờ GĐ2)", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/campaigns?tab=oto-gd2", keywords: "hang cho gd2 hoc phan 2 da gui gd1 591528", icon: MessageSquare },
+  { id: "zalo-sa-hinh", label: "Thông báo Học Sa hình (Zalo ZNS)", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/campaigns?tab=sa-hinh", keywords: "hoc sa hinh lich hoc thuc hanh zalo zns 681215", icon: MessageSquare },
+  { id: "zalo-exam", label: "Nhắc lịch thi Tốt nghiệp & Sát hạch (ZNS)", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/campaigns?tab=exam", keywords: "nhac lich thi sat hach tot nghiep zalo zns 681200 591410", icon: MessageSquare },
+  { id: "zalo-moto", label: "Chiến dịch ZNS Mô tô", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Thông báo Zalo ZNS", href: "/zalo-oa/campaigns?tab=moto", keywords: "tin nhan zalo moto 591410", icon: MessageSquare },
   { id: "zalo-queue", label: "Hàng đợi hẹn giờ ZNS tự động", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Quản lý Zalo OA", href: "/zalo-oa/oto-queue", keywords: "hang doi hen gio gd2 zalo", icon: MessageSquare },
   { id: "zalo-history", label: "Lịch sử & Báo cáo Zalo ZNS", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Quản lý Zalo OA", href: "/zalo-oa/history", keywords: "bao cao zns gui lai tin loi", icon: MessageSquare },
   { id: "zalo-config", label: "Cấu hình API & Webhook Zalo OA", group: "Tư vấn & CSKH (Zalo OA)", permissionKey: "Quản lý Zalo OA", href: "/zalo-oa/config", keywords: "token refresh oauth template webhook zalo", icon: MessageSquare },
@@ -292,8 +296,8 @@ export default function CommandPalette({
             </div>
           ) : (
             grouped.map((bucket) => (
-              <div key={bucket.group} className="mb-2 last:mb-0">
-                <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div key={bucket.group} className="mb-2.5 last:mb-0">
+                <div className="px-2.5 py-1.5 mb-1 rounded-lg bg-slate-100/90 border-l-[3px] border-indigo-500 text-[11px] font-extrabold uppercase tracking-wider text-slate-800">
                   {bucket.group}
                 </div>
                 <div className="space-y-0.5">

@@ -9,7 +9,10 @@
     "build": "next build",
     "start": "next start",
     "start:all": "concurrently \"next start\" \"node zalo_worker.js\"",
-    "lint": "eslint"
+    "lint": "eslint",
+    "deploy": "node scripts/deploy-delta.cjs",
+    "deploy:build": "node scripts/deploy-delta.cjs --build",
+    "deploy:check": "node scripts/deploy-delta.cjs --dry-run"
   },
   "dependencies": {
     "@li0ard/jp2": "^0.1.3",

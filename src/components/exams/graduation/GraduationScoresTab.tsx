@@ -144,9 +144,11 @@ export function GraduationScoresTab() {
           String(s.stt || "").toLowerCase() !== lower &&
           !s.name?.toLowerCase().includes(lower) &&
           !s.cccd?.toLowerCase().includes(lower) &&
+          !s.ma_dk?.toLowerCase().includes(lower) &&
           !s.sbd?.toLowerCase().includes(lower) &&
           !s.khoa?.toLowerCase().includes(lower) &&
-          !s.ten_khoa?.toLowerCase().includes(lower)
+          !s.ten_khoa?.toLowerCase().includes(lower) &&
+          !s.nguoi_phu_trach?.toLowerCase().includes(lower)
         ) {
           return false;
         }
@@ -274,10 +276,19 @@ export function GraduationScoresTab() {
     const rows = filteredStudents.map((st, idx) => ({
       STT: Number(st.stt) || idx + 1,
       SBD: st.sbd || "",
+      "Mã đăng ký": st.ma_dk || "",
       CCCD: st.cccd || "",
       "Họ và tên": st.name || "",
+      "Nơi cư trú": st.dia_chi || "",
+      "Mã khóa": st.khoa || "",
       Khóa: st.ten_khoa || st.khoa || "",
       Hạng: st.hang || "",
+      "Hạng GPLX đã có": st.hang_gplx_da_co || "",
+      "Người phụ trách": st.nguoi_phu_trach || "",
+      "Số HĐ": st.so_hop_dong || "",
+      "Ngày ký HĐ": st.ngay_ky_hd || "",
+      "Số TLHĐ": st.so_tlhd || "",
+      "Ngày ký TLHĐ": st.ngay_ky_tlhd || "",
       "Ngày thi": toDmyDash(st.exam_date) || st.exam_date || "",
       "Điểm Luật": st.diem_luat || "",
       "Điểm Mô phỏng": st.diem_mo_phong || "",
@@ -677,10 +688,26 @@ export function GraduationScoresTab() {
                           <span className="font-mono whitespace-nowrap">
                             {st.cccd}
                           </span>
+                          {st.ma_dk && (
+                            <>
+                              <span>&bull;</span>
+                              <span className="font-mono whitespace-nowrap text-slate-600">
+                                {st.ma_dk}
+                              </span>
+                            </>
+                          )}
                           <span>&bull;</span>
                           <span className="whitespace-nowrap">
                             Khóa: {st.ten_khoa || st.khoa || "N/A"}
                           </span>
+                          {st.nguoi_phu_trach && (
+                            <>
+                              <span>&bull;</span>
+                              <span className="whitespace-nowrap">
+                                GV: {st.nguoi_phu_trach}
+                              </span>
+                            </>
+                          )}
                           <span>&bull;</span>
                           <span className="font-semibold text-indigo-700 whitespace-nowrap">
                             Hạng {st.hang || "-"}

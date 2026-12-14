@@ -5,6 +5,7 @@ import AppShell from "@/components/AppShell";
 import { Suspense } from "react";
 import { getSession } from "@/lib/auth";
 import { getLiveRbacMatrix } from "@/lib/rbac-server";
+import { getLiveUserNotificationFlags } from "@/lib/notification-prefs-server";
 
 const inter = localFont({
   src: "./fonts/InterVariable.woff2",
@@ -34,6 +35,7 @@ export default async function RootLayout({
     getSession(),
     getLiveRbacMatrix(),
   ]);
+  const notifFlags = session ? await getLiveUserNotificationFlags(session) : null;
 
   return (
     <html lang="vi" data-scroll-behavior="smooth" suppressHydrationWarning>
@@ -46,7 +48,11 @@ export default async function RootLayout({
       </head>
       <body className={`${inter.className} bg-slate-50 text-slate-900`}>
         <Suspense fallback={<div className="min-h-screen bg-slate-50">{children}</div>}>
-          <AppShell user={session} initialRbacMatrix={rbacMatrix}>
+          <AppShell
+            user={session}
+            initialRbacMatrix={rbacMatrix}
+            initialNotifFlags={notifFlags}
+          >
             {children}
           </AppShell>
         </Suspense>

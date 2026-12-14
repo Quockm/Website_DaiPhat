@@ -2,6 +2,7 @@ import {
   adminApproveAndIssueOtp,
   adminUpdateLoginDeviceDecision,
   getAdminLoginSecuritySettings,
+  resetAdminTrustedDevices,
   saveRequestTelegramMessageRef,
   updateAdminTelegramLastUpdateId,
 } from "@/lib/login-device-guard";
@@ -332,6 +333,101 @@ export async function sendAdminTelegramTestMessage(params?: {
   return { success: true };
 }
 
+/**
+ * Gửi cảnh báo khẩn cấp qua Telegram Admin khi có thiết bị lạ cố đăng nhập tài khoản Admin
+ */
+export async function sendAdminTelegramBlockedAlert(params: {
+  username: string;
+  fullName: string;
+  deviceCode: string;
+  lanMac?: string | null;
+  clientIp: string;
+  deviceInfo: string;
+}): Promise<void> {
+  const settings = await getAdminLoginSecuritySettings();
+  if (!settings.telegramEnabled || !settings.botToken || !settings.adminChatId) {
+    return;
+  }
+  const chatIds = parseAllowedChatIds(settings.adminChatId);
+  if (chatIds.length === 0) return;
+
+  const nowStr = new Date().toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour12: false,
+  });
+
+  const text = [
+    "🚨 <b>CẢNH BÁO BẢO MẬT: CHẶN ĐĂNG NHẬP ADMIN TỪ MÁY LẠ</b>",
+    "━━━━━━━━━━━━━━━━━━━━",
+    `👤 <b>Tài khoản:</b> ${escapeHtml(params.fullName)} (<code>${escapeHtml(params.username)}</code>)`,
+    `💻 <b>MAC-ID Máy lạ:</b> <code>${escapeHtml(params.deviceCode)}</code>`,
+    ...(params.lanMac
+      ? [`🔌 <b>MAC LAN:</b> <code>${escapeHtml(params.lanMac)}</code>`]
+      : []),
+    `🌐 <b>Thiết bị / Trình duyệt:</b> ${escapeHtml(params.deviceInfo)}`,
+    `📍 <b>IP kết nối:</b> <code>${escapeHtml(params.clientIp)}</code>`,
+    `🕒 <b>Thời gian:</b> ${escapeHtml(nowStr)}`,
+    "━━━━━━━━━━━━━━━━━━━━",
+    "⛔ <i>Hệ thống đã chặn tuyệt đối truy cập Admin từ thiết bị này.</i>",
+    "ℹ️ <i>Nếu chính bạn vừa đổi máy / cài lại trình duyệt và muốn đăng ký lại máy Admin mới, hãy nhắn lệnh</i> <code>/unlock_admin</code> <i>tại đây rồi đăng nhập lại từ máy mới.</i>",
+  ].join("\n");
+
+  for (const cid of chatIds) {
+    await telegramApiCall(settings.botToken, "sendMessage", {
+      chat_id: cid,
+      text,
+      parse_mode: "HTML",
+    }).catch(() => {});
+  }
+}
+
+/**
+ * Thông báo xác nhận máy Admin duy nhất vừa được tự động khóa cứng
+ */
+export async function sendAdminTelegramBoundNotice(params: {
+  username: string;
+  fullName: string;
+  deviceCode: string;
+  lanMac?: string | null;
+  clientIp: string;
+  deviceInfo: string;
+}): Promise<void> {
+  const settings = await getAdminLoginSecuritySettings();
+  if (!settings.telegramEnabled || !settings.botToken || !settings.adminChatId) {
+    return;
+  }
+  const chatIds = parseAllowedChatIds(settings.adminChatId);
+  if (chatIds.length === 0) return;
+
+  const nowStr = new Date().toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour12: false,
+  });
+
+  const text = [
+    "🔒 <b>ĐÃ KHÓA CỨNG MÁY ADMIN DUY NHẤT</b>",
+    "━━━━━━━━━━━━━━━━━━━━",
+    `👤 <b>Admin:</b> ${escapeHtml(params.fullName)} (<code>${escapeHtml(params.username)}</code>)`,
+    `💻 <b>MAC-ID Máy được cấp phép:</b> <code>${escapeHtml(params.deviceCode)}</code>`,
+    ...(params.lanMac
+      ? [`🔌 <b>MAC LAN:</b> <code>${escapeHtml(params.lanMac)}</code>`]
+      : []),
+    `🌐 <b>Thiết bị / Trình duyệt:</b> ${escapeHtml(params.deviceInfo)}`,
+    `📍 <b>IP:</b> <code>${escapeHtml(params.clientIp)}</code>`,
+    `🕒 <b>Thời gian:</b> ${escapeHtml(nowStr)}`,
+    "━━━━━━━━━━━━━━━━━━━━",
+    "🛡️ <i>Từ nay chỉ máy tính/trình duyệt này mới đăng nhập được tài khoản Admin. Nếu cần đổi máy, hãy nhắn</i> <code>/unlock_admin</code>.",
+  ].join("\n");
+
+  for (const cid of chatIds) {
+    await telegramApiCall(settings.botToken, "sendMessage", {
+      chat_id: cid,
+      text,
+      parse_mode: "HTML",
+    }).catch(() => {});
+  }
+}
+
 // ============================================================================
 // Background Long-Polling Worker nhận sự kiện Admin bấm nút trên Telegram
 // ============================================================================
@@ -369,10 +465,52 @@ async function handleTelegramUpdate(
   allowedChatIds: string[],
   update: any
 ): Promise<void> {
-  // 1. Hỗ trợ lệnh /id hoặc /start để người quản trị dễ tra Chat ID
+  // 1. Hỗ trợ lệnh /id, /start hoặc /unlock_admin để Admin quản lý thiết bị
   if (update?.message?.text) {
     const txt = String(update.message.text).trim();
     const chat = update.message.chat;
+    if (
+      chat?.id != null &&
+      (txt === "/unlock_admin" || txt.startsWith("/unlock_admin@"))
+    ) {
+      const cid = String(chat.id);
+      const fromId = String(update.message.from?.id ?? "");
+      const isAuthorized =
+        allowedChatIds.includes(cid) || allowedChatIds.includes(fromId);
+
+      if (!isAuthorized) {
+        await telegramApiCall(botToken, "sendMessage", {
+          chat_id: cid,
+          parse_mode: "HTML",
+          text: "⛔ Tài khoản Telegram này không có quyền mở khóa thiết bị Admin!",
+        });
+        return;
+      }
+
+      const actorName = `Telegram Admin (${
+        [update.message.from?.first_name, update.message.from?.last_name]
+          .filter(Boolean)
+          .join(" ") ||
+        update.message.from?.username ||
+        fromId ||
+        cid
+      })`;
+      const revokedCount = await resetAdminTrustedDevices(actorName);
+      invalidateUserSessionCache();
+
+      await telegramApiCall(botToken, "sendMessage", {
+        chat_id: cid,
+        parse_mode: "HTML",
+        text: [
+          "🔓 <b>ĐÃ MỞ KHÓA THIẾT BỊ ADMIN</b>",
+          "━━━━━━━━━━━━━━━━━━━━",
+          `Đã thu hồi <b>${revokedCount}</b> máy Admin đã khóa trước đó.`,
+          "👉 <i>Lần đăng nhập Admin tiếp theo từ trình duyệt của bạn sẽ tự động khóa cứng máy đó làm máy Admin duy nhất.</i>",
+        ].join("\n"),
+      });
+      return;
+    }
+
     if (
       chat?.id != null &&
       (txt === "/id" || txt.startsWith("/id@") || txt === "/start")

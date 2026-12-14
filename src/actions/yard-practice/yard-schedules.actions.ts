@@ -37,6 +37,7 @@ export type YardPracticeSchedule = {
   bien_so?: string;
   hang_xe?: string;
   so_xe?: string;
+  ten_xe?: string | null;
   qr_code?: string;
   yard_site_id?: number;
   ten_san?: string;
@@ -67,6 +68,7 @@ function mapScheduleRow(r: any): YardPracticeSchedule {
     bien_so: r.bien_so,
     hang_xe: r.hang_xe,
     so_xe: r.so_xe,
+    ten_xe: r.ten_xe || null,
     qr_code: r.qr_code,
     yard_site_id: r.yard_site_id != null ? Number(r.yard_site_id) : undefined,
     ten_san: r.ten_san,
@@ -86,7 +88,7 @@ export async function getYardPracticeSchedules(dateISO: string) {
           CONVERT(varchar, s.practice_date, 23) as practice_date,
           s.start_hour, s.duration_hours, s.yard_car_id, s.status, s.booking_source,
           s.check_in_at, s.check_out_at, s.actual_minutes, s.billed_hours, s.note, s.created_at,
-          c.bien_so, c.hang_xe, c.so_xe, c.qr_code, c.yard_site_id, ys.ten_san
+          c.bien_so, c.hang_xe, c.so_xe, c.ten_xe, c.qr_code, c.yard_site_id, ys.ten_san
         FROM yard_practice_schedules s
         LEFT JOIN yard_cars c ON c.id = s.yard_car_id
         LEFT JOIN yard_sites ys ON ys.id = c.yard_site_id
@@ -115,7 +117,7 @@ export async function getYardPracticeSchedulesRange(fromDateISO: string, toDateI
           CONVERT(varchar, s.practice_date, 23) as practice_date,
           s.start_hour, s.duration_hours, s.yard_car_id, s.status, s.booking_source,
           s.check_in_at, s.check_out_at, s.actual_minutes, s.billed_hours, s.note, s.created_at,
-          c.bien_so, c.hang_xe, c.so_xe, c.qr_code, c.yard_site_id, ys.ten_san
+          c.bien_so, c.hang_xe, c.so_xe, c.ten_xe, c.qr_code, c.yard_site_id, ys.ten_san
         FROM yard_practice_schedules s
         LEFT JOIN yard_cars c ON c.id = s.yard_car_id
         LEFT JOIN yard_sites ys ON ys.id = c.yard_site_id
