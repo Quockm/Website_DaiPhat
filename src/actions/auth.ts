@@ -5,7 +5,11 @@ import { getDbConnection } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { cookies, headers } from "next/headers";
 import { login, requireRoles, SessionPayload } from "@/lib/auth";
-import { normalizeRole, ROLE_META } from "@/lib/permissions";
+import {
+  getDefaultHomePathForRole,
+  normalizeRole,
+  ROLE_META,
+} from "@/lib/permissions";
 import {
   ensureServerActionDeviceIdentity,
   shouldUseSecureCookie,
@@ -171,7 +175,10 @@ export async function loginAction(formData: FormData) {
         ...sessionPayload,
         deviceHash: identity.tokenHash,
       });
-      return { success: true };
+      return {
+        success: true,
+        redirectTo: getDefaultHomePathForRole(normalizedRole),
+      };
     }
 
     // 2. Tất cả tài khoản khác Admin: kiểm tra định danh máy tính (MAC-ID thiết bị)
@@ -187,7 +194,10 @@ export async function loginAction(formData: FormData) {
         ...sessionPayload,
         deviceHash: identity.tokenHash,
       });
-      return { success: true };
+      return {
+        success: true,
+        redirectTo: getDefaultHomePathForRole(normalizedRole),
+      };
     }
 
     // 3. Máy chưa tin cậy (đăng nhập lần đầu / đổi máy tính / đã bị thu hồi) -> Tạo yêu cầu OTP tới Admin

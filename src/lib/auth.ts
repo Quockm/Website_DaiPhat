@@ -319,6 +319,7 @@ export async function updateSession(
     ...(parsed.deviceHash ? { deviceHash: parsed.deviceHash } : {}),
   };
 
+  const { shouldUseSecureCookie } = await import("@/lib/device-identity");
   const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const res = NextResponse.next();
   res.cookies.set({
@@ -326,7 +327,7 @@ export async function updateSession(
     value: await encrypt(cleanPayload),
     httpOnly: true,
     expires,
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookie(request.headers),
     sameSite: "lax",
     path: "/",
   });

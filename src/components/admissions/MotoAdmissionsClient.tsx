@@ -34,8 +34,11 @@ import {
   FileText,
   MapPin,
   Zap,
+  Link2,
+  QrCode,
 } from "lucide-react";
 import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
+import CourseZaloGroupModal from "@/components/admissions/CourseZaloGroupModal";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -97,9 +100,11 @@ export default function MotoAdmissionsClient({
   const [pullDialogOpen, setPullDialogOpen] = useState(false);
   const [pullSelectedIds, setPullSelectedIds] = useState<string[]>([]);
   const [pullSourceFilter, setPullSourceFilter] = useState<string>("ALL");
+  const [pullNguoiNopFilter, setPullNguoiNopFilter] = useState<string>("ALL");
   const [pullSearch, setPullSearch] = useState("");
   const [pulling, setPulling] = useState(false);
   const [decisionModalCourseId, setDecisionModalCourseId] = useState<string | null>(null);
+  const [zaloModalCourse, setZaloModalCourse] = useState<any | null>(null);
 
   const [nguoiNopSuggestions, setNguoiNopSuggestions] = useState<string[]>([]);
 
@@ -146,6 +151,10 @@ export default function MotoAdmissionsClient({
   }, [centerCourses]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const p = new URLSearchParams(window.location.search);
+      if (p.get("course") || p.get("courseId")) return;
+    }
     const now = new Date();
     const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     const monthWithEnrolling = availableMonths.find((m) => m.enrolling > 0);
@@ -165,12 +174,23 @@ export default function MotoAdmissionsClient({
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const centerParam = params.get("center");
-      const courseParam = params.get("courseId");
+      const courseParam = params.get("course") || params.get("courseId");
       if (centerParam) setTrungTamFilter(centerParam);
       if (courseParam) {
-        setSelectedCourse(courseParam);
-        const target = initialCourses.find((c) => c.id === courseParam);
-        if (target?.monthKey) setMonthFilter(target.monthKey);
+        const matched = initialCourses.find(
+          (c) => String(c.id || "").trim().toLowerCase() === courseParam.trim().toLowerCase()
+        );
+        if (matched) {
+          if (matched.trungTam) setTrungTamFilter(matched.trungTam);
+          setMonthFilter("ALL");
+          setSelectedCourse(matched.id);
+          setTimeout(
+            () => entrySectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+            120
+          );
+        } else {
+          setSelectedCourse(courseParam);
+        }
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -285,6 +305,56 @@ export default function MotoAdmissionsClient({
     }
   };
 
+  const pullNguoiNopOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    let emptyCount = 0;
+    for (const w of matchingWaitingForSelectedCourse) {
+      const name = String(w.nguoiNop || "").trim();
+      if (!name) {
+        emptyCount += 1;
+      } else {
+        counts.set(name, (counts.get(name) || 0) + 1);
+      }
+    }
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], "vi"))
+      .map(([name, count]) => ({ value: name, label: `${name} (${count})` }));
+    if (emptyCount > 0) {
+      sorted.push({
+        value: "__EMPTY__",
+        label: `Chưa ghi người nộp (${emptyCount})`,
+      });
+    }
+    return sorted;
+  }, [matchingWaitingForSelectedCourse]);
+
+  const filterPullList = (
+    sourceVal: string,
+    nguoiNopVal: string,
+    searchVal: string
+  ) => {
+    const q = searchVal.trim().toLowerCase();
+    return matchingWaitingForSelectedCourse.filter((w) => {
+      if (sourceVal !== "ALL" && w.loaiTaiKhoanNhap !== sourceVal) return false;
+      const nn = String(w.nguoiNop || "").trim();
+      if (nguoiNopVal === "__EMPTY__") {
+        if (nn !== "") return false;
+      } else if (nguoiNopVal !== "ALL") {
+        if (nn !== nguoiNopVal) return false;
+      }
+      if (q) {
+        return (
+          String(w.hoTen || "").toLowerCase().includes(q) ||
+          String(w.cccd || "").toLowerCase().includes(q) ||
+          String(w.soDienThoai || "").toLowerCase().includes(q) ||
+          nn.toLowerCase().includes(q) ||
+          String(w.nguoiNhap || "").toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  };
+
   const openPullFromQueueDialog = () => {
     const maxTake =
       selectedRemainingSlots !== null
@@ -292,24 +362,16 @@ export default function MotoAdmissionsClient({
         : matchingWaitingForSelectedCourse.length;
     setPullSelectedIds(matchingWaitingForSelectedCourse.slice(0, maxTake).map((w) => w.id));
     setPullSourceFilter("ALL");
+    setPullNguoiNopFilter("ALL");
     setPullSearch("");
     setPullDialogOpen(true);
   };
 
-  const filteredPullCandidates = useMemo(() => {
-    const q = pullSearch.trim().toLowerCase();
-    return matchingWaitingForSelectedCourse.filter((w) => {
-      if (pullSourceFilter !== "ALL" && w.loaiTaiKhoanNhap !== pullSourceFilter) return false;
-      if (q) {
-        return (
-          String(w.hoTen || "").toLowerCase().includes(q) ||
-          String(w.cccd || "").toLowerCase().includes(q) ||
-          String(w.nguoiNhap || "").toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [matchingWaitingForSelectedCourse, pullSourceFilter, pullSearch]);
+  const filteredPullCandidates = useMemo(
+    () => filterPullList(pullSourceFilter, pullNguoiNopFilter, pullSearch),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [matchingWaitingForSelectedCourse, pullSourceFilter, pullNguoiNopFilter, pullSearch]
+  );
 
   const handleConfirmPull = async () => {
     if (!selectedCourseData || pullSelectedIds.length === 0) return;
@@ -346,10 +408,10 @@ export default function MotoAdmissionsClient({
   return (
     <div className="w-full space-y-4">
       {/* THANH ĐIỀU KHIỂN TINH GỌN TRÊN 1 HÀNG DUY NHẤT */}
-      <div className="bg-white px-4 py-3.5 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between gap-2 flex-nowrap overflow-x-auto [scrollbar-width:none]">
+        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
           {/* Segmented Trung tâm */}
-          <div className="inline-flex bg-slate-100 p-1 rounded-lg">
+          <div className="inline-flex bg-slate-100 p-0.5 rounded-lg shrink-0 flex-nowrap">
             {["Đại Phát", "Tiến Thành"].map((centerName) => {
               const active = trungTamFilter === centerName;
               return (
@@ -360,7 +422,7 @@ export default function MotoAdmissionsClient({
                     setTrungTamFilter(centerName);
                     setSelectedCourse("");
                   }}
-                  className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  className={`h-7 px-2 py-1 rounded-md text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                     active ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -370,16 +432,16 @@ export default function MotoAdmissionsClient({
             })}
           </div>
 
-          {/* Dropdown chọn Tháng gọn gàng thay vì hàng chục chip */}
+          {/* Dropdown chọn Tháng gọn gàng */}
           <select
             value={monthFilter}
             onChange={(e) => setMonthFilter(e.target.value)}
-            className="h-9 border border-slate-200 rounded-lg px-3 text-xs sm:text-sm font-bold bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="h-8 border border-slate-200 rounded-lg px-2 text-xs font-bold bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 shrink-0"
           >
-            <option value="ALL">Tất cả tháng ({centerCourses.length} khóa)</option>
+            <option value="ALL">Tất cả tháng ({centerCourses.length})</option>
             {availableMonths.map((m) => (
               <option key={m.key} value={m.key}>
-                {formatMonthLabel(m.key)} ({m.count} khóa{m.enrolling > 0 ? ` · ${m.enrolling} đang TS` : ""})
+                {formatMonthLabel(m.key)} ({m.count}{m.enrolling > 0 ? ` · ${m.enrolling} TS` : ""})
               </option>
             ))}
           </select>
@@ -388,7 +450,7 @@ export default function MotoAdmissionsClient({
           <select
             value={hangFilter}
             onChange={(e) => setHangFilter(e.target.value)}
-            className="h-9 border border-slate-200 rounded-lg px-2.5 text-xs font-bold bg-slate-50 text-slate-700"
+            className="h-8 border border-slate-200 rounded-lg px-2 text-xs font-bold bg-slate-50 text-slate-700 shrink-0"
           >
             <option value="ALL">Mọi hạng</option>
             <option value="A1">Hạng A1</option>
@@ -396,34 +458,37 @@ export default function MotoAdmissionsClient({
           </select>
 
           {/* Checkbox lọc nhanh Đang tuyển sinh */}
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+          <label
+            className="inline-flex items-center gap-1.5 px-2 h-8 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap shrink-0"
+            title="Chỉ hiện khóa Đang tuyển sinh"
+          >
             <input
               type="checkbox"
               checked={onlyEnrolling}
               onChange={(e) => setOnlyEnrolling(e.target.checked)}
               className="w-3.5 h-3.5 rounded text-emerald-600"
             />
-            <span>Chỉ khóa Đang TS</span>
+            <span>Đang TS</span>
           </label>
 
           {/* Tìm kiếm gọn */}
-          <div className="relative w-44 sm:w-52">
+          <div className="relative w-36 xl:w-44 shrink-0">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm mã / tên khóa..."
-              className="w-full h-9 border border-slate-200 rounded-lg pl-8 pr-2.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              placeholder="Tìm mã / tên..."
+              className="w-full h-8 border border-slate-200 rounded-lg pl-8 pr-2 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </div>
         </div>
 
         {/* Cụm bên phải: Nhãn TK nhập + Nút chuyển nhanh qua Hàng Chờ Tuyển Sinh */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
           {currentRecorder && (
             <span
-              className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
+              className={`hidden 2xl:inline-flex items-center gap-1 px-2 h-8 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 ${
                 isSanRecorder
                   ? "bg-amber-50 text-amber-800 border-amber-200"
                   : "bg-slate-50 text-slate-600 border-slate-200"
@@ -438,12 +503,13 @@ export default function MotoAdmissionsClient({
             href={`/admissions/queue?center=${encodeURIComponent(trungTamFilter)}&hang=${
               hangFilter !== "ALL" ? hangFilter : "A1"
             }`}
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+            title="Mở Hàng Chờ Tuyển Sinh"
           >
-            <Inbox className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>Hàng Chờ Tuyển Sinh</span>
+            <Inbox className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>Hàng chờ</span>
             {motoWaitingCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-black leading-none">
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10.5px] font-black leading-none tabular-nums">
                 {motoWaitingCount}
               </span>
             )}
@@ -490,8 +556,39 @@ export default function MotoAdmissionsClient({
                     <div className="font-bold text-sm text-slate-900 truncate" title={c.name}>
                       {c.name}
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      Hạng <b className="text-indigo-700">{c.hangXe}</b> · KG: <b>{c.khaiGiang || "—"}</b>
+                    <div className="flex items-center gap-1.5 flex-nowrap overflow-hidden mt-0.5 text-xs text-slate-500">
+                      <span className="whitespace-nowrap truncate">
+                        Hạng <b className="text-indigo-700">{c.hangXe}</b> · KG: <b>{c.khaiGiang || "—"}</b>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setZaloModalCourse(c);
+                        }}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                          c.zaloGroupLink
+                            ? "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100"
+                            : "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                        }`}
+                        title={
+                          c.zaloGroupLink
+                            ? "Xem QR / sửa link nhóm Zalo lớp"
+                            : "Bấm để gắn link nhóm Zalo cho khóa này"
+                        }
+                      >
+                        {c.zaloGroupLink ? (
+                          <>
+                            <QrCode className="w-3 h-3 shrink-0" />
+                            <span>Zalo ✓</span>
+                          </>
+                        ) : (
+                          <>
+                            <Link2 className="w-3 h-3 shrink-0" />
+                            <span>Gắn Zalo</span>
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
                   <span className={`px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0 ${statusBadgeStyle(c.status)}`}>
@@ -549,34 +646,64 @@ export default function MotoAdmissionsClient({
           </div>
         ) : (
           <Card className="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
-            {/* Header khóa gọn sạch */}
-            <div className="px-4 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="font-extrabold text-sm sm:text-base">{selectedCourseData.name}</span>
-                <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+            {/* Header khóa gọn sạch 1 hàng */}
+            <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 flex-nowrap overflow-x-auto [scrollbar-width:none]">
+              <div className="flex items-center gap-2 min-w-0 flex-nowrap whitespace-nowrap text-xs tabular-nums">
+                <span className="font-extrabold text-xs sm:text-sm truncate max-w-[180px] xl:max-w-[260px]">
+                  {selectedCourseData.name}
+                </span>
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono shrink-0">
                   {selectedCourseData.id}
                 </span>
-                <span className="text-xs text-slate-300">
-                  Đã nhập: <b className="text-white">{selectedEnteredCount}</b>
+                <span className="text-[11px] text-slate-300 shrink-0">
+                  <b className="text-white">{selectedEnteredCount}</b>
                   {selectedCap > 0 ? `/${selectedCap}` : ""} HV
                   {isSelectedCourseEnrolling && selectedRemainingSlots !== null && (
-                    <span className="text-emerald-400 font-bold ml-2">
-                      (Còn nhận {selectedRemainingSlots} HV)
+                    <span className="text-emerald-400 font-bold ml-1">
+                      (Còn {selectedRemainingSlots})
                     </span>
                   )}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setZaloModalCourse(selectedCourseData)}
+                  className={
+                    selectedCourseData.zaloGroupLink
+                      ? "h-7 px-2 bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/40 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
+                      : "h-7 px-2 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
+                  }
+                  title={
+                    selectedCourseData.zaloGroupLink
+                      ? "Xem QR, sao chép hoặc đổi link nhóm Zalo lớp"
+                      : "Gắn link nhóm Zalo lớp cho khóa này"
+                  }
+                >
+                  {selectedCourseData.zaloGroupLink ? (
+                    <>
+                      <QrCode className="w-3 h-3" />
+                      <span>Zalo ✓</span>
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="w-3 h-3" />
+                      <span>Gắn Zalo</span>
+                    </>
+                  )}
+                </Button>
+
                 <Button
                   type="button"
                   size="sm"
                   onClick={() => setDecisionModalCourseId(selectedCourseData.id)}
-                  className="h-8 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer"
+                  className="h-7 px-2 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
                   title="Xem trước, in hoặc tải file Word Quyết định mở khóa"
                 >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>In QĐ mở khóa</span>
+                  <FileText className="w-3 h-3" />
+                  <span>In QĐ</span>
                 </Button>
 
                 {canEnterIntoSelected && matchingWaitingForSelectedCourse.length > 0 && (
@@ -584,10 +711,11 @@ export default function MotoAdmissionsClient({
                     type="button"
                     size="sm"
                     onClick={openPullFromQueueDialog}
-                    className="h-8 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs"
+                    className="h-7 px-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
+                    title="Lấy học viên từ Hàng chờ Tuyển sinh"
                   >
-                    <ArrowDownToLine className="w-3.5 h-3.5" />
-                    <span>Lấy từ Hàng chờ ({matchingWaitingForSelectedCourse.length})</span>
+                    <ArrowDownToLine className="w-3 h-3" />
+                    <span>Hàng chờ ({matchingWaitingForSelectedCourse.length})</span>
                   </Button>
                 )}
 
@@ -597,12 +725,12 @@ export default function MotoAdmissionsClient({
                     size="sm"
                     onClick={handleSubmitSelectedForApproval}
                     disabled={submittingApproval}
-                    className="h-8 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs"
+                    className="h-7 px-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {submittingApproval ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
-                      <Send className="w-3.5 h-3.5" />
+                      <Send className="w-3 h-3" />
                     )}
                     <span>Gửi duyệt</span>
                   </Button>
@@ -733,10 +861,55 @@ export default function MotoAdmissionsClient({
                 Chọn đủ {Math.min(selectedRemainingSlots, filteredPullCandidates.length)} chỗ trống
               </Button>
             )}
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <select
+                value={pullNguoiNopFilter}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setPullNguoiNopFilter(nextVal);
+                  const nextCandidates = filterPullList(
+                    pullSourceFilter,
+                    nextVal,
+                    pullSearch
+                  );
+                  const maxTake =
+                    selectedRemainingSlots !== null
+                      ? Math.min(selectedRemainingSlots, nextCandidates.length)
+                      : nextCandidates.length;
+                  setPullSelectedIds(
+                    nextCandidates.slice(0, maxTake).map((w) => w.id)
+                  );
+                }}
+                aria-label="Lọc theo người nộp"
+                className="h-8 border border-indigo-200 rounded-lg px-2 text-xs font-semibold bg-white text-slate-800 max-w-[210px]"
+              >
+                <option value="ALL">
+                  Tất cả người nộp ({matchingWaitingForSelectedCourse.length})
+                </option>
+                {pullNguoiNopOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
               <select
                 value={pullSourceFilter}
-                onChange={(e) => setPullSourceFilter(e.target.value)}
+                onChange={(e) => {
+                  const nextSource = e.target.value;
+                  setPullSourceFilter(nextSource);
+                  const nextCandidates = filterPullList(
+                    nextSource,
+                    pullNguoiNopFilter,
+                    pullSearch
+                  );
+                  const maxTake =
+                    selectedRemainingSlots !== null
+                      ? Math.min(selectedRemainingSlots, nextCandidates.length)
+                      : nextCandidates.length;
+                  setPullSelectedIds(
+                    nextCandidates.slice(0, maxTake).map((w) => w.id)
+                  );
+                }}
                 className="h-8 border border-slate-200 rounded-lg px-2 text-xs bg-white"
               >
                 <option value="ALL">Mọi nguồn TK</option>
@@ -747,59 +920,72 @@ export default function MotoAdmissionsClient({
                 type="text"
                 value={pullSearch}
                 onChange={(e) => setPullSearch(e.target.value)}
-                placeholder="Tìm tên / CCCD..."
+                placeholder="Tìm tên / CCCD / người nộp..."
                 className="h-8 border border-slate-200 rounded-lg px-2.5 text-xs bg-white"
               />
             </div>
           </div>
 
           <div className="overflow-y-auto bg-white divide-y divide-slate-100">
-            {filteredPullCandidates.map((w, idx) => {
-              const checked = pullSelectedIds.includes(w.id);
-              const disabled =
-                !checked &&
-                selectedRemainingSlots !== null &&
-                pullSelectedIds.length >= selectedRemainingSlots;
-              const isSan = w.loaiTaiKhoanNhap === "Tuyển sinh Sân";
-              return (
-                <label
-                  key={w.id}
-                  className={`px-5 py-2.5 flex items-center justify-between gap-3 text-xs cursor-pointer ${
-                    checked ? "bg-emerald-50/50" : "hover:bg-slate-50"
-                  } ${disabled ? "opacity-50" : ""}`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={disabled}
-                      onChange={() =>
-                        setPullSelectedIds((prev) =>
-                          prev.includes(w.id) ? prev.filter((x) => x !== w.id) : [...prev, w.id]
-                        )
-                      }
-                      className="w-4 h-4 rounded text-emerald-600"
-                    />
-                    <span className="text-slate-400 font-semibold">#{idx + 1}</span>
-                    <div>
-                      <div className="font-bold text-slate-900">{w.hoTen}</div>
-                      <div className="text-slate-500">
-                        {w.ngaySinh} · {w.soDienThoai} · CCCD: {w.cccd}
+            {filteredPullCandidates.length === 0 ? (
+              <div className="py-10 px-4 text-center text-xs text-slate-400">
+                Không có học viên nào trong Hàng chờ khớp bộ lọc Người nộp hiện tại.
+              </div>
+            ) : (
+              filteredPullCandidates.map((w, idx) => {
+                const checked = pullSelectedIds.includes(w.id);
+                const disabled =
+                  !checked &&
+                  selectedRemainingSlots !== null &&
+                  pullSelectedIds.length >= selectedRemainingSlots;
+                const isSan = w.loaiTaiKhoanNhap === "Tuyển sinh Sân";
+                return (
+                  <label
+                    key={w.id}
+                    className={`px-5 py-2.5 flex items-center justify-between gap-3 text-xs cursor-pointer ${
+                      checked ? "bg-emerald-50/50" : "hover:bg-slate-50"
+                    } ${disabled ? "opacity-50" : ""}`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() =>
+                          setPullSelectedIds((prev) =>
+                            prev.includes(w.id) ? prev.filter((x) => x !== w.id) : [...prev, w.id]
+                          )
+                        }
+                        className="w-4 h-4 rounded text-emerald-600"
+                      />
+                      <span className="text-slate-400 font-semibold">#{idx + 1}</span>
+                      <div>
+                        <div className="font-bold text-slate-900">{w.hoTen}</div>
+                        <div className="text-slate-500">
+                          {w.ngaySinh} · {w.soDienThoai} · CCCD: {w.cccd}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {w.nguoiNhap && (
-                    <span
-                      className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                        isSan ? "bg-amber-50 text-amber-800" : "bg-sky-50 text-sky-700"
-                      }`}
-                    >
-                      {w.nguoiNhap} ({isSan ? "Sân" : "VP"})
-                    </span>
-                  )}
-                </label>
-              );
-            })}
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      {w.nguoiNop && (
+                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-violet-50 text-violet-700 border border-violet-200">
+                          Người nộp: {w.nguoiNop}
+                        </span>
+                      )}
+                      {w.nguoiNhap && (
+                        <span
+                          className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                            isSan ? "bg-amber-50 text-amber-800" : "bg-sky-50 text-sky-700"
+                          }`}
+                        >
+                          {w.nguoiNhap} ({isSan ? "Sân" : "VP"})
+                        </span>
+                      )}
+                    </div>
+                  </label>
+                );
+              })
+            )}
           </div>
 
           <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
@@ -828,6 +1014,20 @@ export default function MotoAdmissionsClient({
         open={Boolean(decisionModalCourseId)}
         maKhoa={decisionModalCourseId}
         onClose={() => setDecisionModalCourseId(null)}
+      />
+
+      <CourseZaloGroupModal
+        course={zaloModalCourse}
+        onClose={() => setZaloModalCourse(null)}
+        onSaved={(maKhoa, link, name) => {
+          setCourses((prev) =>
+            prev.map((item) =>
+              item.id === maKhoa
+                ? { ...item, zaloGroupLink: link, zaloGroupName: name }
+                : item
+            )
+          );
+        }}
       />
     </div>
   );

@@ -85,6 +85,7 @@ export default function AdmissionQueueClient({
   // Bộ lọc bảng Hàng chờ (tinh gọn trên 1 hàng)
   const [filterHang, setFilterHang] = useState<string>("ALL");
   const [filterSource, setFilterSource] = useState<string>("ALL");
+  const [filterNguoiNop, setFilterNguoiNop] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Form nhập nhanh
@@ -155,24 +156,56 @@ export default function AdmissionQueueClient({
     [waitingList, trungTam]
   );
 
+  const queueNguoiNopOptions = useMemo(() => {
+    const pool = centerQueue.filter((w) =>
+      filterHang === "ALL" ? true : isSameHang(w.hangDangKy, filterHang)
+    );
+    const counts = new Map<string, number>();
+    let emptyCount = 0;
+    for (const w of pool) {
+      const name = String(w.nguoiNop || "").trim();
+      if (!name) {
+        emptyCount += 1;
+      } else {
+        counts.set(name, (counts.get(name) || 0) + 1);
+      }
+    }
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], "vi"))
+      .map(([name, count]) => ({ value: name, label: `${name} (${count})` }));
+    if (emptyCount > 0) {
+      sorted.push({
+        value: "__EMPTY__",
+        label: `Chưa ghi người nộp (${emptyCount})`,
+      });
+    }
+    return sorted;
+  }, [centerQueue, filterHang]);
+
   const visibleQueue = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return centerQueue.filter((w) => {
       if (filterHang !== "ALL" && !isSameHang(w.hangDangKy, filterHang)) return false;
       if (filterSource !== "ALL" && w.loaiTaiKhoanNhap !== filterSource) return false;
+      const nn = String(w.nguoiNop || "").trim();
+      if (filterNguoiNop === "__EMPTY__") {
+        if (nn !== "") return false;
+      } else if (filterNguoiNop !== "ALL") {
+        if (nn !== filterNguoiNop) return false;
+      }
       if (q) {
         return (
           String(w.hoTen || "").toLowerCase().includes(q) ||
           String(w.cccd || "").toLowerCase().includes(q) ||
           String(w.soDienThoai || "").toLowerCase().includes(q) ||
           String(w.nguoiNhap || "").toLowerCase().includes(q) ||
-          String(w.nguoiNop || "").toLowerCase().includes(q) ||
+          nn.toLowerCase().includes(q) ||
           String(w.ghiChu || "").toLowerCase().includes(q)
         );
       }
       return true;
     });
-  }, [centerQueue, filterHang, filterSource, searchQuery]);
+  }, [centerQueue, filterHang, filterSource, filterNguoiNop, searchQuery]);
 
   // Các khóa đang mở nhận học viên thuộc cùng Trung tâm (và khớp hạng của những HV đang chọn nếu đồng nhất)
   const matchingOpenCourses = useMemo(() => {
@@ -547,8 +580,28 @@ export default function AdmissionQueueClient({
             </select>
 
             <select
+              value={filterNguoiNop}
+              onChange={(e) => {
+                setFilterNguoiNop(e.target.value);
+                setSelectedIds([]);
+              }}
+              aria-label="Lọc theo người nộp"
+              className="h-8 border border-slate-200 rounded-lg px-2.5 text-xs font-semibold bg-slate-50 text-slate-700 max-w-[220px]"
+            >
+              <option value="ALL">Tất cả người nộp</option>
+              {queueNguoiNopOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <select
               value={filterSource}
-              onChange={(e) => setFilterSource(e.target.value)}
+              onChange={(e) => {
+                setFilterSource(e.target.value);
+                setSelectedIds([]);
+              }}
               className="h-8 border border-slate-200 rounded-lg px-2.5 text-xs font-semibold bg-slate-50 text-slate-700"
             >
               <option value="ALL">Tất cả nguồn TK</option>

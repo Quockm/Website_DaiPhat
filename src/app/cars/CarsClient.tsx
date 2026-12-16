@@ -25,6 +25,7 @@ type Props = {
   };
   initialCenter: string;
   initialStatus?: string;
+  isTienThanhOtoOnly?: boolean;
 };
 
 function getStatus(dateStr: string | null) {
@@ -47,7 +48,7 @@ function getStatus(dateStr: string | null) {
   return "normal";
 }
 
-export default function CarsClient({ initialCars, initialTotal, initialPages, initialStats, initialCenter, initialStatus = "all" }: Props) {
+export default function CarsClient({ initialCars, initialTotal, initialPages, initialStats, initialCenter, initialStatus = "all", isTienThanhOtoOnly = false }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [cars, setCars] = useState<CarData[]>(initialCars);
@@ -55,12 +56,18 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
   const [totalPages, setTotalPages] = useState(initialPages);
   const [stats, setStats] = useState(initialStats);
   
-  const selectedCenter = searchParams.get('center') || initialCenter;
+  const selectedCenter = isTienThanhOtoOnly
+    ? "Tiến Thành"
+    : searchParams.get('center') || initialCenter;
   
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [teachersList, setTeachersList] = useState<{Id: number, HoTen: string}[]>([]);
-  useEffect(() => { getTeachers(1, 1000).then(res => setTeachersList(res.data.map(t => ({Id: t.Id, HoTen: t.HoTen})))); }, []);
+  useEffect(() => {
+    getTeachers(1, 1000, "", "", "", selectedCenter).then(res =>
+      setTeachersList(res.data.map(t => ({ Id: t.Id, HoTen: t.HoTen })))
+    );
+  }, [selectedCenter]);
   const [category, setCategory] = useState("all");
   const [statusFilter, setStatusFilter] = useState(initialStatus || "all");
   const [loading, setLoading] = useState(false);
@@ -103,7 +110,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
       HanGPTL: car.HanGPTL,
       HanPhiDAT: car.HanPhiDAT,
       IMEI: car.IMEI,
-      TrungTam: car.TrungTam || "Đại Phát",
+      TrungTam: isTienThanhOtoOnly ? "Tiến Thành" : car.TrungTam || "Đại Phát",
       NhanHieu: car.NhanHieu,
       LoaiXe: car.LoaiXe,
       SoKhung: car.SoKhung,
@@ -123,7 +130,7 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
   const handleAddClick = () => {
     setIsAddMode(true);
     setEditingCar({ Id: 0 } as CarData);
-    setEditForm({ TrungTam: selectedCenter || "Đại Phát" });
+    setEditForm({ TrungTam: isTienThanhOtoOnly ? "Tiến Thành" : selectedCenter || "Đại Phát" });
   };
 
   const handleSave = async () => {
@@ -179,38 +186,44 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
         {/* Tầng 1: Chuyển cơ sở + Bộ lọc tình trạng hạn + Tìm kiếm + Thêm mới */}
         <div className="p-3.5 sm:p-4 border-b border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
-              <Link
-                href="/cars?center=Đại Phát"
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
-                  selectedCenter === 'Đại Phát'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Đại Phát
-              </Link>
-              <Link
-                href="/cars?center=Tiến Thành"
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
-                  selectedCenter === 'Tiến Thành'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Tiến Thành
-              </Link>
-              <Link
-                href="/cars?center=Đã thanh lý"
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
-                  selectedCenter === 'Đã thanh lý'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Đã thanh lý
-              </Link>
-            </div>
+            {isTienThanhOtoOnly ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 text-xs font-bold whitespace-nowrap">
+                Trung tâm Tiến Thành (Ô tô)
+              </span>
+            ) : (
+              <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+                <Link
+                  href="/cars?center=Đại Phát"
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                    selectedCenter === 'Đại Phát'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Đại Phát
+                </Link>
+                <Link
+                  href="/cars?center=Tiến Thành"
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                    selectedCenter === 'Tiến Thành'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Tiến Thành
+                </Link>
+                <Link
+                  href="/cars?center=Đã thanh lý"
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                    selectedCenter === 'Đã thanh lý'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Đã thanh lý
+                </Link>
+              </div>
+            )}
 
             <div className="h-4 w-px bg-slate-200 hidden sm:block" />
 
@@ -536,10 +549,15 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Trung tâm</label>
-                          <select value={editForm.TrungTam || 'Đại Phát'} onChange={(e) => setEditForm({...editForm, TrungTam: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
-                            <option value="Đại Phát">Đại Phát</option>
+                          <select
+                            value={isTienThanhOtoOnly ? 'Tiến Thành' : editForm.TrungTam || 'Đại Phát'}
+                            disabled={isTienThanhOtoOnly}
+                            onChange={(e) => setEditForm({...editForm, TrungTam: e.target.value})}
+                            className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-slate-100 disabled:text-slate-600 text-sm"
+                          >
+                            {!isTienThanhOtoOnly && <option value="Đại Phát">Đại Phát</option>}
                             <option value="Tiến Thành">Tiến Thành</option>
-                            <option value="Đã thanh lý">Đã thanh lý</option>
+                            {!isTienThanhOtoOnly && <option value="Đã thanh lý">Đã thanh lý</option>}
                           </select>
                         </div>
                       </div>
@@ -594,8 +612,8 @@ export default function CarsClient({ initialCars, initialTotal, initialPages, in
                               <label className="block text-sm font-semibold text-slate-700 mb-1">Hạng đào tạo</label>
                               <select value={editForm.HangDaoTao || ''} onChange={(e) => setEditForm({...editForm, HangDaoTao: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
                                 <option value="">- Chọn -</option>
-                                <option value="A1">A1</option>
-                                <option value="A">A</option>
+                                {!isTienThanhOtoOnly && <option value="A1">A1</option>}
+                                {!isTienThanhOtoOnly && <option value="A">A</option>}
                                 <option value="B-TD">B-TD</option>
                                 <option value="B-SS">B-SS</option>
                                 <option value="C1">C1</option>

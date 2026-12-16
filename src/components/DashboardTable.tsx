@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowRight, Car, Edit, ExternalLink, Inbox, Search } from "lucide-react";
+import { ArrowRight, Car, Edit, ExternalLink, Inbox, Search, Share2 } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import EditCourseModal, {
   type EditableCourseValues,
 } from "@/components/courses/EditCourseModal";
+import CourseShareModal from "@/components/courses/CourseShareModal";
 
 type Course = {
   id: string;
@@ -152,6 +153,7 @@ export default function DashboardTable({
 }) {
   const [coursesState, setCoursesState] = useState<Course[]>(initialCourses);
   const [editingCourse, setEditingCourse] = useState<EditableCourseValues | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"OTO" | "MOTO">("OTO");
   const [centerSubFilter, setCenterSubFilter] = useState<"ALL" | "Đại Phát" | "Tiến Thành">("ALL");
   const [hangFilter, setHangFilter] = useState("ALL");
@@ -449,6 +451,16 @@ export default function DashboardTable({
             {isOto && <option value="cabin">Đang học Cabin &amp; DAT</option>}
           </select>
 
+          <button
+            type="button"
+            onClick={() => setShareModalOpen(true)}
+            className="h-8 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            title="Lấy link chung theo dõi tiến độ khóa học cho Giáo viên (nhập hậu tố Mã khóa)"
+          >
+            <Share2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Chia sẻ link GV</span>
+          </button>
+
           <Link
             href={
               selectedCenter === "Tất cả"
@@ -513,32 +525,32 @@ export default function DashboardTable({
                           {course.status}
                         </span>
                       </div>
-                      <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                        Mã khóa: {course.id}
-                      </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingCourse({
-                              ...course,
-                              trungTam:
-                                course.trungTam ||
-                                (selectedCenter === "Tất cả" ? "Đại Phát" : selectedCenter),
-                            })
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold transition-colors cursor-pointer"
-                        >
-                          <Edit className="w-3 h-3 shrink-0" />
-                          <span>Sửa ngày</span>
-                        </button>
-                        <Link
-                          href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[11px] font-bold transition-colors"
-                        >
-                          <Car className="w-3 h-3 shrink-0" />
-                          <span>Phân công</span>
-                        </Link>
+                      <div className="text-[11px] font-mono text-slate-400 mt-0.5 flex items-center justify-between gap-2">
+                        <span>Mã khóa: {course.id}</span>
+                        <div className="inline-flex items-center gap-1 font-sans">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingCourse({
+                                ...course,
+                                trungTam:
+                                  course.trungTam ||
+                                  (selectedCenter === "Tất cả" ? "Đại Phát" : selectedCenter),
+                              })
+                            }
+                            className="h-7 px-2 rounded-md text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 inline-flex items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                            <span>Ngày</span>
+                          </button>
+                          <Link
+                            href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
+                            className="h-7 px-2 rounded-md text-slate-500 hover:text-teal-700 hover:bg-teal-50 inline-flex items-center gap-1 text-[11px] font-semibold transition-colors"
+                          >
+                            <Car className="w-3.5 h-3.5" />
+                            <span>Xe/GV</span>
+                          </Link>
+                        </div>
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
                         <div>
@@ -571,7 +583,7 @@ export default function DashboardTable({
       </div>
 
       {/* Giao diện Bảng Desktop — Đúng thứ tự cột: Mã khóa, Tên khóa, Xe, Giáo viên, Học viên, Khai giảng, Bế giảng, Sát hạch, Trạng thái -> Lý thuyết, Sa hình, Cabin, DAT */}
-      <div className="hidden md:block w-full min-w-0 max-w-full max-h-[72dvh] overflow-auto bg-white overscroll-x-contain">
+      <div className="hidden md:block isolate w-full min-w-0 max-w-full max-h-[72dvh] overflow-auto bg-white overscroll-x-contain">
         <table className="w-max min-w-full text-left text-sm text-slate-600 border-separate border-spacing-0">
           <thead className="sticky top-0 z-30 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             <tr>
@@ -786,7 +798,7 @@ export default function DashboardTable({
                               <span className="truncate">{course.name || course.id}</span>
                               <ExternalLink className="w-3 h-3 text-slate-300 group-hover:text-indigo-400 shrink-0 transition-colors" />
                             </Link>
-                            <div className="inline-flex items-center gap-1.5 shrink-0">
+                            <div className="inline-flex items-center gap-0.5 shrink-0 opacity-45 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -798,18 +810,18 @@ export default function DashboardTable({
                                   })
                                 }
                                 title="Chỉnh sửa lịch ngày khóa đào tạo"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold transition-colors cursor-pointer"
+                                aria-label="Sửa ngày khóa đào tạo"
+                                className="w-7 h-7 rounded-md inline-flex items-center justify-center text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
                               >
-                                <Edit className="w-2.5 h-2.5 shrink-0" />
-                                <span>Sửa ngày</span>
+                                <Edit className="w-3.5 h-3.5" />
                               </button>
                               <Link
                                 href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
                                 title="Phân công Xe & Giáo viên"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[10px] font-bold transition-colors"
+                                aria-label="Phân công Xe và Giáo viên"
+                                className="w-7 h-7 rounded-md inline-flex items-center justify-center text-slate-500 hover:text-teal-700 hover:bg-teal-50 transition-colors"
                               >
-                                <Car className="w-2.5 h-2.5 shrink-0" />
-                                <span>Phân công</span>
+                                <Car className="w-3.5 h-3.5" />
                               </Link>
                             </div>
                           </div>
@@ -975,6 +987,12 @@ export default function DashboardTable({
             )
           );
         }}
+      />
+      <CourseShareModal
+        open={shareModalOpen}
+        courses={groupedCourses.flatMap((g) => g.items)}
+        canManageBaseCode
+        onClose={() => setShareModalOpen(false)}
       />
     </div>
   );

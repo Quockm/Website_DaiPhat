@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import sql from "mssql";
 import { getDbConnection } from "@/lib/db";
 import { encrypt } from "@/lib/auth";
-import { normalizeRole, ROLE_META } from "@/lib/permissions";
+import {
+  getDefaultHomePathForRole,
+  normalizeRole,
+  ROLE_META,
+} from "@/lib/permissions";
 import {
   attachDeviceCookieToResponse,
   resolveRequestDeviceIdentity,
@@ -251,6 +255,7 @@ export async function POST(request: NextRequest) {
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const res = NextResponse.json({
       success: true,
+      redirectTo: getDefaultHomePathForRole(liveRole),
       message: "Xác thực OTP thành công! Thiết bị đã được lưu tin cậy.",
     });
 

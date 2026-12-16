@@ -484,8 +484,19 @@ export async function getNotificationsForUser(
       if (!userFlags.courseExam) continue;
     }
 
+    const titleStr = String(ev.Title || "");
+    const isUrgeApprovalEvent = titleStr.includes("Hối duyệt");
+    const isZaloTaskEvent =
+      titleStr.includes("Tạo nhóm Zalo") ||
+      titleStr.includes("Cần tạo nhóm Zalo");
+    const isTrainingOrDirectorRole =
+      session.role === "Ban Giám đốc" ||
+      session.role === "Đào tạo" ||
+      session.role === "Đào tạo - Tuyển sinh";
+
     const allowed =
       session.role === "Admin" ||
+      (isUrgeApprovalEvent && isTrainingOrDirectorRole) ||
       modules.length === 0 ||
       modules.some((m) => isRoleAllowedForModule(session.role, m, rbacMatrix));
 
@@ -500,8 +511,8 @@ export async function getNotificationsForUser(
       eventDbId: dbId,
       category: cat,
       pinned: false,
-      severity: "info",
-      title: String(ev.Title || ""),
+      severity: isUrgeApprovalEvent || isZaloTaskEvent ? "warning" : "info",
+      title: titleStr,
       message: String(ev.Message || ""),
       linkUrl,
       createdAtDisplay: ev.CreatedAt ? formatDmyTime(new Date(ev.CreatedAt)) : "",

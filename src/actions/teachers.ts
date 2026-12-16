@@ -2,9 +2,37 @@
 
 import sql from 'mssql';
 import { getDbConnection } from '@/lib/db';
-import { requireModulePermission } from '@/lib/auth';
+import { requireAuth, requireModulePermission } from '@/lib/auth';
+import {
+  isTienThanhOtoScopedRole,
+  TIEN_THANH_CENTER_NAME,
+} from '@/lib/permissions';
 import { revalidatePath } from "next/cache";
 import { toDmyDash } from '@/lib/date-utils';
+
+async function requireTeacherWriteAccess(): Promise<{ isTienThanhOnly: boolean }> {
+  const session = await requireAuth();
+  if (isTienThanhOtoScopedRole(session.role)) {
+    return { isTienThanhOnly: true };
+  }
+  await requireModulePermission("giao_vien");
+  return { isTienThanhOnly: false };
+}
+
+async function assertTienThanhTeacherId(pool: sql.ConnectionPool, teacherId: number): Promise<void> {
+  const res = await pool
+    .request()
+    .input("Id", sql.Int, teacherId)
+    .query(`
+      SELECT TOP 1 ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') AS TrungTam
+      FROM dp_system.dbo.App_GiaoVien
+      WHERE Id = @Id
+    `);
+  const row = res.recordset[0];
+  if (!row || row.TrungTam !== TIEN_THANH_CENTER_NAME) {
+    throw new Error("Tài khoản Tiến Thành chỉ được phép thao tác trên giáo viên thuộc Trung tâm Tiến Thành.");
+  }
+}
 
 export type TeacherData = {
   NoiDKKCB?: string;
@@ -68,6 +96,10 @@ export type TeacherData = {
 // Danh sách rút gọn (họ tên + SĐT) dùng cho các dropdown/combobox chọn giáo viên
 export async function getTeachersForSelect(trungTam = "Đại Phát") {
   try {
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     request.input('TrungTam', sql.NVarChar, trungTam);
@@ -87,6 +119,11 @@ export async function getTeachersForSelect(trungTam = "Đại Phát") {
 
 export async function getTeachers(page = 1, pageSize = 50, search = "", category = "", docStatus = "", trungTam = "Đại Phát", loaiNhanSu = "Giáo viên", handoverOnly = false, expiryStatus = "") {
   try {
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+      handoverOnly = false;
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
     // Đếm tổng số
@@ -287,7 +324,12 @@ export async function getTeachers(page = 1, pageSize = 50, search = "", category
 
 export async function updateTeacher(id: number, data: Partial<TeacherData>) {
   try {
+    const { isTienThanhOnly } = await requireTeacherWriteAccess();
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    if (isTienThanhOnly) {
+      await assertTienThanhTeacherId(pool, id);
+      data = { ...data, TrungTam: TIEN_THANH_CENTER_NAME };
+    }
     const request = pool.request();
     
     let setClauses: string[] = [];
@@ -356,6 +398,10 @@ export async function updateTeacher(id: number, data: Partial<TeacherData>) {
 
 export async function getTeacherStats(trungTam = "Đại Phát") {
   try {
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const result = await pool.request()
       .input('TrungTam', sql.NVarChar, trungTam)
@@ -442,8 +488,11 @@ export async function getTeacherStats(trungTam = "Đại Phát") {
 
 export async function deleteTeacher(id: number) {
   try {
-    await requireModulePermission("giao_vien");
+    const { isTienThanhOnly } = await requireTeacherWriteAccess();
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    if (isTienThanhOnly) {
+      await assertTienThanhTeacherId(pool, id);
+    }
     const request = pool.request();
     request.input('Id', sql.Int, id);
     await request.query(`DELETE FROM dp_system.dbo.App_GiaoVien WHERE Id = @Id`);
@@ -459,7 +508,11 @@ export async function deleteTeacher(id: number) {
 
 export async function updateTeacherAvatar(id: number, avatarUrl: string) {
   try {
+    const { isTienThanhOnly } = await requireTeacherWriteAccess();
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    if (isTienThanhOnly) {
+      await assertTienThanhTeacherId(pool, id);
+    }
     const request = pool.request();
     request.input('Id', sql.Int, id);
     request.input('Avatar', sql.NVarChar, avatarUrl);
@@ -476,6 +529,10 @@ export async function updateTeacherAvatar(id: number, avatarUrl: string) {
 
 export async function addTeacher(data: Partial<TeacherData>) {
   try {
+    const { isTienThanhOnly } = await requireTeacherWriteAccess();
+    if (isTienThanhOnly) {
+      data = { ...data, TrungTam: TIEN_THANH_CENTER_NAME };
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     

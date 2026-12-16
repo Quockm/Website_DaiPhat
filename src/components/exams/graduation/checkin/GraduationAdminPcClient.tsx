@@ -50,6 +50,7 @@ import {
 import { GraduationFeeConfigModal } from "./GraduationFeeConfigModal";
 import { GraduationBillEditModal } from "./GraduationBillEditModal";
 import { GraduationRevenueLedgerModal } from "./GraduationRevenueLedgerModal";
+import { ActionMenu } from "@/components/ui/action-menu";
 
 type AdminStatusTab = "PENDING" | "APPROVED" | "ABSENT" | "ERROR" | "ALL";
 type ParallelFilterMode = "ALL" | "LUAT" | "HINH" | "BOTH" | "NONE";
@@ -873,52 +874,11 @@ export function GraduationAdminPcClient({
           <button
             type="button"
             onClick={() => setOpenLedgerModal(true)}
-            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
+            className="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
             <ReceiptText className="w-3.5 h-3.5" />
             Sổ Thu Tiền ({formatVnd(snapshot.stats.totalRevenue)})
           </button>
-
-          <button
-            type="button"
-            onClick={handleExportAttendanceExcel}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-            Xuất Excel & DS Vắng
-          </button>
-
-          <button
-            type="button"
-            disabled={isResequencing || snapshot.students.length === 0}
-            onClick={handleResequenceStt}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
-            title="Đánh lại STT liên tục 1..N khớp với thứ tự xuất Biên bản Tốt nghiệp"
-          >
-            <ListOrdered className="w-3.5 h-3.5 text-amber-300" />
-            Chuẩn hóa STT (1..N)
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setOpenFeeModal(true)}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
-            title="Cấu hình đơn giá Bill TN"
-          >
-            <Settings2 className="w-4 h-4" />
-          </button>
-
-          <Link
-            href={`/exams/graduation/checkin/roster${
-              selectedExamDate
-                ? `?examDate=${encodeURIComponent(selectedExamDate)}`
-                : ""
-            }`}
-            className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs"
-          >
-            <ClipboardList className="w-3.5 h-3.5" />
-            Danh sách thi TN
-          </Link>
 
           <Link
             href={`/exams/graduation/checkin/scanner${
@@ -926,16 +886,55 @@ export function GraduationAdminPcClient({
                 ? `?examDate=${encodeURIComponent(selectedExamDate)}`
                 : ""
             }`}
-            className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shadow-xs"
+            className="h-8 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shadow-xs"
           >
             <QrCode className="w-3.5 h-3.5" />
-            Mở Máy Quét & In Bill
+            Mở Máy Quét &amp; In Bill
           </Link>
+
+          <ActionMenu
+            label="Tiện ích"
+            variant="dark"
+            items={[
+              {
+                key: "roster",
+                label: "Danh sách thi Tốt nghiệp",
+                icon: <ClipboardList className="w-3.5 h-3.5 text-sky-600" />,
+                tone: "primary",
+                href: `/exams/graduation/checkin/roster${
+                  selectedExamDate
+                    ? `?examDate=${encodeURIComponent(selectedExamDate)}`
+                    : ""
+                }`,
+              },
+              {
+                key: "export-excel",
+                label: "Xuất Excel & DS Vắng",
+                icon: <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />,
+                tone: "success",
+                onClick: handleExportAttendanceExcel,
+              },
+              {
+                key: "resequence",
+                label: isResequencing ? "Đang chuẩn hóa STT..." : "Chuẩn hóa STT (1..N)",
+                icon: <ListOrdered className="w-3.5 h-3.5 text-amber-600" />,
+                disabled: isResequencing || snapshot.students.length === 0,
+                dividerBefore: true,
+                onClick: handleResequenceStt,
+              },
+              {
+                key: "fee-config",
+                label: "Cấu hình đơn giá Bill TN",
+                icon: <Settings2 className="w-3.5 h-3.5 text-slate-600" />,
+                onClick: () => setOpenFeeModal(true),
+              },
+            ]}
+          />
 
           <button
             type="button"
             onClick={toggleFullscreen}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200"
+            className="h-8 w-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 inline-flex items-center justify-center cursor-pointer"
             title={
               isFullscreen
                 ? "Thoát toàn màn hình PC"

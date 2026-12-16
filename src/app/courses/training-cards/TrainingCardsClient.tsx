@@ -25,7 +25,9 @@ import {
   Sparkles,
   Scissors,
   ShieldCheck,
+  Wrench,
 } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 
 interface CourseOption {
   maKhoa: string;
@@ -328,6 +330,7 @@ export default function TrainingCardsClient() {
 
   const xmlInputRef = useRef<HTMLInputElement>(null);
   const studentFileInputRef = useRef<HTMLInputElement>(null);
+  const outerStudentFileInputRef = useRef<HTMLInputElement>(null);
   const singlePhotoInputRef = useRef<HTMLInputElement>(null);
   const [uploadingPhotoForKey, setUploadingPhotoForKey] = useState<string | null>(null);
 
@@ -335,38 +338,40 @@ export default function TrainingCardsClient() {
     setToastMsg(msg);
     setTimeout(() => {
       setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 4000);
+    }, 4500);
+  }, []);
+
+  const refreshCourseList = useCallback(async (silent = false) => {
+    if (!silent) setLoadingInit(true);
+    try {
+      const res = await fetch("/api/training-cards/course", { cache: "no-store" });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        setCourses(data.courses || []);
+        const rawFolders: string[] = data.nasOnlyFolders || [];
+        setNasOnlyFolders(rawFolders);
+        setNasFolderItems(
+          data.nasFolderItems ||
+            rawFolders.map((name) => ({
+              name,
+              isMoto: isMotoFolderClient(name),
+            }))
+        );
+        setNasOnline(Boolean(data.nasOnline));
+        if (data.nasError && !silent) setErrorMsg(data.nasError);
+      } else if (!silent) {
+        setErrorMsg(data.message || "Không thể tải danh sách khóa học.");
+      }
+    } catch (err: any) {
+      if (!silent) setErrorMsg(err?.message || "Lỗi kết nối máy chủ.");
+    } finally {
+      if (!silent) setLoadingInit(false);
+    }
   }, []);
 
   useEffect(() => {
-    (async () => {
-      setLoadingInit(true);
-      try {
-        const res = await fetch("/api/training-cards/course", { cache: "no-store" });
-        const data = await res.json();
-        if (res.ok && data.ok) {
-          setCourses(data.courses || []);
-          const rawFolders: string[] = data.nasOnlyFolders || [];
-          setNasOnlyFolders(rawFolders);
-          setNasFolderItems(
-            data.nasFolderItems ||
-              rawFolders.map((name) => ({
-                name,
-                isMoto: isMotoFolderClient(name),
-              }))
-          );
-          setNasOnline(Boolean(data.nasOnline));
-          if (data.nasError) setErrorMsg(data.nasError);
-        } else {
-          setErrorMsg(data.message || "Không thể tải danh sách khóa học.");
-        }
-      } catch (err: any) {
-        setErrorMsg(err?.message || "Lỗi kết nối máy chủ.");
-      } finally {
-        setLoadingInit(false);
-      }
-    })();
-  }, []);
+    refreshCourseList(false);
+  }, [refreshCourseList]);
 
   const isCourseMoto = useCallback((c: CourseOption) => {
     if (typeof c.isMoto === "boolean") return c.isMoto;
@@ -522,8 +527,46 @@ export default function TrainingCardsClient() {
     loadCourseCards(byTenKhoa ? byTenKhoa.maKhoa : target);
   }, [initialUrlCourse, loadingInit, courses, loadCourseCards]);
 
+  const applyPreparedCourseData = useCallback((data: any, sourceLabel?: string) => {
+    if (data.maKhoa) {
+      setSelectedMaKhoa(data.maKhoa);
+    }
+    if (typeof data.isMoto === "boolean") {
+      const nextTab: "OTO" | "MOTO" = data.isMoto ? "MOTO" : "OTO";
+      setVehicleTab((prev) => {
+        if (prev !== nextTab) setHangFilter("ALL");
+        return nextTab;
+      });
+    }
+    setCourseMeta({
+      maKhoa: data.maKhoa,
+      tenKhoa: data.tenKhoa,
+      nasFolderCode: data.nasFolderCode,
+      nasFolderPath: data.nasFolderPath,
+      trungTam: data.trungTam,
+      hang: data.hang,
+      isMoto: Boolean(data.isMoto),
+      xmlSourceFile: sourceLabel || data.xmlSourceFile,
+      nasFolderFound: data.nasFolderFound,
+      totalStudents: data.totalStudents,
+      matchedPhotoCount: data.matchedPhotoCount,
+      convertedNewCount: data.convertedNewCount,
+      unresolvedNameCount: data.unresolvedNameCount || 0,
+      warning: data.warning,
+    });
+    setHeaderLine1(data.defaultHeaderLine1 || "SỞ XÂY DỰNG TP. HỒ CHÍ MINH");
+    setHeaderLine2(
+      data.defaultHeaderLine2 || "TRUNG TÂM GIÁO DỤC NGHỀ NGHIỆP ĐẠI PHÁT"
+    );
+    setOverrideHang(data.hang || "");
+
+    const list: StudentCardItem[] = data.students || [];
+    setStudents(list);
+    setSelectedKeys(new Set(list.map((s) => `${s.stt}__${s.maDangKy}`)));
+    return list;
+  }, []);
+
   const handleUploadXml = async (file: File) => {
-    if (!selectedMaKhoa) return;
     setLoadingCourse(true);
     setErrorMsg(null);
     try {
@@ -542,27 +585,9 @@ export default function TrainingCardsClient() {
         return;
       }
 
-      setCourseMeta({
-        maKhoa: data.maKhoa,
-        tenKhoa: data.tenKhoa,
-        nasFolderCode: data.nasFolderCode,
-        nasFolderPath: data.nasFolderPath,
-        trungTam: data.trungTam,
-        hang: data.hang,
-        isMoto: Boolean(data.isMoto),
-        xmlSourceFile: file.name,
-        nasFolderFound: data.nasFolderFound,
-        totalStudents: data.totalStudents,
-        matchedPhotoCount: data.matchedPhotoCount,
-        convertedNewCount: data.convertedNewCount,
-        unresolvedNameCount: data.unresolvedNameCount || 0,
-        warning: data.warning,
-      });
-
-      const list: StudentCardItem[] = data.students || [];
-      setStudents(list);
-      setSelectedKeys(new Set(list.map((s) => `${s.stt}__${s.maDangKy}`)));
-      triggerToast(`Đã ghép danh sách XML (${list.length} học viên) & đổi ảnh .JPG thành công!`);
+      const list = applyPreparedCourseData(data, file.name);
+      refreshCourseList(true);
+      triggerToast(`Đã ghép danh sách XML (${data.matchedPhotoCount}/${list.length} ảnh .JPG) thành công!`);
     } catch (err: any) {
       setErrorMsg(err?.message || "Lỗi tải tệp XML.");
     } finally {
@@ -571,54 +596,78 @@ export default function TrainingCardsClient() {
     }
   };
 
-  const handleUploadStudentFile = async (file: File) => {
-    if (!selectedMaKhoa) return;
+  const handleUploadStudentFiles = async (
+    rawFiles: FileList | File[],
+    autoDetectCourse: boolean
+  ) => {
+    const fileList = Array.from(rawFiles || []).filter(Boolean);
+    if (fileList.length === 0) return;
+
     setLoadingCourse(true);
     setErrorMsg(null);
     try {
-      const fd = new FormData();
-      fd.set("action", "upload_student_file");
-      fd.set("maKhoa", selectedMaKhoa);
-      fd.set("studentFile", file);
+      let lastSuccessData: any = null;
+      let lastFileName = "";
+      let totalMatchedPhotos = 0;
+      let totalStudentsAll = 0;
+      let okFileCount = 0;
+      const failedMessages: string[] = [];
 
-      const res = await fetch("/api/training-cards/course", {
-        method: "POST",
-        body: fd,
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setErrorMsg(data.message || "Không thể đọc tệp Danh sách học viên (.xls/.xlsx).");
+      for (const file of fileList) {
+        const fd = new FormData();
+        fd.set("action", "upload_student_file");
+        fd.set("maKhoa", autoDetectCourse ? "" : selectedMaKhoa);
+        fd.set("studentFile", file);
+
+        const res = await fetch("/api/training-cards/course", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          failedMessages.push(`${file.name}: ${data.message || "Không hợp lệ"}`);
+          continue;
+        }
+        lastSuccessData = data;
+        lastFileName = file.name;
+        totalMatchedPhotos += Number(data.matchedPhotoCount) || 0;
+        totalStudentsAll += Number(data.totalStudents) || 0;
+        okFileCount++;
+      }
+
+      if (!lastSuccessData) {
+        setErrorMsg(
+          failedMessages.join(" | ") ||
+            "Không thể đọc tệp Danh sách học viên (.xls/.xlsx)."
+        );
         return;
       }
 
-      setCourseMeta({
-        maKhoa: data.maKhoa,
-        tenKhoa: data.tenKhoa,
-        nasFolderCode: data.nasFolderCode,
-        nasFolderPath: data.nasFolderPath,
-        trungTam: data.trungTam,
-        hang: data.hang,
-        isMoto: Boolean(data.isMoto),
-        xmlSourceFile: `File HV: ${file.name}`,
-        nasFolderFound: data.nasFolderFound,
-        totalStudents: data.totalStudents,
-        matchedPhotoCount: data.matchedPhotoCount,
-        convertedNewCount: data.convertedNewCount,
-        unresolvedNameCount: data.unresolvedNameCount || 0,
-        warning: data.warning,
-      });
-
-      const list: StudentCardItem[] = data.students || [];
-      setStudents(list);
-      setSelectedKeys(new Set(list.map((s) => `${s.stt}__${s.maDangKy}`)));
-      triggerToast(
-        `Đã ghép File Học Viên theo Mã ĐK (${data.matchedPhotoCount}/${list.length} ảnh .JPG) & lưu đồng bộ CSDL thành công!`
+      const list = applyPreparedCourseData(
+        lastSuccessData,
+        `File HV: ${lastFileName}`
       );
+      await refreshCourseList(true);
+
+      if (failedMessages.length > 0) {
+        setErrorMsg(`Một số tệp lỗi: ${failedMessages.join(" | ")}`);
+      }
+
+      if (okFileCount > 1) {
+        triggerToast(
+          `Đã nạp & khớp ảnh NAS cho ${okFileCount} file Excel (${totalMatchedPhotos}/${totalStudentsAll} ảnh .JPG)! Đang mở khóa ${lastSuccessData.tenKhoa}.`
+        );
+      } else {
+        triggerToast(
+          `Đã tự động dò NAS (${lastSuccessData.nasFolderCode}) & ghép ${lastSuccessData.matchedPhotoCount}/${list.length} ảnh .JPG cho khóa ${lastSuccessData.tenKhoa}!`
+        );
+      }
     } catch (err: any) {
       setErrorMsg(err?.message || "Lỗi tải tệp danh sách học viên.");
     } finally {
       setLoadingCourse(false);
       if (studentFileInputRef.current) studentFileInputRef.current.value = "";
+      if (outerStudentFileInputRef.current) outerStudentFileInputRef.current.value = "";
     }
   };
 
@@ -1125,8 +1174,19 @@ export default function TrainingCardsClient() {
         accept=".xls,.xlsx,.csv"
         className="hidden"
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) handleUploadStudentFile(f);
+          const files = e.target.files;
+          if (files && files.length > 0) handleUploadStudentFiles(files, false);
+        }}
+      />
+      <input
+        ref={outerStudentFileInputRef}
+        type="file"
+        accept=".xls,.xlsx,.csv"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = e.target.files;
+          if (files && files.length > 0) handleUploadStudentFiles(files, true);
         }}
       />
       <input
@@ -1183,17 +1243,65 @@ export default function TrainingCardsClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={
-              courseMeta?.nasFolderFound
-                ? `/nas?path=${encodeURIComponent(courseMeta.nasFolderPath)}`
-                : `/nas?path=${encodeURIComponent("GPLX_DATA/GPLX_ANH/CSDT/ANH_CM")}`
-            }
-            className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+          <button
+            type="button"
+            disabled={loadingCourse}
+            onClick={() => outerStudentFileInputRef.current?.click()}
+            className="h-9 px-3.5 rounded-lg bg-white hover:bg-teal-50 border border-teal-200 text-teal-800 disabled:opacity-50 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+            title="Nạp trực tiếp 1 hoặc nhiều file Excel (.xls / .xlsx) danh sách học viên FPT — Hệ thống tự động dò thư mục ảnh ANH_CM trên NAS mà không cần chọn khóa trước"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Mở ANH_CM trên NAS</span>
-          </Link>
+            {loadingCourse ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="w-4 h-4 text-teal-600" />
+            )}
+            <span>Nạp File Excel HV</span>
+          </button>
+
+          <ActionMenu
+            label="Công cụ NAS & XML"
+            size="md"
+            icon={<Wrench className="w-3.5 h-3.5 text-slate-600" />}
+            items={[
+              {
+                key: "upload-xml",
+                label: "Nạp XML BC1",
+                icon: <FileCode2 className="w-3.5 h-3.5 text-indigo-600" />,
+                tone: "primary",
+                onClick: () => xmlInputRef.current?.click(),
+              },
+              {
+                key: "open-nas",
+                label: "Mở ANH_CM trên NAS",
+                icon: <ExternalLink className="w-3.5 h-3.5 text-slate-600" />,
+                href: courseMeta?.nasFolderFound
+                  ? `/nas?path=${encodeURIComponent(courseMeta.nasFolderPath)}`
+                  : `/nas?path=${encodeURIComponent("GPLX_DATA/GPLX_ANH/CSDT/ANH_CM")}`,
+              },
+              {
+                key: "reconvert-jpg",
+                label: "Quét & Đổi lại .JPG từ NAS",
+                icon: <RefreshCw className="w-3.5 h-3.5 text-slate-600" />,
+                hidden: !courseMeta,
+                disabled: loadingCourse,
+                dividerBefore: true,
+                onClick: () => courseMeta && loadCourseCards(courseMeta.maKhoa, true),
+              },
+              {
+                key: "download-zip",
+                label: "Tải bộ ảnh .JPG (.ZIP)",
+                icon: <Download className="w-3.5 h-3.5 text-emerald-600" />,
+                tone: "success",
+                hidden: !courseMeta || courseMeta.matchedPhotoCount <= 0,
+                href: courseMeta
+                  ? `/api/training-cards/photo?folder=${encodeURIComponent(
+                      courseMeta.nasFolderCode
+                    )}&zip=1`
+                  : undefined,
+                download: true,
+              },
+            ]}
+          />
 
           <button
             type="button"
@@ -1438,53 +1546,6 @@ export default function TrainingCardsClient() {
               <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-600" />
               2. Quy Cách Phù Hiệu (TT 14/2025/TT-BXD) & Rãnh Cắt A4
             </span>
-
-            {courseMeta && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={loadingCourse}
-                  onClick={() => loadCourseCards(courseMeta.maKhoa, true)}
-                  className="h-7 px-2.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
-                  title="Quét lại thư mục ANH_CM và chuyển đổi lại .jp2 -> .jpg từ NAS"
-                >
-                  <RefreshCw className={`w-3 h-3 ${loadingCourse ? "animate-spin" : ""}`} />
-                  <span>Đổi lại .JPG</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => studentFileInputRef.current?.click()}
-                  className="h-7 px-2.5 rounded-md border border-teal-200 bg-teal-50 hover:bg-teal-100 text-[11px] font-semibold text-teal-800 inline-flex items-center gap-1 cursor-pointer"
-                  title="Khi chưa có BC1: Tải file Excel (.xls / .xlsx / .csv) kết xuất danh sách học viên có cột Mã đăng ký để ghép ảnh tự động"
-                >
-                  <FileSpreadsheet className="w-3 h-3" />
-                  <span>Nạp File Học Viên</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => xmlInputRef.current?.click()}
-                  className="h-7 px-2.5 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[11px] font-semibold text-indigo-700 inline-flex items-center gap-1 cursor-pointer"
-                  title="Tải tệp XML Báo cáo 1 / Đăng ký khóa học"
-                >
-                  <FileCode2 className="w-3 h-3" />
-                  <span>Nạp XML BC1</span>
-                </button>
-
-                {courseMeta.matchedPhotoCount > 0 && (
-                  <a
-                    href={`/api/training-cards/photo?folder=${encodeURIComponent(
-                      courseMeta.nasFolderCode
-                    )}&zip=1`}
-                    className="h-7 px-2.5 rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 inline-flex items-center gap-1"
-                  >
-                    <Download className="w-3 h-3" />
-                    <span>Tải bộ .JPG</span>
-                  </a>
-                )}
-              </div>
-            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1708,15 +1769,24 @@ export default function TrainingCardsClient() {
           </div>
         </div>
       ) : !courseMeta ? (
-        <div className="bg-white rounded-xl border border-dashed border-slate-300 py-16 px-6 text-center space-y-2">
+        <div className="bg-white rounded-xl border border-dashed border-slate-300 py-14 px-6 text-center space-y-3">
           <IdCard className="w-11 h-11 text-slate-300 mx-auto" />
           <p className="text-sm font-bold text-slate-700">
-            Chọn một khóa học ở khung bên trái để tự động lấy ảnh từ NAS & dàn thẻ A4
+            Chọn một khóa học ở khung bên trái hoặc nạp trực tiếp File Excel Học Viên để lấy ảnh từ NAS &amp; dàn thẻ A4
           </p>
           <p className="text-xs text-slate-500 max-w-lg mx-auto">
-            Hệ thống tự truy cập <strong>GPLX_DATA/GPLX_ANH/CSDT/ANH_CM</strong>, đổi ảnh{" "}
-            <strong>.jp2 → .jpg</strong> và dàn chuẩn <strong>85 × 50 mm</strong> theo Phụ lục XX Thông tư 14/2025/TT-BXD.
+            Khi khóa đã có ảnh trên <strong>GPLX_DATA/GPLX_ANH/CSDT/ANH_CM</strong> nhưng chưa xuất BC1, bạn chỉ cần bấm nút dưới đây để nạp 1 hoặc nhiều file <strong>.XLS / .XLSX</strong> — hệ thống tự động dò đúng thư mục ảnh NAS theo Mã đăng ký và đổi <strong>.jp2 → .jpg</strong>.
           </p>
+          <div className="pt-1 flex justify-center">
+            <button
+              type="button"
+              onClick={() => outerStudentFileInputRef.current?.click()}
+              className="h-9 px-4 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Nạp File Excel Học Viên (.XLS / .XLSX)</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -1769,29 +1839,19 @@ export default function TrainingCardsClient() {
           </div>
 
           {courseMeta.warning && (
-            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 flex-1 min-w-[240px]">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>{courseMeta.warning}</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => studentFileInputRef.current?.click()}
-                  className="h-8 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                >
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>Nạp File Học Viên (.XLS/.XLSX)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => xmlInputRef.current?.click()}
-                  className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Nạp XML BC1</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => studentFileInputRef.current?.click()}
+                className="h-7 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Nạp Excel học viên</span>
+              </button>
             </div>
           )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -42,8 +42,12 @@ import {
   ArrowDownToLine,
   FileText,
   Zap,
+  Link2,
+  QrCode,
 } from "lucide-react";
 import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
+import CourseZaloGroupModal from "@/components/admissions/CourseZaloGroupModal";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getDauMois, DauMoi } from "@/actions/daumoi";
@@ -86,10 +90,12 @@ export default function OtoAdmissionsClient({
   initialCourses,
   initialWaitingList = [],
   currentRecorder,
+  isTienThanhOtoOnly = false,
 }: {
   initialCourses: any[];
   initialWaitingList?: any[];
   currentRecorder?: { nguoiNhap: string; loaiTaiKhoanNhap: string; role: string };
+  isTienThanhOtoOnly?: boolean;
 }) {
   const [courses, setCourses] = useState<any[]>(initialCourses);
   const [waitingList, setWaitingList] = useState<any[]>(initialWaitingList);
@@ -99,7 +105,9 @@ export default function OtoAdmissionsClient({
   const [submittingApproval, setSubmittingApproval] = useState(false);
 
   // Bộ lọc trên 1 thanh điều khiển giống Tuyển sinh Moto
-  const [trungTamFilter, setTrungTamFilter] = useState("Đại Phát");
+  const [trungTamFilter, setTrungTamFilter] = useState(
+    isTienThanhOtoOnly ? "Tiến Thành" : "Đại Phát"
+  );
   const [monthFilter, setMonthFilter] = useState<string>("ALL");
   const [hangFilter, setHangFilter] = useState<string>("ALL");
   const [onlyAvailable, setOnlyAvailable] = useState<boolean>(false);
@@ -115,9 +123,11 @@ export default function OtoAdmissionsClient({
   const [pullSelectedIds, setPullSelectedIds] = useState<string[]>([]);
   const [pullTargetCar, setPullTargetCar] = useState<string>("");
   const [pullSourceFilter, setPullSourceFilter] = useState<string>("ALL");
+  const [pullNguoiNopFilter, setPullNguoiNopFilter] = useState<string>("ALL");
   const [pullSearch, setPullSearch] = useState("");
   const [pulling, setPulling] = useState(false);
   const [decisionModalCourseId, setDecisionModalCourseId] = useState<string | null>(null);
+  const [zaloModalCourse, setZaloModalCourse] = useState<any | null>(null);
 
   const entrySectionRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -142,13 +152,30 @@ export default function OtoAdmissionsClient({
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const centerParam = params.get("center");
-      const courseParam = params.get("courseId");
-      if (centerParam) setTrungTamFilter(centerParam);
+      const courseParam = params.get("course") || params.get("courseId");
+      if (centerParam && !isTienThanhOtoOnly) {
+        setTrungTamFilter(centerParam);
+      }
       if (courseParam) {
-        setSelectedCourse(courseParam);
+        const matched = initialCourses.find(
+          (c) => String(c.id || "").trim().toLowerCase() === courseParam.trim().toLowerCase()
+        );
+        if (matched) {
+          if (!isTienThanhOtoOnly && matched.trungTam) {
+            setTrungTamFilter(matched.trungTam);
+          }
+          setMonthFilter("ALL");
+          setSelectedCourse(matched.id);
+          setTimeout(
+            () => entrySectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+            120
+          );
+        } else {
+          setSelectedCourse(courseParam);
+        }
       }
     }
-  }, []);
+  }, [isTienThanhOtoOnly, initialCourses]);
 
   const centerCourses = useMemo(
     () => courses.filter((c) => c.trungTam === trungTamFilter),
@@ -324,6 +351,55 @@ export default function OtoAdmissionsClient({
     }
   };
 
+  const pullNguoiNopOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    let emptyCount = 0;
+    for (const w of matchingWaitingForSelectedCourse) {
+      const name = String(w.nguoiNop || "").trim();
+      if (!name) {
+        emptyCount += 1;
+      } else {
+        counts.set(name, (counts.get(name) || 0) + 1);
+      }
+    }
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], "vi"))
+      .map(([name, count]) => ({ value: name, label: `${name} (${count})` }));
+    if (emptyCount > 0) {
+      sorted.push({
+        value: "__EMPTY__",
+        label: `Chưa ghi người nộp (${emptyCount})`,
+      });
+    }
+    return sorted;
+  }, [matchingWaitingForSelectedCourse]);
+
+  const filterPullList = useCallback(
+    (sourceVal: string, nguoiNopVal: string, searchVal: string) => {
+      const q = searchVal.trim().toLowerCase();
+      return matchingWaitingForSelectedCourse.filter((w) => {
+        if (sourceVal !== "ALL" && w.loaiTaiKhoanNhap !== sourceVal) return false;
+        const nn = String(w.nguoiNop || "").trim();
+        if (nguoiNopVal === "__EMPTY__") {
+          if (nn !== "") return false;
+        } else if (nguoiNopVal !== "ALL") {
+          if (nn !== nguoiNopVal) return false;
+        }
+        if (q) {
+          return (
+            String(w.hoTen || "").toLowerCase().includes(q) ||
+            String(w.cccd || "").toLowerCase().includes(q) ||
+            String(w.soDienThoai || "").toLowerCase().includes(q) ||
+            nn.toLowerCase().includes(q) ||
+            String(w.nguoiNhap || "").toLowerCase().includes(q)
+          );
+        }
+        return true;
+      });
+    },
+    [matchingWaitingForSelectedCourse]
+  );
+
   const openPullFromQueueDialog = () => {
     const defaultCar = expandedCar || courseDetails?.cars?.[0]?.bienSo || "";
     setPullTargetCar(defaultCar);
@@ -335,25 +411,15 @@ export default function OtoAdmissionsClient({
       matchingWaitingForSelectedCourse.slice(0, maxTake).map((w) => w.id)
     );
     setPullSourceFilter("ALL");
+    setPullNguoiNopFilter("ALL");
     setPullSearch("");
     setPullDialogOpen(true);
   };
 
-  const filteredPullCandidates = useMemo(() => {
-    const q = pullSearch.trim().toLowerCase();
-    return matchingWaitingForSelectedCourse.filter((w) => {
-      if (pullSourceFilter !== "ALL" && w.loaiTaiKhoanNhap !== pullSourceFilter)
-        return false;
-      if (q) {
-        return (
-          String(w.hoTen || "").toLowerCase().includes(q) ||
-          String(w.cccd || "").toLowerCase().includes(q) ||
-          String(w.nguoiNhap || "").toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [matchingWaitingForSelectedCourse, pullSourceFilter, pullSearch]);
+  const filteredPullCandidates = useMemo(
+    () => filterPullList(pullSourceFilter, pullNguoiNopFilter, pullSearch),
+    [filterPullList, pullSourceFilter, pullNguoiNopFilter, pullSearch]
+  );
 
   const handleConfirmPull = async () => {
     if (!selectedCourseData || pullSelectedIds.length === 0) return;
@@ -399,45 +465,51 @@ export default function OtoAdmissionsClient({
 
   return (
     <div className="w-full space-y-4">
-      {/* THANH ĐIỀU KHIỂN TINH GỌN TRÊN 1 HÀNG (ĐỒNG BỘ TUYỂN SINH MOTO) */}
-      <div className="bg-white px-4 py-3.5 rounded-xl border border-slate-200/85 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+      {/* THANH ĐIỀU KHIỂN TINH GỌN TRÊN 1 HÀNG */}
+      <div className="bg-white px-3 py-2 rounded-xl border border-slate-200/85 shadow-2xs flex items-center justify-between gap-2 flex-nowrap overflow-x-auto [scrollbar-width:none]">
+        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
           {/* Segmented Trung tâm */}
-          <div className="inline-flex bg-slate-100 p-1 rounded-lg">
-            {["Đại Phát", "Tiến Thành"].map((centerName) => {
-              const count = courses.filter((c) => c.trungTam === centerName).length;
-              const active = trungTamFilter === centerName;
-              return (
-                <button
-                  key={centerName}
-                  type="button"
-                  onClick={() => {
-                    setTrungTamFilter(centerName);
-                    setSelectedCourse("");
-                  }}
-                  className={`px-3 py-1.5 rounded-md text-xs sm:text-sm font-bold transition-all cursor-pointer tabular-nums ${
-                    active
-                      ? "bg-white text-indigo-700 shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  {centerName} <span className="text-xs opacity-70">({count})</span>
-                </button>
-              );
-            })}
-          </div>
+          {isTienThanhOtoOnly ? (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 h-8 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-900 text-xs font-extrabold tabular-nums whitespace-nowrap shrink-0">
+              <span>Tiến Thành ({centerCourses.length} Ô tô)</span>
+            </div>
+          ) : (
+            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg shrink-0 flex-nowrap">
+              {["Đại Phát", "Tiến Thành"].map((centerName) => {
+                const count = courses.filter((c) => c.trungTam === centerName).length;
+                const active = trungTamFilter === centerName;
+                return (
+                  <button
+                    key={centerName}
+                    type="button"
+                    onClick={() => {
+                      setTrungTamFilter(centerName);
+                      setSelectedCourse("");
+                    }}
+                    className={`h-7 px-2 py-1 rounded-md text-xs font-bold transition-all cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
+                      active
+                        ? "bg-white text-indigo-700 shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {centerName} <span className="text-[11px] opacity-70">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Lọc theo Tháng */}
           <select
             value={monthFilter}
             onChange={(e) => setMonthFilter(e.target.value)}
-            className="h-9 border border-slate-200 rounded-lg px-3 text-xs sm:text-sm font-semibold bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="h-8 border border-slate-200 rounded-lg px-2 text-xs font-semibold bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shrink-0"
           >
-            <option value="ALL">Tất cả tháng ({centerCourses.length} khóa)</option>
+            <option value="ALL">Tất cả tháng ({centerCourses.length})</option>
             {availableMonths.map((m) => (
               <option key={m.key} value={m.key}>
-                {formatMonthLabel(m.key)} ({m.count} khóa
-                {m.availableCount > 0 ? ` · ${m.availableCount} còn chỗ` : ""})
+                {formatMonthLabel(m.key)} ({m.count}
+                {m.availableCount > 0 ? ` · ${m.availableCount} trống` : ""})
               </option>
             ))}
           </select>
@@ -446,7 +518,7 @@ export default function OtoAdmissionsClient({
           <select
             value={hangFilter}
             onChange={(e) => setHangFilter(e.target.value)}
-            className="h-9 border border-slate-200 rounded-lg px-2.5 text-xs font-semibold bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="h-8 border border-slate-200 rounded-lg px-2 text-xs font-semibold bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shrink-0"
           >
             <option value="ALL">Mọi hạng</option>
             {(availableHangs.length > 0
@@ -460,34 +532,37 @@ export default function OtoAdmissionsClient({
           </select>
 
           {/* Checkbox chỉ hiện khóa còn chỗ trống */}
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 h-9 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+          <label
+            className="inline-flex items-center gap-1.5 px-2 h-8 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer select-none whitespace-nowrap shrink-0"
+            title="Chỉ hiện các khóa còn chỗ trống"
+          >
             <input
               type="checkbox"
               checked={onlyAvailable}
               onChange={(e) => setOnlyAvailable(e.target.checked)}
               className="w-3.5 h-3.5 rounded text-emerald-600"
             />
-            <span>Chỉ khóa còn trống</span>
+            <span>Còn trống</span>
           </label>
 
           {/* Tìm nhanh khóa */}
-          <div className="relative w-44 sm:w-52">
+          <div className="relative w-36 xl:w-44 shrink-0">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm mã / tên khóa..."
-              className="w-full h-9 border border-slate-200 rounded-lg pl-8 pr-2.5 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              placeholder="Tìm mã / tên..."
+              className="w-full h-8 border border-slate-200 rounded-lg pl-8 pr-2 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>
         </div>
 
         {/* Cụm phải: Người nhập + Hàng Chờ Tuyển Sinh */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
           {currentRecorder && (
             <span
-              className={`hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold ${
+              className={`hidden 2xl:inline-flex items-center gap-1 px-2 h-8 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 ${
                 isSanRecorder
                   ? "bg-amber-50 text-amber-800 border-amber-200"
                   : "bg-slate-50 text-slate-600 border-slate-200"
@@ -502,21 +577,24 @@ export default function OtoAdmissionsClient({
             </span>
           )}
 
-          <Link
-            href={`/admissions/queue?center=${encodeURIComponent(trungTamFilter)}&hang=${
-              selectedCourseData?.hangXe ||
-              (hangFilter !== "ALL" ? hangFilter : "B-TD")
-            }`}
-            className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition-colors whitespace-nowrap"
-          >
-            <Inbox className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>Hàng Chờ Tuyển Sinh</span>
-            {otoWaitingCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-black leading-none tabular-nums">
-                {otoWaitingCount}
-              </span>
-            )}
-          </Link>
+          {!isTienThanhOtoOnly && (
+            <Link
+              href={`/admissions/queue?center=${encodeURIComponent(trungTamFilter)}&hang=${
+                selectedCourseData?.hangXe ||
+                (hangFilter !== "ALL" ? hangFilter : "B-TD")
+              }`}
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+              title="Mở Hàng Chờ Tuyển Sinh"
+            >
+              <Inbox className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>Hàng chờ</span>
+              {otoWaitingCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10.5px] font-black leading-none tabular-nums">
+                  {otoWaitingCount}
+                </span>
+              )}
+            </Link>
+          )}
         </div>
       </div>
 
@@ -588,27 +666,56 @@ export default function OtoAdmissionsClient({
                 </div>
 
                 {/* Dòng 2: SL Xe & SL Giáo viên phân bổ */}
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 flex-nowrap overflow-hidden">
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border ${
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap shrink-0 ${
                       soXe > 0
                         ? "bg-amber-50/80 text-amber-800 border-amber-200/80"
                         : "bg-rose-50 text-rose-700 border-rose-200"
                     }`}
                   >
-                    <Car className="w-3.5 h-3.5 shrink-0" />
-                    SL Xe: <b>{soXe}</b>
+                    <Car className="w-3 h-3 shrink-0" />
+                    Xe: <b>{soXe}</b>
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border ${
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap shrink-0 ${
                       soGV > 0
                         ? "bg-purple-50/80 text-purple-800 border-purple-200/80"
                         : "bg-slate-100 text-slate-600 border-slate-200"
                     }`}
                   >
-                    <Briefcase className="w-3.5 h-3.5 shrink-0" />
-                    SL GV: <b>{soGV}</b>
+                    <Briefcase className="w-3 h-3 shrink-0" />
+                    GV: <b>{soGV}</b>
                   </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setZaloModalCourse(c);
+                    }}
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      c.zaloGroupLink
+                        ? "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100"
+                        : "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                    }`}
+                    title={
+                      c.zaloGroupLink
+                        ? "Xem QR / sửa link nhóm Zalo lớp"
+                        : "Bấm để gắn link nhóm Zalo cho khóa này"
+                    }
+                  >
+                    {c.zaloGroupLink ? (
+                      <>
+                        <QrCode className="w-3 h-3 shrink-0" />
+                        <span>Zalo ✓</span>
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="w-3 h-3 shrink-0" />
+                        <span>Gắn Zalo</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
                 {/* Dòng 3: Sĩ số đã có, số chỗ còn trống & Thanh tiến độ */}
@@ -660,51 +767,39 @@ export default function OtoAdmissionsClient({
           <div className="space-y-3.5">
             {/* Thanh tiêu đề khóa đang chọn (đồng bộ phong cách Moto + tóm tắt nhanh các xe) */}
             <div className="rounded-xl overflow-hidden border border-slate-200 bg-white shadow-2xs">
-              <div className="px-4 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 flex-wrap tabular-nums">
-                  <span className="font-extrabold text-sm sm:text-base">
+              <div className="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between gap-2 flex-nowrap overflow-x-auto [scrollbar-width:none]">
+                <div className="flex items-center gap-2 min-w-0 flex-nowrap whitespace-nowrap text-xs tabular-nums">
+                  <span className="font-extrabold text-xs sm:text-sm truncate max-w-[180px] xl:max-w-[260px]">
                     {selectedCourseData.name}
                   </span>
-                  <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono shrink-0">
                     {selectedCourseData.id}
                   </span>
-                  <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">
-                    {selectedSoXe} Xe · {selectedSoGV} GV ({rate} HV/xe)
+                  <span className="hidden lg:inline-block text-[11px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold shrink-0">
+                    {selectedSoXe} Xe · {selectedSoGV} GV ({rate})
                   </span>
-                  <span className="text-xs text-slate-300">
-                    Đã nhập: <b className="text-white">{selectedEnteredCount}</b>
+                  <span className="text-[11px] text-slate-300 shrink-0">
+                    <b className="text-white">{selectedEnteredCount}</b>
                     {selectedCap > 0 ? `/${selectedCap}` : ""} HV
                     {selectedRemainingSlots !== null && selectedRemainingSlots > 0 && (
-                      <span className="text-emerald-400 font-bold ml-1.5">
-                        (Còn nhận {selectedRemainingSlots} HV)
+                      <span className="text-emerald-400 font-bold ml-1">
+                        (Còn {selectedRemainingSlots})
                       </span>
                     )}
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setDecisionModalCourseId(selectedCourseData.id)}
-                    className="h-8 bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs cursor-pointer"
-                    title="Xem trước, in hoặc tải file Word Quyết định mở khóa"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>In QĐ mở khóa</span>
-                  </Button>
-
+                <div className="flex items-center gap-1.5 flex-nowrap shrink-0">
                   {canPullFromQueue && matchingWaitingForSelectedCourse.length > 0 && (
                     <Button
                       type="button"
                       size="sm"
                       onClick={openPullFromQueueDialog}
-                      className="h-8 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs"
+                      className="h-7 px-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
+                      title="Lấy học viên từ Hàng chờ Tuyển sinh"
                     >
-                      <ArrowDownToLine className="w-3.5 h-3.5" />
-                      <span>
-                        Lấy từ Hàng chờ ({matchingWaitingForSelectedCourse.length})
-                      </span>
+                      <ArrowDownToLine className="w-3 h-3" />
+                      <span>Hàng chờ ({matchingWaitingForSelectedCourse.length})</span>
                     </Button>
                   )}
 
@@ -715,31 +810,68 @@ export default function OtoAdmissionsClient({
                         size="sm"
                         onClick={handleSubmitSelectedForApproval}
                         disabled={submittingApproval}
-                        className="h-8 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs"
+                        className="h-7 px-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
                       >
                         {submittingApproval ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <Loader2 className="w-3 h-3 animate-spin" />
                         ) : (
-                          <Send className="w-3.5 h-3.5" />
+                          <Send className="w-3 h-3" />
                         )}
                         <span>Gửi duyệt</span>
                       </Button>
                     )}
 
-                  {courseDetails?.cars?.length > 1 && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setExpandAll((prev) => !prev)}
-                      className="h-8 bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-700 text-xs"
-                    >
-                      <ChevronsUpDown className="w-3.5 h-3.5" />
-                      {expandAll
-                        ? "Thu gọn các xe"
-                        : `Mở tất cả (${courseDetails.cars.length} xe)`}
-                    </Button>
-                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setZaloModalCourse(selectedCourseData)}
+                    className={
+                      selectedCourseData.zaloGroupLink
+                        ? "h-7 px-2 bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/40 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
+                        : "h-7 px-2 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[11px] cursor-pointer whitespace-nowrap shrink-0"
+                    }
+                    title={
+                      selectedCourseData.zaloGroupLink
+                        ? "Xem QR, sao chép hoặc đổi link nhóm Zalo lớp"
+                        : "Gắn link nhóm Zalo lớp cho khóa này"
+                    }
+                  >
+                    {selectedCourseData.zaloGroupLink ? (
+                      <>
+                        <QrCode className="w-3 h-3" />
+                        <span>Zalo ✓</span>
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="w-3 h-3" />
+                        <span>Gắn Zalo</span>
+                      </>
+                    )}
+                  </Button>
+
+                  <ActionMenu
+                    iconOnly
+                    label="Thao tác"
+                    variant="dark"
+                    items={[
+                      {
+                        key: "decision-print",
+                        label: "In QĐ mở khóa (.docx)",
+                        icon: <FileText className="w-3.5 h-3.5 text-indigo-600" />,
+                        tone: "primary",
+                        onClick: () => setDecisionModalCourseId(selectedCourseData.id),
+                      },
+                      {
+                        key: "toggle-expand",
+                        label: expandAll
+                          ? "Thu gọn các xe"
+                          : `Mở tất cả (${courseDetails?.cars?.length || 0} xe)`,
+                        icon: <ChevronsUpDown className="w-3.5 h-3.5 text-slate-600" />,
+                        hidden: !(courseDetails?.cars?.length > 1),
+                        onClick: () => setExpandAll((prev) => !prev),
+                      },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -882,27 +1014,59 @@ export default function OtoAdmissionsClient({
 
                 return (
                   <>
-                    {(!courseDetails?.cars || courseDetails.cars.length === 0) && (
-                      <div className="flex items-center justify-center border border-dashed border-rose-200 rounded-xl bg-rose-50 p-8 text-center text-rose-700">
-                        <div className="flex flex-col items-center gap-3">
-                          <AlertCircle className="w-8 h-8" />
-                          <p className="font-bold">
-                            Khóa này chưa được phân công xe nào!
-                          </p>
-                          <p className="text-sm">
-                            Bạn có thể phân bổ xe &amp; giáo viên cho khóa học trước khi nhập hồ sơ theo xe.
-                          </p>
-                          <Link
-                            href={`/allocations?courseId=${encodeURIComponent(
-                              selectedCourse
-                            )}`}
-                            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-xs transition-colors"
-                          >
-                            Đi tới Phân công Xe &amp; Giáo viên &rarr;
-                          </Link>
+                    {(!courseDetails?.cars || courseDetails.cars.length === 0) &&
+                      (isTienThanhOtoOnly ? (
+                        <Card className="bg-white rounded-xl shadow-2xs border border-indigo-200 overflow-hidden mb-4">
+                          <div className="bg-indigo-50/80 border-b border-indigo-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="font-bold text-sm sm:text-base flex items-center gap-2 text-indigo-900">
+                              <User className="w-4 h-4 text-indigo-600 shrink-0" />
+                              <span>
+                                Nhập hồ sơ học viên cho khóa {selectedCourseData?.name}
+                              </span>
+                            </div>
+                            <span className="text-xs font-bold text-indigo-700">
+                              Khóa chưa gán xe riêng — Nhập trực tiếp vào danh sách khóa
+                            </span>
+                          </div>
+                          {(selectedRemainingSlots === null ||
+                            selectedRemainingSlots > 0) && (
+                            <div className="overflow-x-auto bg-white p-3">
+                              <div className="min-w-[1450px]">
+                                <EmptySlotForm
+                                  maKhoa={selectedCourse}
+                                  giaoVien={courseDetails?.teachers?.[0]?.name || ""}
+                                  chuXe=""
+                                  dauMoi=""
+                                  feeNorm={feeNorm}
+                                  index={unallocatedStudents.length}
+                                  onSuccess={refreshSelectedCourse}
+                                  nguoiNopSuggestions={nguoiNopSuggestions}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </Card>
+                      ) : (
+                        <div className="flex items-center justify-center border border-dashed border-rose-200 rounded-xl bg-rose-50 p-8 text-center text-rose-700">
+                          <div className="flex flex-col items-center gap-3">
+                            <AlertCircle className="w-8 h-8" />
+                            <p className="font-bold">
+                              Khóa này chưa được phân công xe nào!
+                            </p>
+                            <p className="text-sm">
+                              Bạn có thể phân bổ xe &amp; giáo viên cho khóa học trước khi nhập hồ sơ theo xe.
+                            </p>
+                            <Link
+                              href={`/allocations?courseId=${encodeURIComponent(
+                                selectedCourse
+                              )}`}
+                              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-xs transition-colors"
+                            >
+                              Đi tới Phân công Xe &amp; Giáo viên &rarr;
+                            </Link>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      ))}
 
                     {unallocatedStudents.length > 0 && (
                       <Card className="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden mb-4">
@@ -1011,10 +1175,55 @@ export default function OtoAdmissionsClient({
               )}
             </div>
 
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex flex-wrap items-center gap-2 ml-auto">
+              <select
+                value={pullNguoiNopFilter}
+                onChange={(e) => {
+                  const nextVal = e.target.value;
+                  setPullNguoiNopFilter(nextVal);
+                  const nextCandidates = filterPullList(
+                    pullSourceFilter,
+                    nextVal,
+                    pullSearch
+                  );
+                  const maxTake =
+                    selectedRemainingSlots !== null
+                      ? Math.min(selectedRemainingSlots, nextCandidates.length)
+                      : nextCandidates.length;
+                  setPullSelectedIds(
+                    nextCandidates.slice(0, maxTake).map((w) => w.id)
+                  );
+                }}
+                aria-label="Lọc theo người nộp"
+                className="h-8 border border-indigo-200 rounded-lg px-2 text-xs font-semibold bg-white text-slate-800 max-w-[210px]"
+              >
+                <option value="ALL">
+                  Tất cả người nộp ({matchingWaitingForSelectedCourse.length})
+                </option>
+                {pullNguoiNopOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
               <select
                 value={pullSourceFilter}
-                onChange={(e) => setPullSourceFilter(e.target.value)}
+                onChange={(e) => {
+                  const nextSource = e.target.value;
+                  setPullSourceFilter(nextSource);
+                  const nextCandidates = filterPullList(
+                    nextSource,
+                    pullNguoiNopFilter,
+                    pullSearch
+                  );
+                  const maxTake =
+                    selectedRemainingSlots !== null
+                      ? Math.min(selectedRemainingSlots, nextCandidates.length)
+                      : nextCandidates.length;
+                  setPullSelectedIds(
+                    nextCandidates.slice(0, maxTake).map((w) => w.id)
+                  );
+                }}
                 className="h-8 border border-slate-200 rounded-lg px-2 text-xs bg-white"
               >
                 <option value="ALL">Mọi nguồn TK</option>
@@ -1025,63 +1234,76 @@ export default function OtoAdmissionsClient({
                 type="text"
                 value={pullSearch}
                 onChange={(e) => setPullSearch(e.target.value)}
-                placeholder="Tìm tên / CCCD..."
+                placeholder="Tìm tên / CCCD / người nộp..."
                 className="h-8 border border-slate-200 rounded-lg px-2.5 text-xs bg-white"
               />
             </div>
           </div>
 
           <div className="overflow-y-auto bg-white divide-y divide-slate-100">
-            {filteredPullCandidates.map((w, idx) => {
-              const checked = pullSelectedIds.includes(w.id);
-              const disabled =
-                !checked &&
-                selectedRemainingSlots !== null &&
-                pullSelectedIds.length >= selectedRemainingSlots;
-              const isSan = w.loaiTaiKhoanNhap === "Tuyển sinh Sân";
-              return (
-                <label
-                  key={w.id}
-                  className={`px-5 py-2.5 flex items-center justify-between gap-3 text-xs cursor-pointer ${
-                    checked ? "bg-emerald-50/50" : "hover:bg-slate-50"
-                  } ${disabled ? "opacity-50" : ""}`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={disabled}
-                      onChange={() =>
-                        setPullSelectedIds((prev) =>
-                          prev.includes(w.id)
-                            ? prev.filter((x) => x !== w.id)
-                            : [...prev, w.id]
-                        )
-                      }
-                      className="w-4 h-4 rounded text-emerald-600"
-                    />
-                    <span className="text-slate-400 font-semibold">#{idx + 1}</span>
-                    <div>
-                      <div className="font-bold text-slate-900">{w.hoTen}</div>
-                      <div className="text-slate-500">
-                        {w.ngaySinh} · {w.soDienThoai} · CCCD: {w.cccd}
+            {filteredPullCandidates.length === 0 ? (
+              <div className="py-10 px-4 text-center text-xs text-slate-400">
+                Không có học viên nào trong Hàng chờ khớp bộ lọc Người nộp hiện tại.
+              </div>
+            ) : (
+              filteredPullCandidates.map((w, idx) => {
+                const checked = pullSelectedIds.includes(w.id);
+                const disabled =
+                  !checked &&
+                  selectedRemainingSlots !== null &&
+                  pullSelectedIds.length >= selectedRemainingSlots;
+                const isSan = w.loaiTaiKhoanNhap === "Tuyển sinh Sân";
+                return (
+                  <label
+                    key={w.id}
+                    className={`px-5 py-2.5 flex items-center justify-between gap-3 text-xs cursor-pointer ${
+                      checked ? "bg-emerald-50/50" : "hover:bg-slate-50"
+                    } ${disabled ? "opacity-50" : ""}`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() =>
+                          setPullSelectedIds((prev) =>
+                            prev.includes(w.id)
+                              ? prev.filter((x) => x !== w.id)
+                              : [...prev, w.id]
+                          )
+                        }
+                        className="w-4 h-4 rounded text-emerald-600"
+                      />
+                      <span className="text-slate-400 font-semibold">#{idx + 1}</span>
+                      <div>
+                        <div className="font-bold text-slate-900">{w.hoTen}</div>
+                        <div className="text-slate-500">
+                          {w.ngaySinh} · {w.soDienThoai} · CCCD: {w.cccd}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {w.nguoiNhap && (
-                    <span
-                      className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                        isSan
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-sky-50 text-sky-700"
-                      }`}
-                    >
-                      {w.nguoiNhap} ({isSan ? "Sân" : "VP"})
-                    </span>
-                  )}
-                </label>
-              );
-            })}
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      {w.nguoiNop && (
+                        <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-violet-50 text-violet-700 border border-violet-200">
+                          Người nộp: {w.nguoiNop}
+                        </span>
+                      )}
+                      {w.nguoiNhap && (
+                        <span
+                          className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                            isSan
+                              ? "bg-amber-50 text-amber-800"
+                              : "bg-sky-50 text-sky-700"
+                          }`}
+                        >
+                          {w.nguoiNhap} ({isSan ? "Sân" : "VP"})
+                        </span>
+                      )}
+                    </div>
+                  </label>
+                );
+              })
+            )}
           </div>
 
           <div className="bg-slate-50 border-t border-slate-200 px-5 py-3 flex items-center justify-between">
@@ -1117,6 +1339,20 @@ export default function OtoAdmissionsClient({
         open={Boolean(decisionModalCourseId)}
         maKhoa={decisionModalCourseId}
         onClose={() => setDecisionModalCourseId(null)}
+      />
+
+      <CourseZaloGroupModal
+        course={zaloModalCourse}
+        onClose={() => setZaloModalCourse(null)}
+        onSaved={(maKhoa, link, name) => {
+          setCourses((prev) =>
+            prev.map((item) =>
+              item.id === maKhoa
+                ? { ...item, zaloGroupLink: link, zaloGroupName: name }
+                : item
+            )
+          );
+        }}
       />
     </div>
   );

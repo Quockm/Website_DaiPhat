@@ -13,6 +13,7 @@ import {
   lookupStudentByCccdForInvoice,
 } from "@/actions/invoices";
 import { Button } from "@/components/ui/button";
+import { ActionMenu } from "@/components/ui/action-menu";
 import {
   ReceiptText,
   Search,
@@ -143,6 +144,26 @@ export default function InvoicesClient({
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phanLoai, hangDaoTao, monthYear, fromDate, toDate, matchStatus, search, page]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (searchInput !== search) {
+        setPage(1);
+        setSearch(searchInput);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
+
+  const hasActiveFilter =
+    phanLoai !== "ALL" ||
+    hangDaoTao !== "ALL" ||
+    monthYear !== "ALL" ||
+    fromDate !== "" ||
+    toDate !== "" ||
+    matchStatus !== "ALL" ||
+    searchInput.trim() !== "";
 
   const handleClearFilters = () => {
     setPhanLoai("ALL");
@@ -499,52 +520,42 @@ export default function InvoicesClient({
                   if (f) handleImportExcel(f);
                 }}
               />
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={syncing}
-                onClick={handleSyncStudents}
-                className="h-8 text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                title="Đối soát lại CCCD để tự động tick HĐĐT và điền bù Địa chỉ cho Học viên"
-              >
-                {syncing ? (
-                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-                )}
-                Đồng bộ Tick HV
-              </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={importing}
-                onClick={() => fileInputRef.current?.click()}
-                className="h-8 text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-              >
-                {importing ? (
-                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                ) : (
-                  <FileUp className="w-3.5 h-3.5 mr-1.5" />
-                )}
-                Import Excel
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportExcel}
-                disabled={records.length === 0}
-                className="h-8 text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-              >
-                <Download className="w-3.5 h-3.5 mr-1.5" />
-                Xuất Excel
-              </Button>
+              <ActionMenu
+                label="Thao tác khác"
+                items={[
+                  {
+                    key: "import-excel",
+                    label: importing ? "Đang nhập Excel..." : "Import Excel",
+                    icon: <FileUp className="w-3.5 h-3.5 text-indigo-600" />,
+                    tone: "primary",
+                    disabled: importing,
+                    onClick: () => fileInputRef.current?.click(),
+                  },
+                  {
+                    key: "export-excel",
+                    label: "Xuất Excel danh sách",
+                    icon: <Download className="w-3.5 h-3.5 text-emerald-600" />,
+                    tone: "success",
+                    disabled: records.length === 0,
+                    onClick: handleExportExcel,
+                  },
+                  {
+                    key: "sync-students",
+                    label: syncing ? "Đang đồng bộ..." : "Đồng bộ Tick HV",
+                    description: "Đối soát CCCD để tick HĐĐT & điền địa chỉ",
+                    icon: <RefreshCw className="w-3.5 h-3.5 text-slate-600" />,
+                    disabled: syncing,
+                    dividerBefore: true,
+                    onClick: handleSyncStudents,
+                  },
+                ]}
+              />
 
               <Button
                 size="sm"
                 onClick={openCreateModal}
-                className="h-8 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white"
+                className="h-8 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 mr-1" />
                 Thêm hoá đơn
@@ -659,27 +670,18 @@ export default function InvoicesClient({
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <Button
-                size="sm"
-                onClick={() => {
-                  setPage(1);
-                  setSearch(searchInput);
-                }}
-                className="h-8 px-3 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white"
-              >
-                Lọc
-              </Button>
+            {hasActiveFilter && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleClearFilters}
-                className="h-8 px-2.5 text-xs bg-white border-slate-200 text-slate-600"
-                title="Xóa bộ lọc"
+                className="h-8 px-2.5 text-xs bg-rose-50/70 border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer"
+                title="Xóa toàn bộ bộ lọc"
               >
-                <FilterX className="w-3.5 h-3.5" />
+                <FilterX className="w-3.5 h-3.5 mr-1" />
+                Xóa lọc
               </Button>
-            </div>
+            )}
           </div>
         </div>
 

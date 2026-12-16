@@ -46,6 +46,7 @@ import {
   NasAdminAccessModal,
   type NasDeniedPayload,
 } from "./NasAccessControlViews";
+import { ActionMenu } from "@/components/ui/action-menu";
 
 type NasRootId = "backup" | "web";
 
@@ -912,113 +913,102 @@ export default function NasExplorerClient() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Nút Quản trị Cấp quyền & Lịch sử IP/MAC dành cho Admin */}
-            {permissions.canManage && (
-              <button
-                type="button"
-                onClick={() => setAdminAccessModalOpen(true)}
-                className="h-9 px-3.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Quản lý phê duyệt thiết bị (Allow / Từ chối / Thu hồi) & Lịch sử IP/MAC"
-              >
-                <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                <span>Cấp quyền & Lịch sử IP/MAC</span>
-                {pendingAccessCount > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[11px] font-extrabold animate-pulse">
-                    {pendingAccessCount}
-                  </span>
-                )}
-              </button>
-            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.length) {
+                  handleUploadFiles(e.target.files);
+                }
+              }}
+            />
 
-            {/* Công tắc Khóa bảo vệ cho phân vùng Backup Server D */}
-            {currentRootInfo?.protectedByDefault && (permissions.canUpload || permissions.canManage) && (
-              <button
-                type="button"
-                onClick={() => setBackupUnlocked((v) => !v)}
-                className={`h-9 px-3 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  backupUnlocked
-                    ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                }`}
-                title="Chế độ khóa bảo vệ ngăn xóa hoặc ghi đè nhầm dữ liệu gốc trên Backup Server D"
-              >
-                {backupUnlocked ? (
-                  <>
-                    <Unlock className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Đã mở khóa ghi</span>
-                  </>
-                ) : (
-                  <>
-                    <Lock className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Khóa bảo vệ: Bật</span>
-                  </>
-                )}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => fetchDirectory(activeRoot, currentPath)}
-              disabled={loading}
-              className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-indigo-600" : ""}`} />
-              <span>Làm mới</span>
-            </button>
-
-            {permissions.canUpload && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
+            <ActionMenu
+              label="Thao tác"
+              size="md"
+              badgeCount={permissions.canManage ? pendingAccessCount : undefined}
+              items={[
+                {
+                  key: "mkdir",
+                  label: "Tạo thư mục mới",
+                  icon: <FolderPlus className="w-3.5 h-3.5 text-indigo-600" />,
+                  tone: "primary",
+                  hidden: !permissions.canUpload,
+                  onClick: () => {
                     if (!isWriteUnlocked) {
                       setActionError(
-                        "Phân vùng Backup Server D đang bật Khóa bảo vệ. Hãy bấm 'Khóa bảo vệ: Bật' để mở khóa trước khi tạo thư mục."
+                        "Phân vùng Backup Server D đang bật Khóa bảo vệ. Hãy mở khóa bảo vệ ghi trước khi tạo thư mục."
                       );
                       return;
                     }
                     setNewFolderName("");
                     setMkdirModalOpen(true);
-                  }}
-                  className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <FolderPlus className="w-3.5 h-3.5 text-indigo-600" />
-                  <span className="hidden sm:inline">Tạo thư mục</span>
-                </button>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files?.length) {
-                      handleUploadFiles(e.target.files);
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => {
-                    if (!isWriteUnlocked) {
-                      setActionError(
-                        "Phân vùng Backup Server D đang bật Khóa bảo vệ. Hãy bấm 'Khóa bảo vệ: Bật' để mở khóa trước khi tải tệp lên."
-                      );
-                      return;
-                    }
-                    fileInputRef.current?.click();
-                  }}
-                  className="h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                >
-                  {uploading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  },
+                },
+                {
+                  key: "toggle-lock",
+                  label: backupUnlocked
+                    ? "Bật lại Khóa bảo vệ ghi"
+                    : "Mở khóa ghi (Backup Server D)",
+                  description: backupUnlocked
+                    ? "Đang cho phép tải lên, đổi tên & xóa"
+                    : "Đang khóa bảo vệ chống xóa/ghi nhầm",
+                  icon: backupUnlocked ? (
+                    <Lock className="w-3.5 h-3.5 text-emerald-600" />
                   ) : (
-                    <Upload className="w-3.5 h-3.5" />
-                  )}
-                  <span>{uploading ? "Đang tải lên..." : "Tải tệp lên"}</span>
-                </button>
-              </>
+                    <Unlock className="w-3.5 h-3.5 text-amber-600" />
+                  ),
+                  tone: backupUnlocked ? "success" : "warning",
+                  hidden: !(
+                    currentRootInfo?.protectedByDefault &&
+                    (permissions.canUpload || permissions.canManage)
+                  ),
+                  onClick: () => setBackupUnlocked((v) => !v),
+                },
+                {
+                  key: "admin-access",
+                  label: "Cấp quyền & Lịch sử IP/MAC",
+                  icon: <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />,
+                  badge: pendingAccessCount > 0 ? pendingAccessCount : undefined,
+                  hidden: !permissions.canManage,
+                  dividerBefore: true,
+                  onClick: () => setAdminAccessModalOpen(true),
+                },
+                {
+                  key: "refresh",
+                  label: loading ? "Đang tải..." : "Làm mới thư mục",
+                  icon: <RefreshCw className="w-3.5 h-3.5 text-slate-600" />,
+                  disabled: loading,
+                  dividerBefore: !permissions.canManage,
+                  onClick: () => fetchDirectory(activeRoot, currentPath),
+                },
+              ]}
+            />
+
+            {permissions.canUpload && (
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => {
+                  if (!isWriteUnlocked) {
+                    setActionError(
+                      "Phân vùng Backup Server D đang bật Khóa bảo vệ. Hãy vào mục Thao tác → Mở khóa ghi trước khi tải tệp lên."
+                    );
+                    return;
+                  }
+                  fileInputRef.current?.click();
+                }}
+                className="h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              >
+                {uploading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" />
+                )}
+                <span>{uploading ? "Đang tải lên..." : "Tải tệp lên"}</span>
+              </button>
             )}
           </div>
         </div>
@@ -1448,57 +1438,42 @@ export default function NasExplorerClient() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center justify-end gap-1">
-                          {entry.isDirectory ? (
-                            <button
-                              type="button"
-                              onClick={() => navigateTo(activeRoot, entry.relativePath)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
-                              title="Mở thư mục"
+                          {!entry.isDirectory && (
+                            <a
+                              href={buildStreamUrl(activeRoot, entry.relativePath, true)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+                              title="Tải xuống trực tiếp"
                             >
-                              <FolderOpen className="w-4 h-4" />
-                            </button>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openPreview(entry)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
-                                title="Xem trước"
-                              >
-                                <Eye className="w-4 h-4" />
-                              </button>
-                              <a
-                                href={buildStreamUrl(activeRoot, entry.relativePath, true)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-                                title="Tải xuống trực tiếp"
-                              >
-                                <Download className="w-4 h-4" />
-                              </a>
-                            </>
+                              <Download className="w-4 h-4" />
+                            </a>
                           )}
 
                           {permissions.canManage && isWriteUnlocked && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRenameTarget(entry);
-                                  setRenameValue(entry.name);
-                                }}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
-                                title="Đổi tên"
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTargets([entry])}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                title="Xóa"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </>
+                            <ActionMenu
+                              iconOnly
+                              variant="ghost"
+                              label="Thao tác tệp"
+                              items={[
+                                {
+                                  key: "rename",
+                                  label: "Đổi tên",
+                                  icon: <Pencil className="w-3.5 h-3.5 text-amber-600" />,
+                                  tone: "warning",
+                                  onClick: () => {
+                                    setRenameTarget(entry);
+                                    setRenameValue(entry.name);
+                                  },
+                                },
+                                {
+                                  key: "delete",
+                                  label: "Xóa mục này",
+                                  icon: <Trash2 className="w-3.5 h-3.5 text-rose-600" />,
+                                  tone: "danger",
+                                  dividerBefore: true,
+                                  onClick: () => setDeleteTargets([entry]),
+                                },
+                              ]}
+                            />
                           )}
                         </div>
                       </td>

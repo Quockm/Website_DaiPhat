@@ -9,7 +9,6 @@ import {
   Ban,
   Check,
   CheckCircle2,
-  CheckSquare,
   Copy,
   Database,
   Download,
@@ -26,11 +25,11 @@ import {
   RotateCcw,
   Search,
   ShieldCheck,
-  Square,
   Users,
   X,
   XCircle,
 } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import {
   auditStudentVietQr,
   computeSessionLabel,
@@ -1658,16 +1657,6 @@ export default function QrGeneratorClient() {
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => fetchDbSnapshot(true)}
-                  disabled={dbLoading}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${dbLoading ? "animate-spin" : ""}`} />
-                  <span>Tải lại CSDL</span>
-                </button>
-
                 <div className="flex items-center gap-2">
                   <label className="text-xs font-bold text-slate-700">Kỳ sát hạch:</label>
                   <select
@@ -1720,33 +1709,28 @@ export default function QrGeneratorClient() {
                   type="button"
                   onClick={() => appendWordInputRef.current?.click()}
                   disabled={appendingWordQr}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                  title="Nạp bổ sung ảnh QR từ Word vào CSDL"
                 >
                   {appendingWordQr ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" />
                   ) : (
-                    <FileUp className="w-4 h-4" />
+                    <FileUp className="w-3.5 h-3.5 text-amber-600" />
                   )}
                   <span>
-                    {appendingWordQr
-                      ? "Đang giải mã Word QR..."
-                      : "Nạp bổ sung ảnh QR từ Word vào CSDL"}
+                    {appendingWordQr ? "Đang giải mã..." : "Nạp Word QR"}
                   </span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={handleExportAllTeachersZip}
-                  disabled={exportingZip || step2SessionScopedRows.length === 0}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
-                  title="Tự động tách riêng từng file PDF cho từng Giáo viên trong Kỳ sát hạch đang chọn và nén thành 1 file .ZIP"
+                  onClick={() => fetchDbSnapshot(true)}
+                  disabled={dbLoading}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors cursor-pointer"
+                  title="Tải lại dữ liệu từ CSDL"
+                  aria-label="Tải lại CSDL"
                 >
-                  {exportingZip ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <FileArchive className="w-4 h-4" />
-                  )}
-                  <span>Xuất tất cả PDF theo Giáo viên (.ZIP)</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${dbLoading ? "animate-spin" : ""}`} />
                 </button>
               </div>
             </div>
@@ -1864,80 +1848,44 @@ export default function QrGeneratorClient() {
             {/* CỘT PHẢI: BẢNG CHI TIẾT HỌC VIÊN & XEM NHANH VIETQR */}
             <div className="lg:col-span-9 space-y-4">
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3.5">
-                {/* Thanh Công Cụ Thao Tác Hàng Loạt */}
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                {/* Thanh Công Cụ Thao Tác Hàng Loạt (gọn) */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleSelectAllVisible}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
-                    >
-                      <CheckSquare className="w-3.5 h-3.5 text-indigo-600" />
-                      Chọn hết
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDeselectAllVisible}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
-                    >
-                      <Square className="w-3.5 h-3.5 text-slate-500" />
-                      Bỏ chọn
-                    </button>
-
-                    <div className="h-4 w-px bg-slate-200 mx-0.5" />
-
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateSkipStatus(true)}
-                      disabled={updatingSkip}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-                      title="Đánh dấu Bỏ qua các học viên đang tick để không xuất PDF"
-                    >
-                      <Ban className="w-3.5 h-3.5" />
-                      Bỏ qua
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateSkipStatus(false)}
-                      disabled={updatingSkip}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-                      title="Khôi phục các học viên đang tick"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Khôi phục
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleBatchAuditQr}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
-                      Kiểm tra QR
-                    </button>
-                  </div>
-
-                  {/* Nhóm Nút Xuất File */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleExportExcel}
-                      disabled={exportingExcel || tickedStep2Rows.length === 0}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 disabled:opacity-50 text-xs font-bold transition-colors cursor-pointer"
-                    >
-                      {exportingExcel ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                      )}
-                      Xuất Excel
-                    </button>
+                    <ActionMenu
+                      label="Thao tác"
+                      badgeCount={tickedStep2Rows.length}
+                      items={[
+                        {
+                          key: "audit-qr",
+                          label: "Kiểm tra QR hàng loạt",
+                          icon: <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />,
+                          onClick: handleBatchAuditQr,
+                        },
+                        {
+                          key: "skip",
+                          label: "Đánh dấu Bỏ qua (không xuất PDF)",
+                          icon: <Ban className="w-3.5 h-3.5 text-rose-600" />,
+                          tone: "danger",
+                          disabled: updatingSkip,
+                          onClick: () => handleUpdateSkipStatus(true),
+                          dividerBefore: true,
+                        },
+                        {
+                          key: "restore",
+                          label: "Khôi phục danh sách chọn",
+                          icon: <RotateCcw className="w-3.5 h-3.5 text-emerald-600" />,
+                          tone: "success",
+                          disabled: updatingSkip,
+                          onClick: () => handleUpdateSkipStatus(false),
+                        },
+                      ]}
+                    />
 
                     <button
                       type="button"
                       onClick={handleCreateShareLink}
                       disabled={creatingShareLink || tickedStep2Rows.length === 0}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 disabled:opacity-50 text-xs font-bold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 disabled:opacity-50 text-xs font-bold transition-colors cursor-pointer"
                       title="Tạo đường dẫn xem & tải PDF trực tiếp để gửi Zalo cho Giáo viên"
                     >
                       {creatingShareLink ? (
@@ -1947,12 +1895,45 @@ export default function QrGeneratorClient() {
                       )}
                       Link Chia Sẻ
                     </button>
+                  </div>
+
+                  {/* Nhóm Nút Xuất File */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ActionMenu
+                      label="Xuất file"
+                      items={[
+                        {
+                          key: "download-pdf",
+                          label: "Tải PDF danh sách chọn",
+                          icon: <Download className="w-3.5 h-3.5 text-slate-700" />,
+                          disabled: exportingPdf || tickedStep2Rows.length === 0,
+                          onClick: () => handleExportSelectedPdf(true),
+                        },
+                        {
+                          key: "export-excel",
+                          label: "Xuất Excel danh sách",
+                          icon: <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />,
+                          tone: "success",
+                          disabled: exportingExcel || tickedStep2Rows.length === 0,
+                          onClick: handleExportExcel,
+                        },
+                        {
+                          key: "export-zip",
+                          label: "Xuất tất cả PDF theo GV (.ZIP)",
+                          icon: <FileArchive className="w-3.5 h-3.5 text-violet-600" />,
+                          tone: "primary",
+                          disabled: exportingZip || step2SessionScopedRows.length === 0,
+                          onClick: handleExportAllTeachersZip,
+                          dividerBefore: true,
+                        },
+                      ]}
+                    />
 
                     <button
                       type="button"
                       onClick={() => handleExportSelectedPdf(false)}
                       disabled={exportingPdf || tickedStep2Rows.length === 0}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer"
                     >
                       {exportingPdf ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1960,17 +1941,6 @@ export default function QrGeneratorClient() {
                         <Printer className="w-3.5 h-3.5" />
                       )}
                       In PDF DS Chọn
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleExportSelectedPdf(true)}
-                      disabled={exportingPdf || tickedStep2Rows.length === 0}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
-                      title="Tải trực tiếp file PDF về máy"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Tải PDF
                     </button>
                   </div>
                 </div>

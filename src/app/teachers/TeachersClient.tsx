@@ -23,9 +23,11 @@ type Props = {
   };
   selectedCenter?: string;
   initialExpiry?: string;
+  isTienThanhOtoOnly?: boolean;
 };
 
-export default function TeachersClient({ initialTeachers, initialTotal, initialPages, initialStats, selectedCenter, initialExpiry = "all" }: Props) {
+export default function TeachersClient({ initialTeachers, initialTotal, initialPages, initialStats, selectedCenter: rawSelectedCenter, initialExpiry = "all", isTienThanhOtoOnly = false }: Props) {
+  const selectedCenter = isTienThanhOtoOnly ? "Tiến Thành" : rawSelectedCenter || "Đại Phát";
   const [teachers, setTeachers] = useState<TeacherData[]>(initialTeachers);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(initialPages);
@@ -78,7 +80,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
       HangGVTH: teacher.HangGVTH,
       SDT: teacher.SDT,
       NguoiPhuTrach: teacher.NguoiPhuTrach,
-      TrungTam: teacher.TrungTam || "Đại Phát",
+      TrungTam: isTienThanhOtoOnly ? "Tiến Thành" : teacher.TrungTam || "Đại Phát",
       
       // New fields
       NhomGiaoVien: teacher.NhomGiaoVien,
@@ -155,38 +157,44 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
       <div className="bg-white rounded-xl shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] border border-slate-200/85 overflow-hidden relative">
         <div className="p-3.5 sm:p-4 border-b border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
-              <Link
-                href="/teachers?center=Đại Phát"
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
-                  selectedCenter === 'Đại Phát'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Đại Phát
-              </Link>
-              <Link
-                href="/teachers?center=Tiến Thành"
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
-                  selectedCenter === 'Tiến Thành'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Tiến Thành
-              </Link>
-              <Link
-                href="/teachers?center=Đã thanh lý"
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
-                  selectedCenter === 'Đã thanh lý'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Đã thanh lý
-              </Link>
-            </div>
+            {isTienThanhOtoOnly ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 text-xs font-bold whitespace-nowrap">
+                Trung tâm Tiến Thành (Ô tô)
+              </span>
+            ) : (
+              <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+                <Link
+                  href="/teachers?center=Đại Phát"
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                    selectedCenter === 'Đại Phát'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Đại Phát
+                </Link>
+                <Link
+                  href="/teachers?center=Tiến Thành"
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                    selectedCenter === 'Tiến Thành'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Tiến Thành
+                </Link>
+                <Link
+                  href="/teachers?center=Đã thanh lý"
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
+                    selectedCenter === 'Đã thanh lý'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Đã thanh lý
+                </Link>
+              </div>
+            )}
 
             <div className="h-4 w-px bg-slate-200 hidden sm:block" />
 
@@ -255,8 +263,8 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
 
             <button
               onClick={() => {
-                setEditingTeacher({ Id: 0, HoTen: '', STT: 0, NgaySinh: '', CCCD: '', TrinhDo: '', HangGPLX: '', HangGVTH: '', SDT: '', NguoiPhuTrach: '', HanGPLX: '', Avatar: '', TrungTam: selectedCenter || 'Đại Phát' });
-                setEditForm({});
+                setEditingTeacher({ Id: 0, HoTen: '', STT: 0, NgaySinh: '', CCCD: '', TrinhDo: '', HangGPLX: '', HangGVTH: '', SDT: '', NguoiPhuTrach: '', HanGPLX: '', Avatar: '', TrungTam: isTienThanhOtoOnly ? 'Tiến Thành' : selectedCenter || 'Đại Phát' });
+                setEditForm({ TrungTam: isTienThanhOtoOnly ? 'Tiến Thành' : selectedCenter || 'Đại Phát' });
               }}
               className="w-full sm:w-auto h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-2xs shrink-0 cursor-pointer"
             >
@@ -279,7 +287,9 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
           >
             Tất cả hạng ({total})
           </button>
-          {Object.entries(stats.details).map(([cat, count]) => (
+          {Object.entries(stats.details)
+            .filter(([cat]) => !isTienThanhOtoOnly || (cat !== "A" && cat !== "A1"))
+            .map(([cat, count]) => (
             <button
               key={cat}
               type="button"
@@ -516,10 +526,15 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                         </div>
                         <div>
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Trung tâm</label>
-                          <select value={editForm.TrungTam || "Đại Phát"} onChange={e => setEditForm({...editForm, TrungTam: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
-                            <option value="Đại Phát">Đại Phát</option>
+                          <select
+                            value={isTienThanhOtoOnly ? "Tiến Thành" : editForm.TrungTam || "Đại Phát"}
+                            disabled={isTienThanhOtoOnly}
+                            onChange={e => setEditForm({...editForm, TrungTam: e.target.value})}
+                            className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-slate-100 disabled:text-slate-600 text-sm"
+                          >
+                            {!isTienThanhOtoOnly && <option value="Đại Phát">Đại Phát</option>}
                             <option value="Tiến Thành">Tiến Thành</option>
-                            <option value="Đã thanh lý">Đã thanh lý</option>
+                            {!isTienThanhOtoOnly && <option value="Đã thanh lý">Đã thanh lý</option>}
                           </select>
                         </div>
                         <div>
@@ -577,7 +592,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Hạng GPLX</label>
                           <select value={editForm.HangGPLX || ""} onChange={e => setEditForm({...editForm, HangGPLX: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
                             <option value="">- Chọn -</option>
-                            {['A1', 'A', 'B-TD', 'B-SS', 'C1', 'C', 'D2', 'D'].map(t => <option key={t} value={t}>{t}</option>)}
+                            {(isTienThanhOtoOnly ? ['B-TD', 'B-SS', 'C1', 'C', 'D2', 'D'] : ['A1', 'A', 'B-TD', 'B-SS', 'C1', 'C', 'D2', 'D']).map(t => <option key={t} value={t}>{t}</option>)}
                           </select>
                         </div>
                         <div>
@@ -600,7 +615,7 @@ export default function TeachersClient({ initialTeachers, initialTotal, initialP
                           <label className="block text-sm font-semibold text-slate-700 mb-1">Hạng giáo viên (Hạng GVTH)</label>
                           <select value={editForm.HangGiaoVien || editForm.HangGVTH || ""} onChange={e => setEditForm({...editForm, HangGiaoVien: e.target.value, HangGVTH: e.target.value})} className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white text-sm">
                             <option value="">- Chọn -</option>
-                            {['A1', 'A', 'B-TD', 'B-SS', 'C1', 'C', 'D2', 'D'].map(t => <option key={t} value={t}>{t}</option>)}
+                            {(isTienThanhOtoOnly ? ['B-TD', 'B-SS', 'C1', 'C', 'D2', 'D'] : ['A1', 'A', 'B-TD', 'B-SS', 'C1', 'C', 'D2', 'D']).map(t => <option key={t} value={t}>{t}</option>)}
                           </select>
                         </div>
                       </div>

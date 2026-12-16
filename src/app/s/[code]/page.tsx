@@ -1,7 +1,13 @@
 import { validateShareToken } from "@/actions/testing/practice-share.actions";
 import { validateYardShareToken } from "@/actions/yard-practice/yard-share.actions";
+import {
+  getSharedCourseProgressByCode,
+  isCourseShareBaseCode,
+} from "@/actions/course-share";
 import SharePracticeView from "@/components/exams/testing/SharePracticeView";
 import ShareYardPracticeView from "@/components/yard-practice/ShareYardPracticeView";
+import ShareCourseProgressView from "@/components/courses/ShareCourseProgressView";
+import ShareCourseLookupLanding from "@/components/courses/ShareCourseLookupLanding";
 import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 
@@ -20,10 +26,33 @@ export default async function ShortSharedPracticePage({
     redirect(`/s/car/${clean}`);
   }
 
-  const [isExamShare, isYardShare] = await Promise.all([
+  // Nếu khớp mã gốc chia sẻ tiến độ khóa học (VD: /s/tiendo) -> hiện cổng nhập hậu tố Mã khóa
+  if (await isCourseShareBaseCode(clean)) {
+    return <ShareCourseLookupLanding baseCode={clean} />;
+  }
+
+  // Tương thích ngược nếu mở link cũ /s/khXXXXXX
+  if (clean.toLowerCase().startsWith("kh")) {
+    const sharedCourse = await getSharedCourseProgressByCode(clean);
+    if (sharedCourse) {
+      return <ShareCourseProgressView initialData={sharedCourse} shareCode={clean} />;
+    }
+  }
+
+  const [isExamShare, isYardShare, fallbackCourseShare] = await Promise.all([
     validateShareToken(clean),
     validateYardShareToken(clean),
+    getSharedCourseProgressByCode(clean),
   ]);
+
+  if (fallbackCourseShare) {
+    return (
+      <ShareCourseProgressView
+        initialData={fallbackCourseShare}
+        shareCode={clean}
+      />
+    );
+  }
 
   if (isYardShare) {
     return <ShareYardPracticeView />;

@@ -2,11 +2,13 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Car, ClipboardCheck, Edit, FileText } from "lucide-react";
+import { CalendarDays, Car, ClipboardCheck, Edit, FileText, Share2 } from "lucide-react";
 import EditCourseModal, {
   type EditableCourseValues,
 } from "@/components/courses/EditCourseModal";
 import CourseDecisionExportModal from "@/components/courses/CourseDecisionExportModal";
+import CourseShareModal from "@/components/courses/CourseShareModal";
+import { ActionMenu } from "@/components/ui/action-menu";
 
 export interface CourseDetailScheduleData {
   MaKH: string;
@@ -61,6 +63,7 @@ export default function CourseDetailActions({
 }) {
   const [editing, setEditing] = useState<EditableCourseValues | null>(null);
   const [openDecisionModal, setOpenDecisionModal] = useState(false);
+  const [openShareModal, setOpenShareModal] = useState(false);
 
   if (compact) {
     return (
@@ -80,40 +83,51 @@ export default function CourseDetailActions({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
         <button
           type="button"
           onClick={() => setEditing(mapDetailToEditable(course))}
-          className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
+          className="h-9 inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
         >
           <CalendarDays className="w-4 h-4 shrink-0" />
           <span>Chỉnh sửa Ngày &amp; Khóa</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setOpenDecisionModal(true)}
-          className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
-        >
-          <FileText className="w-4 h-4 shrink-0" />
-          <span>Xuất QĐ Mở Khóa (.docx)</span>
-        </button>
-
-        <Link
-          href={`/courses/records-tracking?course=${encodeURIComponent(course.MaKH)}`}
-          className="inline-flex items-center gap-2 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 hover:border-indigo-300 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-2xs whitespace-nowrap"
-        >
-          <ClipboardCheck className="w-4 h-4 text-indigo-600 shrink-0" />
-          <span>Theo dõi Sổ Sách</span>
-        </Link>
-
         <Link
           href={`/allocations?courseId=${encodeURIComponent(course.MaKH)}`}
-          className="inline-flex items-center gap-2 bg-white hover:bg-teal-50 text-teal-800 border border-teal-200 hover:border-teal-300 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-2xs whitespace-nowrap"
+          className="h-9 inline-flex items-center gap-2 bg-white hover:bg-teal-50 text-teal-800 border border-teal-200 hover:border-teal-300 px-3.5 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-2xs whitespace-nowrap"
         >
           <Car className="w-4 h-4 text-teal-600 shrink-0" />
-          <span>Phân công Xe &amp; Giáo viên &rarr;</span>
+          <span>Phân công Xe &amp; GV</span>
         </Link>
+
+        <ActionMenu
+          label="Thao tác khác"
+          size="md"
+          items={[
+            {
+              key: "export-qd",
+              label: "Xuất QĐ Mở Khóa (.docx)",
+              icon: <FileText className="w-4 h-4 text-emerald-600" />,
+              tone: "success",
+              onClick: () => setOpenDecisionModal(true),
+            },
+            {
+              key: "share-gv",
+              label: "Chia sẻ Link cho Giáo viên",
+              icon: <Share2 className="w-4 h-4 text-sky-600" />,
+              onClick: () => setOpenShareModal(true),
+            },
+            {
+              key: "records",
+              label: "Theo dõi Sổ Sách khóa học",
+              icon: <ClipboardCheck className="w-4 h-4 text-indigo-600" />,
+              tone: "primary",
+              href: `/courses/records-tracking?course=${encodeURIComponent(course.MaKH)}`,
+              dividerBefore: true,
+            },
+          ]}
+        />
       </div>
 
       <EditCourseModal course={editing} onClose={() => setEditing(null)} />
@@ -121,6 +135,28 @@ export default function CourseDetailActions({
         open={openDecisionModal}
         maKhoa={course.MaKH}
         onClose={() => setOpenDecisionModal(false)}
+      />
+      <CourseShareModal
+        open={openShareModal}
+        initialCourseSuffix={course.MaKH}
+        courses={[
+          {
+            id: course.MaKH,
+            name: course.TenKH || course.MaKH,
+            hangXe: course.HangXe,
+            trungTam: course.TrungTam,
+            khaiGiang: course.KhaiGiang,
+            beGiang: course.BeGiang,
+            totNghiep: course.TotNghiep,
+            satHach: course.SatHach,
+            lt: { bd: course.LtBD || "", kt: course.LtKT || "" },
+            sh: { bd: course.ShBD || "", kt: course.ShKT || "" },
+            cb: { bd: course.CbBD || "", kt: course.CbKT || "" },
+            dat: { bd: course.DatBD || "", kt: course.DatKT || "" },
+          },
+        ]}
+        canManageBaseCode
+        onClose={() => setOpenShareModal(false)}
       />
     </>
   );

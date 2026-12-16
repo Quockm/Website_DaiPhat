@@ -351,6 +351,29 @@ export async function saveAdminLoginSecuritySettings(params: {
   return await getAdminLoginSecuritySettings(true);
 }
 
+export async function tryClaimAdminTelegramUpdateId(
+  updateId: number
+): Promise<boolean> {
+  if (!Number.isFinite(updateId) || updateId <= 0) return true;
+  const pool = await ensureLoginSecuritySchema();
+  const res = await pool
+    .request()
+    .input("UpdateId", sql.BigInt, updateId)
+    .query(`
+      UPDATE dbo.App_Admin_Telegram_Settings
+      SET LastUpdateId = @UpdateId
+      WHERE Id = 1 AND ISNULL(LastUpdateId, 0) < @UpdateId;
+      SELECT @@ROWCOUNT AS Claimed;
+    `);
+  if (settingsCache) {
+    settingsCache.data.lastUpdateId = Math.max(
+      settingsCache.data.lastUpdateId,
+      updateId
+    );
+  }
+  return Number(res.recordset?.[0]?.Claimed || 0) > 0;
+}
+
 export async function updateAdminTelegramLastUpdateId(
   lastUpdateId: number
 ): Promise<void> {
@@ -371,11 +394,74 @@ export async function updateAdminTelegramLastUpdateId(
   }
 }
 
-function hashOtpCode(requestId: number, otpCode: string): string {
-  return crypto
-    .createHmac("sha256", getDeviceHmacSecret())
-    .update(`login-otp:${requestId}:${otpCode.trim()}`)
+/**
+ * Băm mã OTP bằng Salt ngẫu nhiên 128-bit lưu kèm trong OtpHash (dạng "<saltHex>$<sha256Hex>").
+ * Không phụ thuộc biến môi trường JWT_SECRET riêng của từng máy -> dù Admin duyệt OTP trên Local,
+ * trên VPS hay qua Bot Telegram thì máy trạm nào nhập OTP đối chiếu với SQL Server cũng khớp 100%.
+ */
+function createSaltedOtpHash(requestId: number, otpCode: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const digest = crypto
+    .createHash("sha256")
+    .update(`v2:${salt}:login-otp:${requestId}:${otpCode.trim()}`)
     .digest("hex");
+  return `${salt}$${digest}`;
+}
+
+function verifyOtpCodeAgainstStoredHash(
+  requestId: number,
+  otpCode: string,
+  storedHash: string
+): boolean {
+  const cleanCode = otpCode.trim();
+  const rawStored = String(storedHash || "").trim();
+  if (!cleanCode || !rawStored) return false;
+
+  if (rawStored.includes("$")) {
+    const [salt, expectedHex] = rawStored.split("$");
+    if (!salt || !expectedHex) return false;
+    const candidateHex = crypto
+      .createHash("sha256")
+      .update(`v2:${salt}:login-otp:${requestId}:${cleanCode}`)
+      .digest("hex");
+    try {
+      return (
+        expectedHex.length === candidateHex.length &&
+        crypto.timingSafeEqual(
+          Buffer.from(expectedHex, "utf8"),
+          Buffer.from(candidateHex, "utf8")
+        )
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  // Tương thích ngược với bản ghi HMAC cũ (nếu vừa tạo trước khi nâng cấp)
+  const candidateSecrets = [
+    getDeviceHmacSecret(),
+    "daiphat-nas-device-binding-secret-2026",
+  ];
+  for (const sec of candidateSecrets) {
+    const legacyHex = crypto
+      .createHmac("sha256", sec)
+      .update(`login-otp:${requestId}:${cleanCode}`)
+      .digest("hex");
+    try {
+      if (
+        rawStored.length === legacyHex.length &&
+        crypto.timingSafeEqual(
+          Buffer.from(rawStored, "utf8"),
+          Buffer.from(legacyHex, "utf8")
+        )
+      ) {
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return false;
 }
 
 export function signPendingChallengeCookie(
@@ -785,7 +871,7 @@ export async function adminApproveAndIssueOtp(params: {
   }
 
   const otpCode = String(crypto.randomInt(100000, 1000000));
-  const otpHash = hashOtpCode(params.requestId, otpCode);
+  const otpHash = createSaltedOtpHash(params.requestId, otpCode);
 
   await pool
     .request()
@@ -921,18 +1007,11 @@ export async function verifyStaffDeviceOtp(params: {
   }
 
   const expectedHash = String(row.OtpHash);
-  const candidateHash = hashOtpCode(params.requestId, cleanOtp);
-  let matched = false;
-  try {
-    matched =
-      expectedHash.length === candidateHash.length &&
-      crypto.timingSafeEqual(
-        Buffer.from(expectedHash),
-        Buffer.from(candidateHash)
-      );
-  } catch {
-    matched = false;
-  }
+  const matched = verifyOtpCodeAgainstStoredHash(
+    params.requestId,
+    cleanOtp,
+    expectedHash
+  );
 
   if (!matched) {
     const nextAttempts = attempts + 1;

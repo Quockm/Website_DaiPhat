@@ -192,7 +192,7 @@ export default function StudentListClient() {
         </div>
       </div>
 
-      <div className="max-h-[72dvh] overflow-auto bg-white">
+      <div className="isolate max-h-[72dvh] overflow-auto bg-white">
         <table className="w-full min-w-[1320px] text-sm text-left">
           <thead className="sticky top-0 z-30 bg-slate-50 text-xs font-bold text-slate-600 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
             <tr>

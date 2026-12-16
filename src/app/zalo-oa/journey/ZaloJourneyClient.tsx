@@ -33,6 +33,7 @@ import {
   type ZaloImportedStudent,
 } from "../components/zalo-file-utils";
 import { DateInput } from "@/components/ui/date-input";
+import { ActionMenu } from "@/components/ui/action-menu";
 import {
   AlertTriangle,
   Ban,
@@ -1002,15 +1003,6 @@ export default function ZaloJourneyClient({
               ))}
             </select>
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <Upload className="w-3.5 h-3.5 text-emerald-600" />
-              Nạp Excel
-            </button>
-
             <div className="inline-flex bg-slate-200/70 p-0.5 rounded-lg">
               <button
                 type="button"
@@ -1048,28 +1040,38 @@ export default function ZaloJourneyClient({
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              Chỉnh tay 6 mốc thời gian
+              Chỉnh tay 6 mốc
             </button>
 
-            <button
-              type="button"
-              onClick={handleSyncFromCourseProgress}
-              className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              title="Kéo lại toàn bộ ngày Khai giảng, Bế giảng, Sa hình, Tốt nghiệp, Sát hạch từ Tiến độ đào tạo"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-sky-600" />
-              Đồng bộ Tiến độ ĐT
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSaveJourneyConfig(false)}
-              disabled={savingConfig}
-              className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5 text-indigo-600" />
-              {savingConfig ? "Đang lưu..." : "Lưu cấu hình"}
-            </button>
+            <ActionMenu
+              label="Thao tác khác"
+              size="md"
+              items={[
+                {
+                  key: "import-excel",
+                  label: "Nạp Excel danh sách HV",
+                  icon: <Upload className="w-3.5 h-3.5 text-emerald-600" />,
+                  tone: "success",
+                  onClick: () => fileInputRef.current?.click(),
+                },
+                {
+                  key: "sync-course-progress",
+                  label: "Đồng bộ Tiến độ ĐT",
+                  description: "Kéo lại các mốc ngày mới nhất từ Tiến độ đào tạo",
+                  icon: <RefreshCw className="w-3.5 h-3.5 text-sky-600" />,
+                  onClick: handleSyncFromCourseProgress,
+                },
+                {
+                  key: "save-config",
+                  label: savingConfig ? "Đang lưu..." : "Lưu cấu hình lộ trình",
+                  icon: <Save className="w-3.5 h-3.5 text-indigo-600" />,
+                  tone: "primary",
+                  disabled: savingConfig,
+                  dividerBefore: true,
+                  onClick: () => handleSaveJourneyConfig(false),
+                },
+              ]}
+            />
 
             <button
               type="button"

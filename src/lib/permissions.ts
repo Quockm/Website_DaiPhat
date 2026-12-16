@@ -1,3 +1,6 @@
+export const TIEN_THANH_OTO_ROLE = "Tiến Thành (Ô tô)" as const;
+export const TIEN_THANH_CENTER_NAME = "Tiến Thành" as const;
+
 export const ROLES = [
   "Admin",
   "Ban Giám đốc",
@@ -11,6 +14,7 @@ export const ROLES = [
   "Đội xe",
   "Lưu trữ",
   "Tư vấn",
+  TIEN_THANH_OTO_ROLE,
 ] as const;
 
 export type AppRole = (typeof ROLES)[number] | "Tuyển Sinh";
@@ -105,12 +109,35 @@ export const ROLE_META: Record<
     summary: "Trực Hộp thư hỗ trợ học viên Zalo OA, quản lý FAQ Trợ lý AI, xử lý phản hồi Ticket học Online, tra cứu tiến độ học viên và gửi ZNS.",
     badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
   },
+  [TIEN_THANH_OTO_ROLE]: {
+    label: "Tiến Thành — Đào tạo & Tuyển sinh Ô tô (Khóa cứng)",
+    defaultBoPhan: "Tuyển sinh & Đào tạo Tiến Thành",
+    summary:
+      "Khóa cứng phạm vi riêng Trung tâm Tiến Thành: Tạo khóa Ô tô, Tiến độ & ngày khóa Ô tô, Tuyển sinh Ô tô, Giáo án Ô tô, Quản lý Xe và Quản lý Giáo viên (chỉ xem/thao tác dữ liệu Tiến Thành, chặn toàn bộ tính năng khác).",
+    badgeClass: "bg-cyan-50 text-cyan-800 border-cyan-300",
+  },
 };
 
 export function normalizeRole(rawRole?: string | null): string {
   const r = (rawRole || "").trim();
   if (r === "Tuyển Sinh") return "Tuyển sinh Văn phòng";
   return r;
+}
+
+export function isTienThanhOtoScopedRole(rawRole?: string | null): boolean {
+  return normalizeRole(rawRole) === TIEN_THANH_OTO_ROLE;
+}
+
+export function isMotoLicenseHang(rawHang?: string | null): boolean {
+  const h = String(rawHang || "").trim().toUpperCase();
+  return h === "A1" || h === "A" || h === "A2";
+}
+
+export function getDefaultHomePathForRole(rawRole?: string | null): string {
+  if (isTienThanhOtoScopedRole(rawRole)) {
+    return "/admissions/oto";
+  }
+  return "/";
 }
 
 export const ADMISSION_ROLES = [
@@ -549,6 +576,8 @@ export function isRoleAllowedForModule(
   const role = normalizeRole(rawRole);
   if (!role || role === "Guest") return false;
   if (role === "Admin") return true;
+  // Vai trò khóa cứng Tiến Thành (Ô tô) không mở quyền theo module chung để tránh lộ sang Mô tô / Đại Phát / Khóa chờ duyệt / Phân công
+  if (isTienThanhOtoScopedRole(role)) return false;
 
   const def = DEFAULT_ROLE_MATRIX.find((m) => m.id === moduleId || m.name === moduleId);
   if (!def) return false;
@@ -696,7 +725,10 @@ export function resolveModuleIdForPath(rawPath: string): string | null {
   ) {
     return "zalo_zns";
   }
-  if (pathname.startsWith("/zalo-oa/oto-queue")) {
+  if (
+    pathname.startsWith("/zalo-oa/oto-queue") ||
+    pathname.startsWith("/zalo-oa/groups")
+  ) {
     return "__ZALO_ZNS_OR_OA__";
   }
   if (
@@ -735,6 +767,18 @@ export function hasPermission(
   if (!role || role === "Guest") return false;
   if (role === "Admin") return true;
 
+  if (isTienThanhOtoScopedRole(role)) {
+    const cleanTarget = (functionIdOrHref || "").split("?")[0];
+    return (
+      cleanTarget === "/admissions/oto" ||
+      cleanTarget === "/courses/create" ||
+      cleanTarget === "/courses" ||
+      cleanTarget === "/lesson-plans/oto" ||
+      cleanTarget === "/cars" ||
+      cleanTarget === "/teachers"
+    );
+  }
+
   if (functionIdOrHref === "Tổng quan" || functionIdOrHref === "Lịch biểu") {
     return true;
   }
@@ -767,6 +811,24 @@ export function canAccessPath(
   const role = normalizeRole(rawRole);
   if (!role || role === "Guest") return false;
   if (role === "Admin") return true;
+
+  if (isTienThanhOtoScopedRole(role)) {
+    const [rawPathname, qs] = (rawPath || "").split("?");
+    const pathname = rawPathname || "/";
+    if (qs) {
+      const sp = new URLSearchParams(qs);
+      if (sp.get("dept") === "ke-toan") return false;
+    }
+    return (
+      pathname === "/forbidden" ||
+      pathname === "/admissions/oto" ||
+      pathname === "/courses/create" ||
+      pathname === "/courses" ||
+      pathname === "/lesson-plans/oto" ||
+      pathname === "/cars" ||
+      pathname === "/teachers"
+    );
+  }
 
   // Các lối tắt chuyên biệt của khu vực Phòng Kế toán (?dept=ke-toan) chỉ hiển thị cho vai trò Kế toán (và Admin) để không nhân đôi menu ở phòng ban khác
   if (rawPath.includes("?")) {
@@ -823,6 +885,22 @@ export function canAccessApiPath(
   const role = normalizeRole(rawRole);
   if (!role || role === "Guest") return false;
   if (role === "Admin") return true;
+
+  if (isTienThanhOtoScopedRole(role)) {
+    return (
+      pathname === "/api/me" ||
+      pathname === "/api/logout" ||
+      pathname === "/api/rbac" ||
+      pathname.startsWith("/api/export/course-decision") ||
+      pathname === "/api/export/document-preview" ||
+      pathname === "/api/export/docx" ||
+      pathname === "/api/export/xlsx" ||
+      pathname === "/api/export/oto/zip" ||
+      pathname === "/api/upload" ||
+      pathname.startsWith("/api/files/Luu_Tru_Giao_an/Giao_an_Oto/") ||
+      pathname.startsWith("/api/files/Ho_so_Hoc_vien/")
+    );
+  }
 
   if (
     pathname === "/api/me" ||

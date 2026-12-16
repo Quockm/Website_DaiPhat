@@ -20,6 +20,7 @@ import {
   X,
   RotateCcw,
 } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { notifySystemNotificationsChanged } from "@/components/SystemNotificationBell";
 
 interface LoginDeviceRow {
@@ -710,7 +711,7 @@ export default function LoginSecurityTab({
               }`}
             >
               <Clock className="w-3.5 h-3.5" />
-              Chờ duyệt / Đang nhập OTP ({counts.waiting})
+              Chờ duyệt ({counts.waiting})
             </button>
 
             <button
@@ -723,7 +724,7 @@ export default function LoginSecurityTab({
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              Đang tin cậy vĩnh viễn ({counts.trusted})
+              Tin cậy ({counts.trusted})
             </button>
 
             <button
@@ -736,7 +737,7 @@ export default function LoginSecurityTab({
               }`}
             >
               <Ban className="w-3.5 h-3.5" />
-              Đã thu hồi / Từ chối ({counts.revoked})
+              Thu hồi ({counts.revoked})
             </button>
 
             <button
@@ -974,19 +975,34 @@ export default function LoginSecurityTab({
                                 >
                                   <KeyRound className="w-3.5 h-3.5" />
                                   {dev.status === "OTP_ISSUED"
-                                    ? "Cấp lại OTP mới"
+                                    ? "Cấp lại OTP"
                                     : "Duyệt & Lấy OTP"}
                                 </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handleDeviceAction(dev, "reject")
-                                  }
-                                  className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer"
-                                >
-                                  Từ chối
-                                </button>
+                                <ActionMenu
+                                  iconOnly
+                                  variant="ghost"
+                                  label="Thao tác khác"
+                                  items={[
+                                    {
+                                      key: "restore-trust",
+                                      label: "Duyệt thẳng (không cần OTP)",
+                                      icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />,
+                                      tone: "success",
+                                      disabled: isBusy,
+                                      onClick: () =>
+                                        handleDeviceAction(dev, "restore_trust"),
+                                    },
+                                    {
+                                      key: "reject",
+                                      label: "Từ chối thiết bị",
+                                      icon: <Ban className="w-3.5 h-3.5 text-rose-600" />,
+                                      tone: "danger",
+                                      disabled: isBusy,
+                                      dividerBefore: true,
+                                      onClick: () => handleDeviceAction(dev, "reject"),
+                                    },
+                                  ]}
+                                />
                               </>
                             )}
 
@@ -1016,29 +1032,31 @@ export default function LoginSecurityTab({
                                   <KeyRound className="w-3.5 h-3.5" />
                                   Cấp OTP lại
                                 </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handleDeviceAction(dev, "restore_trust")
-                                  }
-                                  title="Khôi phục tin cậy thẳng không cần nhập OTP"
-                                  className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold inline-flex items-center gap-1 cursor-pointer"
-                                >
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                  Mở lại
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() =>
-                                    handleDeviceAction(dev, "delete")
-                                  }
-                                  title="Xóa bản ghi thiết bị"
-                                  className="h-8 px-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-500 cursor-pointer"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                                <ActionMenu
+                                  iconOnly
+                                  variant="ghost"
+                                  label="Thao tác khác"
+                                  items={[
+                                    {
+                                      key: "reopen",
+                                      label: "Mở lại tin cậy thẳng",
+                                      icon: <RotateCcw className="w-3.5 h-3.5 text-emerald-600" />,
+                                      tone: "success",
+                                      disabled: isBusy,
+                                      onClick: () =>
+                                        handleDeviceAction(dev, "restore_trust"),
+                                    },
+                                    {
+                                      key: "delete",
+                                      label: "Xóa bản ghi thiết bị",
+                                      icon: <Trash2 className="w-3.5 h-3.5 text-rose-600" />,
+                                      tone: "danger",
+                                      disabled: isBusy,
+                                      dividerBefore: true,
+                                      onClick: () => handleDeviceAction(dev, "delete"),
+                                    },
+                                  ]}
+                                />
                               </>
                             )}
                           </div>

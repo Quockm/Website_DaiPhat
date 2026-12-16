@@ -36,6 +36,7 @@ import {
   RBAC_DEPARTMENT_GROUPS,
   ROLE_META,
   getDefaultRbacMatrixMap,
+  isTienThanhOtoScopedRole,
   setClientRbacMatrix,
   type RbacMatrixMap,
 } from "@/lib/permissions";
@@ -149,7 +150,7 @@ export default function SettingsPage() {
       const currSet = new Set(rbacMatrix[def.id] || def.roles);
       const savedSet = new Set(savedRbacMatrix[def.id] || def.roles);
       for (const r of ROLES) {
-        if (r === "Admin") continue;
+        if (r === "Admin" || isTienThanhOtoScopedRole(r)) continue;
         if (currSet.has(r) !== savedSet.has(r)) {
           diff++;
         }
@@ -163,7 +164,14 @@ export default function SettingsPage() {
     role: string,
     adminOnly?: boolean
   ) => {
-    if (userRole !== "Admin" || role === "Admin" || adminOnly) return;
+    if (
+      userRole !== "Admin" ||
+      role === "Admin" ||
+      isTienThanhOtoScopedRole(role) ||
+      adminOnly
+    ) {
+      return;
+    }
     setRbacMatrix((prev) => {
       const currentList = prev[moduleId] || ["Admin"];
       const exists = currentList.includes(role);
@@ -182,11 +190,13 @@ export default function SettingsPage() {
     if (userRole !== "Admin" || adminOnly) return;
     setRbacMatrix((prev) => {
       const currentList = prev[moduleId] || ["Admin"];
-      const nonAdminRoles = ROLES.filter((r) => r !== "Admin");
-      const allChecked = nonAdminRoles.every((r) => currentList.includes(r));
+      const editableRoles = ROLES.filter(
+        (r) => r !== "Admin" && !isTienThanhOtoScopedRole(r)
+      );
+      const allChecked = editableRoles.every((r) => currentList.includes(r));
       return {
         ...prev,
-        [moduleId]: allChecked ? ["Admin"] : [...ROLES],
+        [moduleId]: allChecked ? ["Admin"] : ["Admin", ...editableRoles],
       };
     });
   };
@@ -351,21 +361,20 @@ export default function SettingsPage() {
             </h2>
           </div>
 
-          <button
-            onClick={handleSave}
-            disabled={saving || savingRbac}
-            className="h-9 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white px-4 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs whitespace-nowrap cursor-pointer"
-          >
-            {saving || savingRbac ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4" />
-            )}
-            <span>
-              Lưu Cấu Hình
-              {changedRbacCellsCount > 0 ? ` (${changedRbacCellsCount})` : ""}
-            </span>
-          </button>
+          {activeTab === "tham_so" && (
+            <button
+              onClick={handleSave}
+              disabled={saving || savingRbac}
+              className="h-9 flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white px-4 rounded-lg text-xs sm:text-sm font-bold transition-colors shadow-xs whitespace-nowrap cursor-pointer"
+            >
+              {saving || savingRbac ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              <span>Lưu Tham Số</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1068,7 +1077,7 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Bảng Ma trận Tương tác */}
-                <div className="max-h-[72dvh] overflow-auto bg-white">
+                <div className="isolate max-h-[72dvh] overflow-auto bg-white">
                   <table className="w-full text-left text-sm text-slate-600 border-collapse">
                     <thead className="sticky top-0 z-20 bg-slate-50 text-xs font-bold text-slate-700 uppercase tracking-wider border-b border-slate-200 shadow-[0_1px_0_0_#e2e8f0]">
                       <tr>
@@ -1134,14 +1143,18 @@ export default function SettingsPage() {
 
                                 {ROLES.map((r) => {
                                   const isAdminCol = r === "Admin";
+                                  const isScopedLockedCol = isTienThanhOtoScopedRole(r);
                                   const allowed =
-                                    isAdminCol || activeList.includes(r);
+                                    !isScopedLockedCol &&
+                                    (isAdminCol || activeList.includes(r));
                                   const wasAllowed =
-                                    isAdminCol || savedList.includes(r);
+                                    !isScopedLockedCol &&
+                                    (isAdminCol || savedList.includes(r));
                                   const isDirty = allowed !== wasAllowed;
                                   const isLocked =
                                     userRole !== "Admin" ||
                                     isAdminCol ||
+                                    isScopedLockedCol ||
                                     Boolean(item.adminOnly);
 
                                   return (
@@ -1164,16 +1177,18 @@ export default function SettingsPage() {
                                       title={
                                         isAdminCol
                                           ? "Admin luôn có toàn quyền mặc định"
-                                          : item.adminOnly
-                                            ? "Chức năng hệ thống chỉ dành riêng cho Admin"
-                                            : `${allowed ? "Đang cấp quyền" : "Chưa cấp quyền"} [${item.name}] cho vai trò [${r}] — Bấm để đổi`
+                                          : isScopedLockedCol
+                                            ? "Vai trò khóa cứng riêng Tiến Thành: Chỉ Khóa Ô tô, Tuyển sinh Ô tô, Giáo án Ô tô, Xe & Giáo viên Tiến Thành"
+                                            : item.adminOnly
+                                              ? "Chức năng hệ thống chỉ dành riêng cho Admin"
+                                              : `${allowed ? "Đang cấp quyền" : "Chưa cấp quyền"} [${item.name}] cho vai trò [${r}] — Bấm để đổi`
                                       }
                                     >
                                       {isAdminCol ? (
                                         <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-800 text-white mx-auto">
                                           <Check className="w-3.5 h-3.5 stroke-[3]" />
                                         </span>
-                                      ) : item.adminOnly ? (
+                                      ) : item.adminOnly || isScopedLockedCol ? (
                                         <span className="inline-flex items-center justify-center text-slate-300">
                                           <Lock className="w-3.5 h-3.5" />
                                         </span>

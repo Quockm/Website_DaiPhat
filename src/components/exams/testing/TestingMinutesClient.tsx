@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import {
   AlertCircle,
   Archive,
@@ -1092,39 +1093,34 @@ export function TestingMinutesClient({
                 <span>Xem nhanh Mã QR học viên</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setCatalogModalOpen(true)}
-                className="h-9 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                title="Thêm hoặc quản lý Đơn vị Đào tạo và Sân thi / Trung tâm Sát hạch"
-              >
-                <Building2 className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Đơn vị &amp; Sân thi</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => runCheckExamData(false)}
-                className="h-9 px-3 rounded-lg bg-white border border-amber-200 hover:bg-amber-50 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                title="Kiểm tra thiếu SBD/QR/GV và gộp CCCD thiếu số"
-              >
-                <ClipboardCheck className="w-3.5 h-3.5 text-amber-600" />
-                <span>Kiểm tra &amp; Gộp CCCD</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={refreshAll}
-                disabled={loadingStudents}
-                className="h-9 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${
-                    loadingStudents ? "animate-spin" : ""
-                  }`}
-                />
-                <span>Làm mới</span>
-              </button>
+              <ActionMenu
+                label="Tiện ích"
+                size="md"
+                items={[
+                  {
+                    key: "catalog",
+                    label: "Đơn vị & Sân thi",
+                    icon: <Building2 className="w-3.5 h-3.5 text-indigo-600" />,
+                    onClick: () => setCatalogModalOpen(true),
+                  },
+                  {
+                    key: "check-cccd",
+                    label: "Kiểm tra & Gộp CCCD",
+                    description: "Kiểm tra thiếu SBD/QR/GV và gộp CCCD thiếu số",
+                    icon: <ClipboardCheck className="w-3.5 h-3.5 text-amber-600" />,
+                    tone: "warning",
+                    onClick: () => runCheckExamData(false),
+                  },
+                  {
+                    key: "refresh",
+                    label: loadingStudents ? "Đang tải..." : "Làm mới dữ liệu",
+                    icon: <RefreshCw className="w-3.5 h-3.5 text-slate-600" />,
+                    disabled: loadingStudents,
+                    dividerBefore: true,
+                    onClick: refreshAll,
+                  },
+                ]}
+              />
             </div>
           </div>
 
@@ -1400,45 +1396,50 @@ export function TestingMinutesClient({
                   </div>
                 </div>
 
-                {/* CÁC NÚT KẾT XUẤT CHÍNH (Đã bỏ Xuất Bảng Điểm, sửa chuẩn Xuất Danh Sách Thi) */}
+                {/* CÁC NÚT KẾT XUẤT CHÍNH */}
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleTriggerPrint({
-                        printType: "docs",
-                        isTestPrint: false,
-                      })
-                    }
-                    className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>
-                      Tạo Biên Bản
-                      {selectedCccds.size > 0
-                        ? ` (${selectedCccds.size})`
-                        : ""}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleTriggerPrint({
-                        printType: "cards",
-                        isTestPrint: false,
-                      })
-                    }
-                    className="h-9 px-3.5 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-600 text-indigo-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <IdCard className="w-3.5 h-3.5" />
-                    <span>
-                      Tạo Thẻ Thi
-                      {selectedCccds.size > 0
-                        ? ` (${selectedCccds.size})`
-                        : ""}
-                    </span>
-                  </button>
+                  <ActionMenu
+                    label="Xuất riêng"
+                    size="md"
+                    items={[
+                      {
+                        key: "export-docs",
+                        label: `Tạo Biên Bản (Word)${
+                          selectedCccds.size > 0 ? ` (${selectedCccds.size})` : ""
+                        }`,
+                        icon: <FileText className="w-3.5 h-3.5 text-blue-600" />,
+                        tone: "primary",
+                        onClick: () =>
+                          handleTriggerPrint({
+                            printType: "docs",
+                            isTestPrint: false,
+                          }),
+                      },
+                      {
+                        key: "export-cards",
+                        label: `Tạo Thẻ Thi (PDF)${
+                          selectedCccds.size > 0 ? ` (${selectedCccds.size})` : ""
+                        }`,
+                        icon: <IdCard className="w-3.5 h-3.5 text-indigo-600" />,
+                        tone: "primary",
+                        onClick: () =>
+                          handleTriggerPrint({
+                            printType: "cards",
+                            isTestPrint: false,
+                          }),
+                      },
+                      {
+                        key: "export-excel",
+                        label: `Xuất Danh Sách Thi (Excel)${
+                          selectedCccds.size > 0 ? ` (${selectedCccds.size})` : ""
+                        }`,
+                        icon: <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />,
+                        tone: "success",
+                        dividerBefore: true,
+                        onClick: handleExportExamList,
+                      },
+                    ]}
+                  />
 
                   <button
                     type="button"
@@ -1453,21 +1454,6 @@ export function TestingMinutesClient({
                     <Layers className="w-3.5 h-3.5" />
                     <span>
                       In Tất Cả
-                      {selectedCccds.size > 0
-                        ? ` (${selectedCccds.size})`
-                        : ""}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleExportExamList}
-                    className="h-9 px-3.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                    title="Xuất file Excel Danh sách dự thi chuẩn theo đúng Kỳ thi / Đơn vị / Phân hệ đang chọn và tự động lưu trữ"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-teal-700" />
-                    <span>
-                      Xuất Danh Sách Thi
                       {selectedCccds.size > 0
                         ? ` (${selectedCccds.size})`
                         : ""}

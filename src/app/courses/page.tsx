@@ -2,7 +2,10 @@ import CoursesClient from './CoursesClient';
 import { getCourses } from '@/actions/courses';
 import { getSession } from '@/lib/auth';
 import { getLiveRbacMatrix } from '@/lib/rbac-server';
-import { isRoleAllowedForModule } from '@/lib/permissions';
+import {
+  isRoleAllowedForModule,
+  isTienThanhOtoScopedRole,
+} from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,16 +14,19 @@ export default async function CoursesPage({
 }: {
   searchParams: Promise<{ center?: string }>;
 }) {
-  const params = await searchParams;
-  const initialCenter =
-    params.center === 'Tiến Thành' ? 'Tiến Thành' : 'Đại Phát';
-  const [courses, session, matrix] = await Promise.all([
+  const [params, courses, session, matrix] = await Promise.all([
+    searchParams,
     getCourses(),
     getSession(),
     getLiveRbacMatrix(),
   ]);
+  const isTienThanhOtoOnly = isTienThanhOtoScopedRole(session?.role);
+  const initialCenter =
+    isTienThanhOtoOnly || params.center === 'Tiến Thành'
+      ? 'Tiến Thành'
+      : 'Đại Phát';
   const canManageCourse = session
-    ? isRoleAllowedForModule(session.role, 'dao_tao_khoa', matrix)
+    ? isTienThanhOtoOnly || isRoleAllowedForModule(session.role, 'dao_tao_khoa', matrix)
     : false;
 
   return (
@@ -29,6 +35,7 @@ export default async function CoursesPage({
         initialCourses={courses}
         initialCenter={initialCenter}
         canManageCourse={canManageCourse}
+        isTienThanhOtoOnly={isTienThanhOtoOnly}
         title="Quản lý Khóa học" 
         description="Danh sách các khóa đào tạo lái xe và tiến độ tổng hợp." 
       />

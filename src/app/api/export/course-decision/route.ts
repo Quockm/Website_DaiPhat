@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import sql from "mssql";
 import { getDbConnection } from "@/lib/db";
-import { requireModulePermission } from "@/lib/auth";
+import { requireAuth, requireModulePermission } from "@/lib/auth";
+import {
+  isTienThanhOtoScopedRole,
+  TIEN_THANH_CENTER_NAME,
+} from "@/lib/permissions";
 import { parseDateParts, toDmyDash, toDmySlash } from "@/lib/date-utils";
 import {
   buildDecisionNumberString,
@@ -356,16 +360,27 @@ async function loadCourseDecisionSnapshot(
   };
 }
 
+async function authorizeCourseDecisionRequest() {
+  const session = await requireAuth();
+  if (isTienThanhOtoScopedRole(session.role)) {
+    return { user: session, isTienThanhOtoOnly: true };
+  }
+  const user = await requireModulePermission([
+    "dao_tao_khoa",
+    "dao_tao",
+    "so_sach",
+    "tuyen_sinh",
+  ]);
+  return { user, isTienThanhOtoOnly: false };
+}
+
 export async function GET(req: NextRequest) {
   let actorName = "";
+  let isTienThanhOtoOnly = false;
   try {
-    const user = await requireModulePermission([
-      "dao_tao_khoa",
-      "dao_tao",
-      "so_sach",
-      "tuyen_sinh",
-    ]);
-    actorName = user?.fullName || "";
+    const auth = await authorizeCourseDecisionRequest();
+    actorName = auth.user?.fullName || "";
+    isTienThanhOtoOnly = auth.isTienThanhOtoOnly;
   } catch (err: any) {
     return NextResponse.json(
       {
@@ -392,6 +407,19 @@ export async function GET(req: NextRequest) {
         { status: 404 }
       );
     }
+    if (
+      isTienThanhOtoOnly &&
+      (snap.isMoto || snap.payload.trungTam !== TIEN_THANH_CENTER_NAME)
+    ) {
+      return NextResponse.json(
+        {
+          status: "error",
+          message:
+            "Tài khoản này chỉ được phép xuất Quyết định mở khóa Ô tô của Trung tâm Tiến Thành.",
+        },
+        { status: 403 }
+      );
+    }
 
     return NextResponse.json({ status: "success", ...snap });
   } catch (err: any) {
@@ -407,14 +435,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   let actorName = "";
+  let isTienThanhOtoOnly = false;
   try {
-    const user = await requireModulePermission([
-      "dao_tao_khoa",
-      "dao_tao",
-      "so_sach",
-      "tuyen_sinh",
-    ]);
-    actorName = user?.fullName || "";
+    const auth = await authorizeCourseDecisionRequest();
+    actorName = auth.user?.fullName || "";
+    isTienThanhOtoOnly = auth.isTienThanhOtoOnly;
   } catch (err: any) {
     return NextResponse.json(
       {
@@ -442,6 +467,19 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       );
     }
+    if (
+      isTienThanhOtoOnly &&
+      (snap.isMoto || snap.payload.trungTam !== TIEN_THANH_CENTER_NAME)
+    ) {
+      return NextResponse.json(
+        {
+          status: "error",
+          message:
+            "Tài khoản này chỉ được phép xuất Quyết định mở khóa Ô tô của Trung tâm Tiến Thành.",
+        },
+        { status: 403 }
+      );
+    }
 
     const custom = (body?.payload || {}) as Partial<CourseDecisionPayload>;
     const mergedAllocations: CourseDecisionAllocationRow[] =
@@ -466,8 +504,9 @@ export async function POST(req: NextRequest) {
       String(custom.soThuTuQd ?? snap.payload.soThuTuQd).trim() || ".....";
     const namKeHoach =
       String(custom.namKeHoach ?? snap.payload.namKeHoach).trim() || "2026";
-    const trungTam =
-      String(custom.trungTam ?? snap.payload.trungTam).trim() || "Đại Phát";
+    const trungTam = isTienThanhOtoOnly
+      ? TIEN_THANH_CENTER_NAME
+      : String(custom.trungTam ?? snap.payload.trungTam).trim() || "Đại Phát";
 
     const finalPayload: CourseDecisionPayload = {
       ...snap.payload,

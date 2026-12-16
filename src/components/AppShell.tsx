@@ -13,6 +13,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { SessionPayload } from "@/lib/auth";
 import {
   canReceiveZaloAlerts,
+  isTienThanhOtoScopedRole,
   setClientRbacMatrix,
   type RbacMatrixMap,
 } from "@/lib/permissions";
@@ -98,7 +99,9 @@ export default function AppShell({
           notifFlags?.zalo
       ));
 
-  const center = searchParams?.get("center") || "Đại Phát";
+  const center = isTienThanhOtoScopedRole(user?.role)
+    ? "Tiến Thành"
+    : searchParams?.get("center") || "Đại Phát";
   const deptParam = searchParams?.get("dept") || "";
   let sectionGroup = "";
   let pageTitle = "Hệ thống Quản lý";
@@ -325,6 +328,9 @@ export default function AppShell({
   } else if (pathname?.startsWith("/zalo-oa/journey")) {
     sectionGroup = "Tư vấn & CSKH (Zalo OA)";
     pageTitle = "Lộ trình ZNS 6 Giai đoạn";
+  } else if (pathname?.startsWith("/zalo-oa/groups")) {
+    sectionGroup = "Tư vấn & CSKH (Zalo OA)";
+    pageTitle = "Nhóm Zalo khóa học";
   } else if (pathname?.startsWith("/zalo-oa/campaigns")) {
     sectionGroup = "Tư vấn & CSKH (Zalo OA)";
     pageTitle = "Chiến dịch đơn lẻ (ZNS)";
@@ -406,7 +412,7 @@ export default function AppShell({
 
         {sidebarOverride === true && (
           <div
-            className="fixed inset-0 bg-slate-950/45 backdrop-blur-[1px] z-40 lg:hidden transition-opacity"
+            className="fixed inset-0 bg-slate-950/45 backdrop-blur-[1px] z-[48] lg:hidden transition-opacity"
             onClick={() => setSidebarOverride(false)}
           />
         )}
@@ -424,7 +430,7 @@ export default function AppShell({
         </div>
 
         <main className="flex-1 flex flex-col h-dvh min-w-0 bg-[#f8fafc]">
-          <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 h-14 flex items-center px-3 sm:px-5 lg:px-6 shrink-0 gap-2.5 z-30">
+          <header className="relative bg-white/90 backdrop-blur-md border-b border-slate-200/80 h-14 flex items-center px-3 sm:px-5 lg:px-6 shrink-0 gap-2.5 z-[45]">
             <button
               onClick={toggleSidebar}
               className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-500 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 shrink-0 cursor-pointer"

@@ -15,6 +15,7 @@ import {
   Loader2,
   Eye,
 } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import MotoLessonPlanPreviewModal, {
   type MotoPreviewTabMode,
 } from "@/components/lesson-plans/MotoLessonPlanPreviewModal";
@@ -390,68 +391,63 @@ export default function MotoLessonPlansClient({
               ))}
             </select>
 
-            {savedZipUrl && (
-              <a
-                href={savedZipUrl}
-                download
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100 whitespace-nowrap shrink-0"
-                title="Tải lại bản ZIP đã lưu trên NAS"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                Đã lưu NAS (.ZIP)
-              </a>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setPreviewModal({ open: true, mode: "GA_DOCX" })}
-              className="h-8 px-3 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <Eye className="w-3.5 h-3.5 shrink-0" />
-              Nhập liệu &amp; Xem Preview
+              Xem &amp; Xuất hồ sơ
             </button>
 
-            <button
-              type="button"
-              disabled={!selectedCourse || exportingWord}
-              onClick={() => setPreviewModal({ open: true, mode: "GA_DOCX" })}
-              className="h-8 px-3 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 text-slate-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              Giáo án Word
-            </button>
-
-            <button
-              type="button"
-              disabled={!selectedCourse || exportingBia}
-              onClick={() => setPreviewModal({ open: true, mode: "BIA_DOCX" })}
-              className="h-8 px-3 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-40 text-slate-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              Bìa Word
-            </button>
-
-            <button
-              type="button"
-              disabled={!selectedCourse || exportingExcel}
-              onClick={() => setPreviewModal({ open: true, mode: "SLL_XLSX" })}
-              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              Sổ lên lớp
-            </button>
-
-            <button
-              type="button"
-              disabled={!selectedCourse || exportingZip}
-              onClick={handleExportZip}
-              className="h-8 px-3.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Archive className="w-3.5 h-3.5 shrink-0" />
-              {exportingZip ? "Đang nén..." : "Trọn bộ ZIP"}
-            </button>
+            <ActionMenu
+              label="Xuất file"
+              items={[
+                {
+                  key: "ga-word",
+                  label: "Giáo án Word (.docx)",
+                  icon: <FileText className="w-3.5 h-3.5 text-indigo-600" />,
+                  disabled: !selectedCourse || exportingWord,
+                  onClick: () => setPreviewModal({ open: true, mode: "GA_DOCX" }),
+                },
+                {
+                  key: "bia-word",
+                  label: "Bìa giáo án Word (.docx)",
+                  icon: <FileText className="w-3.5 h-3.5 text-indigo-600" />,
+                  disabled: !selectedCourse || exportingBia,
+                  onClick: () => setPreviewModal({ open: true, mode: "BIA_DOCX" }),
+                },
+                {
+                  key: "sll-excel",
+                  label: "Sổ lên lớp Excel (.xlsx)",
+                  icon: <Download className="w-3.5 h-3.5 text-emerald-600" />,
+                  tone: "success",
+                  disabled: !selectedCourse || exportingExcel,
+                  onClick: () => setPreviewModal({ open: true, mode: "SLL_XLSX" }),
+                },
+                {
+                  key: "zip-all",
+                  label: exportingZip ? "Đang nén trọn bộ..." : "Tải trọn bộ (.ZIP)",
+                  icon: <Archive className="w-3.5 h-3.5 text-slate-700" />,
+                  disabled: !selectedCourse || exportingZip,
+                  onClick: handleExportZip,
+                  dividerBefore: true,
+                },
+                {
+                  key: "nas-zip",
+                  label: "Tải bản đã lưu trên NAS (.ZIP)",
+                  icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />,
+                  tone: "success",
+                  hidden: !savedZipUrl,
+                  href: savedZipUrl || undefined,
+                  download: true,
+                  dividerBefore: true,
+                },
+              ]}
+            />
           </div>
         </div>
 

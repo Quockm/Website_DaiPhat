@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import { getSession } from "@/lib/auth";
-import { ROLE_META } from "@/lib/permissions";
+import {
+  getDefaultHomePathForRole,
+  isTienThanhOtoScopedRole,
+  ROLE_META,
+} from "@/lib/permissions";
 
 export default async function ForbiddenPage({
   searchParams,
@@ -39,11 +43,13 @@ export default async function ForbiddenPage({
 
         <div className="pt-2 flex items-center justify-center gap-2.5">
           <Link
-            href="/"
+            href={getDefaultHomePathForRole(role)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
-            Về trang Tổng quan
+            {isTienThanhOtoScopedRole(role)
+              ? "Về Tuyển sinh Ô tô Tiến Thành"
+              : "Về trang Tổng quan"}
           </Link>
         </div>
       </div>

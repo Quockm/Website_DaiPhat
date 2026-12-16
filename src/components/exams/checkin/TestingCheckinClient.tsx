@@ -55,6 +55,7 @@ import {
   type LiveCheckinSnapshotDto,
   type LiveCheckinStudentDto,
 } from "@/lib/testing-checkin-types";
+import { ActionMenu } from "@/components/ui/action-menu";
 
 type ColumnTab = "pending" | "done" | "error";
 
@@ -2259,24 +2260,6 @@ export function TestingCheckinClient({
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setGvModalOpen(true)}
-              className="h-10 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Users className="w-4 h-4 text-indigo-600" />
-              <span>Thống kê GV</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAbsentModalOpen(true)}
-              className="h-10 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
-            >
-              <UserX className="w-4 h-4" />
-              <span>DS Vắng</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setDrawerOpen(true)}
               className="h-10 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
@@ -2297,47 +2280,72 @@ export function TestingCheckinClient({
               <span>Trạm Quét Cổng</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={() => setDemo1ModalOpen(true)}
-              className="h-10 w-10 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center cursor-pointer"
-              title="Tiện ích nhập bổ sung dữ liệu cũ từ Sheet DEMO1 (nếu cần)"
-            >
-              <CloudUpload className="w-4 h-4 text-slate-500" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void fetchLiveSnapshot(true)}
-              disabled={isRefreshing}
-              className="h-10 w-10 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 inline-flex items-center justify-center cursor-pointer"
-              title="Làm mới dữ liệu trực tiếp từ SQL Server"
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`}
-              />
-            </button>
+            <ActionMenu
+              label="Tiện ích"
+              size="md"
+              className="h-10"
+              items={[
+                {
+                  key: "gv-stats",
+                  label: "Thống kê theo Giáo viên",
+                  icon: <Users className="w-3.5 h-3.5 text-indigo-600" />,
+                  tone: "primary",
+                  onClick: () => setGvModalOpen(true),
+                },
+                {
+                  key: "absent-list",
+                  label: "Danh sách Vắng mặt",
+                  icon: <UserX className="w-3.5 h-3.5 text-rose-600" />,
+                  tone: "danger",
+                  onClick: () => setAbsentModalOpen(true),
+                },
+                {
+                  key: "one-tap",
+                  label: oneTapCardApprove
+                    ? "Tắt duyệt nhanh 1 chạm"
+                    : "Bật duyệt nhanh 1 chạm",
+                  description: oneTapCardApprove
+                    ? "Đang bật chạm thẻ duyệt ngay"
+                    : "Đang tắt chế độ chạm 1 chạm",
+                  icon: <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />,
+                  tone: oneTapCardApprove ? "success" : "default",
+                  dividerBefore: true,
+                  onClick: () => setOneTapCardApprove((v) => !v),
+                },
+                {
+                  key: "demo1-import",
+                  label: "Nhập Sheet DEMO1 cũ",
+                  icon: <CloudUpload className="w-3.5 h-3.5 text-slate-600" />,
+                  onClick: () => setDemo1ModalOpen(true),
+                },
+                {
+                  key: "refresh-sql",
+                  label: isRefreshing ? "Đang tải..." : "Làm mới dữ liệu SQL",
+                  icon: <RefreshCw className="w-3.5 h-3.5 text-slate-600" />,
+                  disabled: isRefreshing,
+                  onClick: () => void fetchLiveSnapshot(true),
+                },
+              ]}
+            />
 
             <button
               type="button"
               onClick={toggleTabletFullscreen}
-              className={`h-10 px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+              className={`h-10 w-10 rounded-lg border inline-flex items-center justify-center cursor-pointer ${
                 isFullscreenUrl
                   ? "bg-slate-900 text-white border-slate-900"
                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
-              title="Chế độ Toàn màn hình cho Máy tính bảng"
+              title={
+                isFullscreenUrl
+                  ? "Thu nhỏ màn hình"
+                  : "Chế độ Toàn màn hình cho Máy tính bảng"
+              }
             >
               {isFullscreenUrl ? (
-                <>
-                  <Minimize2 className="w-4 h-4" />
-                  <span>Thu nhỏ</span>
-                </>
+                <Minimize2 className="w-4 h-4" />
               ) : (
-                <>
-                  <Maximize2 className="w-4 h-4" />
-                  <span className="hidden sm:inline">Tablet</span>
-                </>
+                <Maximize2 className="w-4 h-4" />
               )}
             </button>
           </div>

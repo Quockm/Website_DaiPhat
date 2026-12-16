@@ -35,6 +35,7 @@ import {
   type TheoryMaxScoreConfig,
 } from "@/lib/graduation-minutes-config";
 import { DateInput } from "@/components/ui/date-input";
+import { ActionMenu } from "@/components/ui/action-menu";
 
 type QueueFilter = "WAITING_QUEUE" | "SCHEDULED" | "ALL_ELIGIBLE";
 type PhotoFilter = "ALL" | "HAS_PHOTO" | "NO_PHOTO";
@@ -86,6 +87,7 @@ export function GraduationMinutesClient({
   const [savedTheoryMaxScores, setSavedTheoryMaxScores] =
     useState<TheoryMaxScoreConfig>(initialTheoryMaxScores);
   const [savingTheoryConfig, setSavingTheoryConfig] = useState(false);
+  const [showScoreConfig, setShowScoreConfig] = useState(false);
 
   const isTheoryConfigDirty = useMemo(
     () =>
@@ -558,7 +560,7 @@ export function GraduationMinutesClient({
                 type="button"
                 onClick={handleScanNasPortraits}
                 disabled={scanningNas}
-                className="h-9 px-3 rounded-lg bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                className="h-9 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-2xs"
                 title="Quét ảnh .jp2 / .jpg của học viên từ thư mục ANH_CM trên ổ NAS"
               >
                 {scanningNas ? (
@@ -567,36 +569,41 @@ export function GraduationMinutesClient({
                   <FolderSync className="w-3.5 h-3.5" />
                 )}
                 <span>
-                  {scanningNas ? "Đang quét ảnh NAS..." : "Quét ảnh 3x4 từ NAS"}
+                  {scanningNas ? "Đang quét ảnh NAS..." : "Quét ảnh 3x4 NAS"}
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => batchPhotoInputRef.current?.click()}
-                disabled={batchUploading}
-                className="h-9 px-3 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                title="Chọn nhiều ảnh đặt tên theo số CCCD, Mã ĐK FPT hoặc Họ tên để ghép hàng loạt"
-              >
-                {batchUploading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <ImagePlus className="w-3.5 h-3.5 text-indigo-600" />
-                )}
-                <span>Tải nhiều ảnh 3x4</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={reloadCandidates}
-                disabled={loading}
-                className="h-9 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-                />
-                <span>Làm mới</span>
-              </button>
+              <ActionMenu
+                label="Tiện ích"
+                size="md"
+                items={[
+                  {
+                    key: "upload-batch-photos",
+                    label: batchUploading ? "Đang tải ảnh..." : "Tải nhiều ảnh 3x4 lên",
+                    icon: <ImagePlus className="w-3.5 h-3.5 text-indigo-600" />,
+                    tone: "primary",
+                    disabled: batchUploading,
+                    onClick: () => batchPhotoInputRef.current?.click(),
+                  },
+                  {
+                    key: "toggle-score-config",
+                    label: showScoreConfig
+                      ? "Ẩn cấu hình điểm tối đa LT"
+                      : "Cấu hình điểm tối đa LT",
+                    icon: <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />,
+                    tone: "warning",
+                    onClick: () => setShowScoreConfig((v) => !v),
+                  },
+                  {
+                    key: "refresh",
+                    label: loading ? "Đang tải..." : "Làm mới dữ liệu",
+                    icon: <RefreshCw className="w-3.5 h-3.5 text-slate-600" />,
+                    disabled: loading,
+                    dividerBefore: true,
+                    onClick: reloadCandidates,
+                  },
+                ]}
+              />
             </div>
           </div>
 
@@ -725,7 +732,8 @@ export function GraduationMinutesClient({
             </div>
           </div>
 
-          {/* CẤU HÌNH ĐIỂM TỐI ĐA PHẦN THI LÝ THUYẾT THEO TỪNG HẠNG */}
+          {/* CẤU HÌNH ĐIỂM TỐI ĐA PHẦN THI LÝ THUYẾT THEO TỪNG HẠNG (ẩn mặc định, mở từ Tiện ích) */}
+          {showScoreConfig && (
           <div className="px-3 py-2.5 rounded-xl bg-amber-50/60 border border-amber-200/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5 font-extrabold text-amber-950">
@@ -803,6 +811,7 @@ export function GraduationMinutesClient({
               </button>
             </div>
           </div>
+          )}
 
           {/* THANH CẤU HÌNH MẪU BIÊN BẢN & NÚT XUẤT HÀNG LOẠT */}
           <div className="p-3 rounded-xl bg-white border border-indigo-200/80 shadow-2xs flex flex-wrap items-center justify-between gap-3">
@@ -899,7 +908,7 @@ export function GraduationMinutesClient({
                     <Printer className="w-3.5 h-3.5" />
                   )}
                   <span>
-                    Xuất 1 File Word Gộp In ({orderedSelectedCccds.length} HV)
+                    Xuất Word gộp ({orderedSelectedCccds.length} HV)
                   </span>
                 </button>
               )}
@@ -924,7 +933,7 @@ export function GraduationMinutesClient({
                   <FileArchive className="w-3.5 h-3.5" />
                 )}
                 <span>
-                  Tải Gói .ZIP Từng Học Viên ({orderedSelectedCccds.length} HV)
+                  Tải ZIP từng HV ({orderedSelectedCccds.length} HV)
                 </span>
               </button>
             </div>

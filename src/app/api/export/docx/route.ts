@@ -1,10 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
+import { isTienThanhOtoScopedRole } from "@/lib/permissions";
+import { assertTienThanhOtoCourseOwnership } from "@/lib/rbac-server";
 import { buildOtoDocxBuffer } from "@/lib/exportOto";
 import { recordPrintLog } from "@/actions/records";
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await requireAuth();
     const data = await req.json();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      const mk = String(data?.ma_khoa || "").trim();
+      if (mk && mk !== "KHOA_MOI" && mk !== "KHOA_OTO") {
+        await assertTienThanhOtoCourseOwnership(mk);
+      }
+    }
     const buf = buildOtoDocxBuffer(data);
 
     if (data.ma_khoa) {

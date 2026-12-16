@@ -130,6 +130,13 @@ function renderCategoryIcon(
       </div>
     );
   }
+  if (category === "pending_review" && severity === "warning") {
+    return (
+      <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+        <AlertTriangle className="w-4 h-4" />
+      </div>
+    );
+  }
   if (category === "new_exam_date" || category === "new_car_check") {
     return (
       <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
@@ -276,10 +283,10 @@ export default function SystemNotificationBell({
         lastEventIdRef.current = latestId;
         if (newest) {
           toast({
-            type: "info",
+            type: newest.severity === "warning" ? "warning" : "info",
             title: newest.title,
             description: newest.message,
-            durationMs: 6000,
+            durationMs: newest.severity === "warning" ? 8000 : 6000,
           });
         }
       }
@@ -301,6 +308,19 @@ export default function SystemNotificationBell({
       window.removeEventListener("rbac-matrix-updated", onChanged);
     };
   }, [enabled, fetchNotifications]);
+
+  useEffect(() => {
+    const onOtherPopover = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail && detail !== "system") {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("dp-header-popover-open", onOtherPopover);
+    return () => {
+      window.removeEventListener("dp-header-popover-open", onOtherPopover);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -510,12 +530,18 @@ export default function SystemNotificationBell({
   })();
 
   return (
-    <div ref={dropdownRef} className="relative">
+    <div ref={dropdownRef} className="relative shrink-0">
       <button
         type="button"
         onClick={() => {
-          setOpen((v) => !v);
-          if (!open) fetchNotifications();
+          const nextOpen = !open;
+          setOpen(nextOpen);
+          if (nextOpen) {
+            window.dispatchEvent(
+              new CustomEvent("dp-header-popover-open", { detail: "system" })
+            );
+            fetchNotifications();
+          }
         }}
         className={`relative inline-flex items-center justify-center h-8 rounded-lg border text-xs font-semibold transition-all cursor-pointer gap-1.5 ${
           badgeCount > 0
@@ -548,7 +574,7 @@ export default function SystemNotificationBell({
                 : ""
             }`}
           >
-            <span className="hidden md:inline font-semibold mr-1">Quá hạn</span>
+            <span className="hidden lg:inline font-semibold mr-1">Quá hạn</span>
             <span>{expiredCount > 99 ? "99+" : expiredCount}</span>
           </span>
         )}
@@ -561,7 +587,7 @@ export default function SystemNotificationBell({
                 : ""
             }`}
           >
-            <span className="hidden md:inline font-semibold mr-1">Sắp hết hạn</span>
+            <span className="hidden lg:inline font-semibold mr-1">Sắp hết hạn</span>
             <span>{expiringSoonCount > 99 ? "99+" : expiringSoonCount}</span>
           </span>
         )}
@@ -577,7 +603,7 @@ export default function SystemNotificationBell({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-[calc(100vw-1.5rem)] sm:w-[460px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] z-50 overflow-hidden">
+        <div className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[460px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] z-50 overflow-hidden">
           {/* Header */}
           <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0 flex-wrap">

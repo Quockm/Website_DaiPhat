@@ -13,6 +13,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { updateStudentField } from "@/actions/students";
 import { getTeachers } from "@/actions/teachers";
 import {
@@ -30,6 +31,7 @@ import OtoLessonPlanPreviewModal, {
 type Props = {
   courses: { MaKhoa: string; Hang: string }[];
   initialCourse?: string;
+  isTienThanhOtoOnly?: boolean;
 };
 
 type DatSessionItem = {
@@ -69,6 +71,7 @@ function stripAccents(s: string) {
 export default function LessonPlansClient({
   courses,
   initialCourse = "",
+  isTienThanhOtoOnly = false,
 }: Props) {
   const bulkInputRef = useRef<HTMLInputElement>(null);
   const coursesRef = useRef(courses);
@@ -131,7 +134,7 @@ export default function LessonPlansClient({
   }>({ open: false, mode: "DOCX" });
 
   useEffect(() => {
-    getTeachers(1, 1000, "", "all")
+    getTeachers(1, 1000, "", "all", "", isTienThanhOtoOnly ? "Tiến Thành" : "Đại Phát")
       .then((res) => {
         if (res?.data) {
           const names = Array.from(
@@ -141,7 +144,7 @@ export default function LessonPlansClient({
         }
       })
       .catch(() => { });
-  }, []);
+  }, [isTienThanhOtoOnly]);
 
   const otoCourses = useMemo(() => {
     const q = courseSearch.trim().toLowerCase();
@@ -855,6 +858,11 @@ export default function LessonPlansClient({
       <div className="bg-white rounded-xl shadow-2xs border border-slate-200/85 overflow-hidden">
         <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {isTienThanhOtoOnly && (
+              <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 text-xs font-bold whitespace-nowrap">
+                Trung tâm Tiến Thành (Ô tô)
+              </span>
+            )}
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -890,69 +898,70 @@ export default function LessonPlansClient({
               ))}
             </select>
 
-            {savedZipUrl && (
-              <a
-                href={savedZipUrl}
-                download
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100 whitespace-nowrap shrink-0"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                Đã lưu NAS (.ZIP)
-              </a>
+            {selectedCourse && (
+              <span className="hidden sm:inline text-xs text-slate-400">
+                Chọn mẫu biểu &amp; xem trước khi tải file
+              </span>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {selectedCourse && (
-              <button
-                type="button"
-                onClick={handleSaveStages}
-                disabled={savingStages}
-                className="h-8 px-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Save className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                {savingStages ? "Đang lưu..." : "Lưu 3 chặng"}
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => setPreviewModal({ open: true, mode: "DOCX" })}
-              className="h-8 px-3 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <Eye className="w-3.5 h-3.5 shrink-0" />
-              Nhập liệu &amp; Xem Preview
+              Xem &amp; Xuất hồ sơ
             </button>
 
-            <button
-              type="button"
-              disabled={!selectedCourse || exportingWord}
-              onClick={() => setPreviewModal({ open: true, mode: "DOCX" })}
-              className="h-8 px-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <FileText className="w-3.5 h-3.5 shrink-0" />
-              Giáo án Word
-            </button>
-
-            <button
-              type="button"
-              disabled={!selectedCourse || exportingExcel}
-              onClick={() => setPreviewModal({ open: true, mode: "XLSX" })}
-              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Printer className="w-3.5 h-3.5 shrink-0" />
-              Sổ theo dõi
-            </button>
-
-            <button
-              type="button"
-              disabled={!selectedCourse || exportingZip}
-              onClick={handleExportZip}
-              className="h-8 px-3.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Archive className="w-3.5 h-3.5 shrink-0" />
-              {exportingZip ? "Đang nén..." : "Trọn bộ ZIP"}
-            </button>
+            <ActionMenu
+              label="Xuất & Lưu"
+              items={[
+                {
+                  key: "save-stages",
+                  label: savingStages ? "Đang lưu 3 chặng..." : "Lưu 3 chặng",
+                  icon: <Save className="w-3.5 h-3.5 text-indigo-600" />,
+                  tone: "primary",
+                  hidden: !selectedCourse,
+                  disabled: savingStages,
+                  onClick: handleSaveStages,
+                },
+                {
+                  key: "word-doc",
+                  label: "Giáo án Word (.docx)",
+                  icon: <FileText className="w-3.5 h-3.5 text-indigo-600" />,
+                  disabled: !selectedCourse || exportingWord,
+                  dividerBefore: Boolean(selectedCourse),
+                  onClick: () => setPreviewModal({ open: true, mode: "DOCX" }),
+                },
+                {
+                  key: "excel-doc",
+                  label: "Sổ theo dõi Excel (.xlsx)",
+                  icon: <Printer className="w-3.5 h-3.5 text-emerald-600" />,
+                  tone: "success",
+                  disabled: !selectedCourse || exportingExcel,
+                  onClick: () => setPreviewModal({ open: true, mode: "XLSX" }),
+                },
+                {
+                  key: "zip-all",
+                  label: exportingZip ? "Đang nén trọn bộ..." : "Tải trọn bộ (.ZIP)",
+                  icon: <Archive className="w-3.5 h-3.5 text-slate-700" />,
+                  disabled: !selectedCourse || exportingZip,
+                  onClick: handleExportZip,
+                },
+                {
+                  key: "nas-zip",
+                  label: "Tải bản đã lưu trên NAS (.ZIP)",
+                  icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />,
+                  tone: "success",
+                  hidden: !savedZipUrl,
+                  href: savedZipUrl || undefined,
+                  download: true,
+                  dividerBefore: true,
+                },
+              ]}
+            />
           </div>
         </div>
 

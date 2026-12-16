@@ -59,6 +59,7 @@ export function getDefaultUserNotificationFlags(
       return { car: false, teacher: false, courseExam: true, zalo: false };
     case "Tư vấn":
       return { car: false, teacher: false, courseExam: false, zalo: true };
+    case "Tiến Thành (Ô tô)":
     case "Lưu trữ":
     default:
       return { car: false, teacher: false, courseExam: false, zalo: false };

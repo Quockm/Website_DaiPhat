@@ -859,7 +859,7 @@ export function YardPracticeTab() {
                   Không có xe nào khớp với bộ lọc hiện tại.
                 </div>
               ) : (
-                <div className="max-h-[75dvh] overflow-auto">
+                <div className="isolate max-h-[75dvh] overflow-auto">
                   <table className="w-full border-collapse text-xs min-w-[920px]">
                     <thead className="sticky top-0 z-30 bg-white shadow-[0_1px_0_0_#cbd5e1]">
                       <tr className="border-b border-slate-200">

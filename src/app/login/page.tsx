@@ -121,7 +121,7 @@ export default function LoginPage() {
           });
           const claimJson = await claimRes.json();
           if (claimJson?.success) {
-            router.push("/");
+            router.push(claimJson.redirectTo || "/");
             router.refresh();
             return;
           }
@@ -150,7 +150,7 @@ export default function LoginPage() {
     const res: any = await loginAction(formData);
 
     if (res.success) {
-      router.push("/");
+      router.push(res.redirectTo || "/");
       router.refresh();
       return;
     }
@@ -190,7 +190,7 @@ export default function LoginPage() {
       const json = await res.json();
 
       if (json.success) {
-        router.push("/");
+        router.push(json.redirectTo || "/");
         router.refresh();
         return;
       }

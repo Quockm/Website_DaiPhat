@@ -3,6 +3,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalizeRole } from "@/lib/permissions";
 import type { SessionPayload } from "@/lib/auth";
 
+function shouldUseSecureCookieEdge(request: NextRequest): boolean {
+  const explicit = process.env.COOKIE_SECURE?.trim().toLowerCase();
+  if (explicit === "true" || explicit === "1") return true;
+  if (explicit === "false" || explicit === "0") return false;
+  if (process.env.NODE_ENV !== "production") return false;
+  const proto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (proto === "https") return true;
+  if (proto === "http") return false;
+  return request.nextUrl.protocol === "https:";
+}
 function getJwtKey(): Uint8Array {
   const envSecret = process.env.JWT_SECRET?.trim();
   if (!envSecret) {
@@ -84,7 +98,7 @@ export async function updateSessionEdge(
     value: await encryptEdge(cleanPayload),
     httpOnly: true,
     expires,
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookieEdge(request),
     sameSite: "lax",
     path: "/",
   });

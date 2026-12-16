@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Loader2,
   Plus,
@@ -10,7 +11,12 @@ import {
   X,
   KeyRound,
   ShieldCheck,
+  Bell,
+  ChevronDown,
+  Lock,
+  Unlock,
 } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import {
   getUsers,
   createUser,
@@ -31,6 +37,7 @@ const BO_PHAN_OPTIONS = [
   "Ban Giám đốc",
   "Phòng Đào tạo",
   "Phòng Đào tạo - Tuyển sinh",
+  "Tuyển sinh & Đào tạo Tiến Thành",
   "Bộ phận Khảo thí",
   "Tuyển sinh Văn phòng",
   "Tuyển sinh Sân",
@@ -280,71 +287,10 @@ export default function UsersTab() {
                           </select>
                         </td>
                         <td className="px-4 py-3.5">
-                          {(() => {
-                            const nf: UserNotificationFlags =
-                              u.notifFlags ||
-                              getDefaultUserNotificationFlags(
-                                u.Role,
-                                u.Username,
-                                u.FullName
-                              );
-                            const chips: Array<{
-                              key: keyof UserNotificationFlags;
-                              label: string;
-                              activeClass: string;
-                            }> = [
-                              {
-                                key: "car",
-                                label: "Xe",
-                                activeClass:
-                                  "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100",
-                              },
-                              {
-                                key: "teacher",
-                                label: "GV",
-                                activeClass:
-                                  "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100",
-                              },
-                              {
-                                key: "courseExam",
-                                label: "Khóa/Thi",
-                                activeClass:
-                                  "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",
-                              },
-                              {
-                                key: "zalo",
-                                label: "Zalo",
-                                activeClass:
-                                  "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100",
-                              },
-                            ];
-                            return (
-                              <div className="flex items-center gap-1">
-                                {chips.map((c) => {
-                                  const on = nf[c.key];
-                                  return (
-                                    <button
-                                      key={c.key}
-                                      type="button"
-                                      onClick={() => handleToggleUserNotif(u, c.key)}
-                                      title={`${
-                                        on ? "Đang bật" : "Đang tắt"
-                                      } thông báo ${c.label} cho ${
-                                        u.FullName
-                                      } (bấm để đổi)`}
-                                      className={`px-2 py-0.5 rounded-md border text-[11px] font-bold transition-colors cursor-pointer ${
-                                        on
-                                          ? c.activeClass
-                                          : "bg-slate-100/80 text-slate-400 border-slate-200/80 line-through hover:text-slate-600"
-                                      }`}
-                                    >
-                                      {c.label}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            );
-                          })()}
+                          <UserNotifCell
+                            user={u}
+                            onToggle={(key) => handleToggleUserNotif(u, key)}
+                          />
                         </td>
                         <td className="px-4 py-3.5">
                           {u.IsActive ? (
@@ -358,32 +304,36 @@ export default function UsersTab() {
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResetTarget(u);
-                                setNewPassword("");
-                                setResetError("");
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg font-semibold text-xs bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                              title="Đặt lại mật khẩu"
-                            >
-                              <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                              Đổi MK
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleToggle(u.ID, u.IsActive)}
-                              className={`px-2.5 py-1.5 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
-                                u.IsActive
-                                  ? "bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100"
-                                  : "bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100"
-                              }`}
-                            >
-                              {u.IsActive ? "Khóa" : "Mở khóa"}
-                            </button>
-                          </div>
+                          <ActionMenu
+                            iconOnly
+                            variant="ghost"
+                            label="Thao tác tài khoản"
+                            items={[
+                              {
+                                key: "reset-pass",
+                                label: "Đổi mật khẩu",
+                                icon: <KeyRound className="w-3.5 h-3.5 text-indigo-600" />,
+                                tone: "primary",
+                                onClick: () => {
+                                  setResetTarget(u);
+                                  setNewPassword("");
+                                  setResetError("");
+                                },
+                              },
+                              {
+                                key: "toggle-active",
+                                label: u.IsActive ? "Khóa tài khoản" : "Mở khóa tài khoản",
+                                icon: u.IsActive ? (
+                                  <Lock className="w-3.5 h-3.5 text-rose-600" />
+                                ) : (
+                                  <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                                ),
+                                tone: u.IsActive ? "danger" : "success",
+                                dividerBefore: true,
+                                onClick: () => handleToggle(u.ID, u.IsActive),
+                              },
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -577,5 +527,113 @@ export default function UsersTab() {
         </div>
       )}
     </div>
+  );
+}
+
+function UserNotifCell({
+  user,
+  onToggle,
+}: {
+  user: any;
+  onToggle: (key: keyof UserNotificationFlags) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [coords, setCoords] = useState({ top: 0, left: 0 });
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+
+  const nf: UserNotificationFlags =
+    user.notifFlags ||
+    getDefaultUserNotificationFlags(user.Role, user.Username, user.FullName);
+
+  const items: Array<{ key: keyof UserNotificationFlags; label: string }> = [
+    { key: "car", label: "Cảnh báo hạn Xe" },
+    { key: "teacher", label: "Cảnh báo hạn Giáo viên" },
+    { key: "courseExam", label: "Khóa học & Lịch thi" },
+    { key: "zalo", label: "Tin nhắn Zalo OA" },
+  ];
+
+  const activeCount = items.filter((i) => nf[i.key]).length;
+
+  useEffect(() => {
+    if (!open) return;
+    const rect = btnRef.current?.getBoundingClientRect();
+    if (rect) {
+      const w = 220;
+      const openUp = window.innerHeight - rect.bottom < 190 && rect.top > 190;
+      setCoords({
+        top: openUp ? rect.top - 178 : rect.bottom + 6,
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - w - 8)),
+      });
+    }
+    const onDown = (e: MouseEvent) => {
+      if (
+        !btnRef.current?.contains(e.target as Node) &&
+        !popRef.current?.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const onClose = () => setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("resize", onClose);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`h-7 px-2.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+          activeCount > 0
+            ? "bg-indigo-50/80 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
+            : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
+        }`}
+        title="Bấm để bật/tắt các nhóm thông báo hiển thị cho tài khoản này"
+      >
+        <Bell className="w-3.5 h-3.5 shrink-0" />
+        <span className="tabular-nums">{activeCount}/4</span>
+        <ChevronDown className="w-3 h-3 opacity-70" />
+      </button>
+
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popRef}
+            style={{ top: coords.top, left: coords.left, width: 220 }}
+            className="fixed z-[70] rounded-xl border border-slate-200 bg-white shadow-xl p-2 space-y-1"
+          >
+            <div className="px-2 py-1 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
+              Thông báo hiển thị
+            </div>
+            {items.map((item) => {
+              const checked = nf[item.key];
+              return (
+                <label
+                  key={item.key}
+                  className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggle(item.key)}
+                    className="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>{item.label}</span>
+                </label>
+              );
+            })}
+          </div>,
+          document.body
+        )}
+    </>
   );
 }

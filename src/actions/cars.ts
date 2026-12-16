@@ -2,9 +2,38 @@
 
 import sql from 'mssql';
 import { getDbConnection } from '@/lib/db';
-import { requireModulePermission } from '@/lib/auth';
+import { requireAuth, requireModulePermission } from '@/lib/auth';
+import {
+  isMotoLicenseHang,
+  isTienThanhOtoScopedRole,
+  TIEN_THANH_CENTER_NAME,
+} from '@/lib/permissions';
 import { revalidatePath } from "next/cache";
 import { toDmyDash } from '@/lib/date-utils';
+
+async function requireCarWriteAccess(): Promise<{ isTienThanhOnly: boolean }> {
+  const session = await requireAuth();
+  if (isTienThanhOtoScopedRole(session.role)) {
+    return { isTienThanhOnly: true };
+  }
+  await requireModulePermission("phuong_tien");
+  return { isTienThanhOnly: false };
+}
+
+async function assertTienThanhCarId(pool: sql.ConnectionPool, carId: number): Promise<void> {
+  const res = await pool
+    .request()
+    .input("Id", sql.Int, carId)
+    .query(`
+      SELECT TOP 1 ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') AS TrungTam
+      FROM dp_system.dbo.App_PhuongTien
+      WHERE Id = @Id
+    `);
+  const row = res.recordset[0];
+  if (!row || row.TrungTam !== TIEN_THANH_CENTER_NAME) {
+    throw new Error("Tài khoản Tiến Thành chỉ được phép thao tác trên phương tiện thuộc Trung tâm Tiến Thành.");
+  }
+}
 
 export type CarData = {
   Id: number;
@@ -101,6 +130,11 @@ const checkDate = (dateStr: string | null) => {
 
 export async function getCars(page = 1, pageSize = 50, search = "", category = "", statusFilter = "", docStatus = "", trungTam = "Đại Phát", mode = "docs") {
   try {
+    const session = await requireAuth();
+    const isTienThanhOnly = isTienThanhOtoScopedRole(session.role);
+    if (isTienThanhOnly) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
     // Fetch all cars for JS filtering (since <200 records, this is extremely fast and much safer for custom date parsing)
@@ -242,6 +276,10 @@ export async function getCars(page = 1, pageSize = 50, search = "", category = "
 // Danh sách rút gọn (biển số + hạng xe) dùng cho các dropdown chọn xe
 export async function getCarsForSelect(trungTam = "Đại Phát") {
   try {
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     request.input('TrungTam', sql.NVarChar, trungTam);
@@ -260,6 +298,13 @@ export async function getCarsForSelect(trungTam = "Đại Phát") {
 
 export async function addCar(data: Partial<CarData>) {
   try {
+    const { isTienThanhOnly } = await requireCarWriteAccess();
+    if (isTienThanhOnly) {
+      data = { ...data, TrungTam: TIEN_THANH_CENTER_NAME };
+      if (isMotoLicenseHang(data.HangDaoTao) || isMotoLicenseHang(data.HangXe)) {
+        return { success: false, error: "Tài khoản Tiến Thành (Ô tô) chỉ quản lý phương tiện hệ Ô tô." };
+      }
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     
@@ -358,7 +403,15 @@ export async function addCar(data: Partial<CarData>) {
 
 export async function updateCar(id: number, data: Partial<CarData>) {
   try {
+    const { isTienThanhOnly } = await requireCarWriteAccess();
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    if (isTienThanhOnly) {
+      await assertTienThanhCarId(pool, id);
+      data = { ...data, TrungTam: TIEN_THANH_CENTER_NAME };
+      if (isMotoLicenseHang(data.HangDaoTao) || isMotoLicenseHang(data.HangXe)) {
+        return { success: false, error: "Tài khoản Tiến Thành (Ô tô) chỉ quản lý phương tiện hệ Ô tô." };
+      }
+    }
     const request = pool.request();
     
     let setClauses: string[] = [];
@@ -433,6 +486,10 @@ export async function updateCar(id: number, data: Partial<CarData>) {
 
 export async function getCarStats(trungTam = "Đại Phát") {
   try {
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
     const [resultCategories, resultDates] = await Promise.all([
@@ -491,8 +548,11 @@ export async function getCarStats(trungTam = "Đại Phát") {
 
 export async function deleteCar(id: number) {
   try {
-    await requireModulePermission("phuong_tien");
+    const { isTienThanhOnly } = await requireCarWriteAccess();
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    if (isTienThanhOnly) {
+      await assertTienThanhCarId(pool, id);
+    }
     const request = pool.request();
     request.input('Id', sql.Int, id);
     await request.query(`DELETE FROM dp_system.dbo.App_PhuongTien WHERE Id = @Id`);
@@ -508,6 +568,7 @@ export async function deleteCar(id: number) {
 
 export async function getDats(page = 1, pageSize = 50, search = "") {
   try {
+    await requireModulePermission("phuong_tien");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
     const countRequest = pool.request();
@@ -549,6 +610,7 @@ export async function getDats(page = 1, pageSize = 50, search = "") {
 
 export async function addDat(data: Partial<DatData>) {
   try {
+    await requireModulePermission("phuong_tien");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     
@@ -572,6 +634,7 @@ export async function addDat(data: Partial<DatData>) {
 
 export async function updateDat(id: number, data: Partial<DatData>) {
   try {
+    await requireModulePermission("phuong_tien");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     
@@ -596,6 +659,7 @@ export async function updateDat(id: number, data: Partial<DatData>) {
 
 export async function deleteDat(id: number) {
   try {
+    await requireModulePermission("phuong_tien");
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     const request = pool.request();
     request.input('Id', sql.Int, id);
@@ -611,7 +675,11 @@ export async function deleteDat(id: number) {
 
 export async function assignCarToTeacher(carId: number, teacherId: number | null, teacherName: string | null) {
   try {
+    const { isTienThanhOnly } = await requireCarWriteAccess();
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+    if (isTienThanhOnly) {
+      await assertTienThanhCarId(pool, carId);
+    }
     const request = pool.request();
     request.input('CarId', sql.Int, carId);
     if (teacherId !== null) {

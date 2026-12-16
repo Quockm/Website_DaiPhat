@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireModulePermission } from "@/lib/auth";
+import { requireAuth, requireModulePermission } from "@/lib/auth";
+import { isTienThanhOtoScopedRole } from "@/lib/permissions";
+import { assertTienThanhOtoCourseOwnership } from "@/lib/rbac-server";
 import { renderContractDocxBuffer } from "@/lib/exportContracts";
 import { buildOtoDocxBuffer, buildOtoXlsxBuffer } from "@/lib/exportOto";
 import {
@@ -15,14 +17,19 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  let isTienThanhOnly = false;
   try {
-    await requireModulePermission([
-      "so_sach",
-      "tuyen_sinh",
-      "dao_tao",
-      "dao_tao_khoa",
-      "hoa_don_dien_tu",
-    ]);
+    const session = await requireAuth();
+    isTienThanhOnly = isTienThanhOtoScopedRole(session.role);
+    if (!isTienThanhOnly) {
+      await requireModulePermission([
+        "so_sach",
+        "tuyen_sinh",
+        "dao_tao",
+        "dao_tao_khoa",
+        "hoa_don_dien_tu",
+      ]);
+    }
   } catch (err: any) {
     return NextResponse.json(
       {
@@ -37,6 +44,22 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const kind = String(body?.kind || "").toUpperCase();
     const payload = body?.payload || {};
+
+    if (isTienThanhOnly) {
+      if (kind !== "OTO_DOCX" && kind !== "OTO_XLSX") {
+        return NextResponse.json(
+          {
+            status: "error",
+            message: "Tài khoản Tiến Thành (Ô tô) chỉ được xem trước Giáo án Ô tô.",
+          },
+          { status: 403 }
+        );
+      }
+      const mk = String(payload?.ma_khoa || "").trim();
+      if (mk && mk !== "KHOA_MOI" && mk !== "KHOA_OTO") {
+        await assertTienThanhOtoCourseOwnership(mk);
+      }
+    }
 
     if (kind === "CONTRACT_DOCX") {
       const buf = renderContractDocxBuffer({

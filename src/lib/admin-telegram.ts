@@ -4,6 +4,7 @@ import {
   getAdminLoginSecuritySettings,
   resetAdminTrustedDevices,
   saveRequestTelegramMessageRef,
+  tryClaimAdminTelegramUpdateId,
   updateAdminTelegramLastUpdateId,
 } from "@/lib/login-device-guard";
 import { invalidateUserSessionCache } from "@/lib/auth";
@@ -116,6 +117,12 @@ export async function sendAdminTelegramLoginOtpRequest(params: {
           text: "✅ Xác nhận & Cấp OTP",
           callback_data: `login_otp_approve:${params.requestId}`,
         },
+        {
+          text: "⚡ Duyệt vào thẳng",
+          callback_data: `login_otp_trust:${params.requestId}`,
+        },
+      ],
+      [
         {
           text: "❌ Từ chối",
           callback_data: `login_otp_reject:${params.requestId}`,
@@ -538,6 +545,7 @@ async function handleTelegramUpdate(
   const data = String(cb.data);
   if (
     !data.startsWith("login_otp_approve:") &&
+    !data.startsWith("login_otp_trust:") &&
     !data.startsWith("login_otp_reject:")
   ) {
     return;
@@ -618,11 +626,69 @@ async function handleTelegramUpdate(
           inline_keyboard: [
             [
               {
-                text: "🔄 Cấp lại mã OTP mới",
-                callback_data: `login_otp_approve:${requestId}`,
+                text: "⚡ Duyệt vào thẳng",
+                callback_data: `login_otp_trust:${requestId}`,
               },
               {
+                text: "🔄 Cấp lại OTP mới",
+                callback_data: `login_otp_approve:${requestId}`,
+              },
+            ],
+            [
+              {
                 text: "🚫 Thu hồi / Hủy",
+                callback_data: `login_otp_reject:${requestId}`,
+              },
+            ],
+          ],
+        },
+      });
+    }
+    return;
+  }
+
+  if (data.startsWith("login_otp_trust:")) {
+    const res = await adminUpdateLoginDeviceDecision({
+      deviceId: requestId,
+      action: "RESTORE_TRUST",
+      actorName: adminActor,
+      note: "Admin duyệt tin cậy thẳng qua Telegram (không cần nhập OTP)",
+    });
+
+    if (!res.success || !res.device) {
+      await telegramApiCall(botToken, "answerCallbackQuery", {
+        callback_query_id: cb.id,
+        text: res.error || "Không thể duyệt thiết bị này.",
+        show_alert: true,
+      });
+      return;
+    }
+
+    await telegramApiCall(botToken, "answerCallbackQuery", {
+      callback_query_id: cb.id,
+      text: "Đã duyệt tin cậy thẳng! Trình duyệt nhân viên sẽ tự đăng nhập.",
+    });
+
+    if (cb.message?.message_id && cb.message?.chat?.id != null) {
+      await telegramApiCall(botToken, "editMessageText", {
+        chat_id: cb.message.chat.id,
+        message_id: cb.message.message_id,
+        parse_mode: "HTML",
+        text: [
+          "⚡ <b>ĐÃ DUYỆT VÀO THẲNG (TIN CẬY VĨNH VIỄN)</b>",
+          "━━━━━━━━━━━━━━━━━━━━",
+          `👤 <b>Nhân sự:</b> ${escapeHtml(res.device.fullName)} (<code>${escapeHtml(
+            res.device.username
+          )}</code> • ${escapeHtml(res.device.userRole)})`,
+          `💻 <b>MAC-ID Máy:</b> <code>${escapeHtml(res.device.deviceCode)}</code>`,
+          `👮 <b>Người duyệt:</b> ${escapeHtml(adminActor)}`,
+          "🔓 <i>Màn hình đăng nhập của nhân sự sẽ tự động vào hệ thống trong vài giây.</i>",
+        ].join("\n"),
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: "🚫 Thu hồi quyền máy này",
                 callback_data: `login_otp_reject:${requestId}`,
               },
             ],
@@ -672,6 +738,20 @@ async function handleTelegramUpdate(
 
 export function startAdminTelegramPoller(): void {
   if (process.env.ADMIN_TELEGRAM_POLLING === "0") {
+    return;
+  }
+  // Khi mở song song máy Local (next dev) và VPS (production), mặc định nhường quyền long-polling Telegram cho VPS
+  // để tránh xung đột 409 hoặc 2 máy cùng bắt 1 sự kiện bấm nút sinh ra 2 mã OTP đè nhau!
+  if (
+    process.env.NODE_ENV !== "production" &&
+    process.env.ADMIN_TELEGRAM_POLLING !== "1"
+  ) {
+    if (globalForAdminTele.__dpAdminTelePollerStatus?.running) {
+      globalForAdminTele.__dpAdminTeleEpoch =
+        (globalForAdminTele.__dpAdminTeleEpoch || 0) + 1;
+      globalForAdminTele.__dpAdminTelePollerStatus.running = false;
+      globalForAdminTele.__dpAdminTeleWake?.();
+    }
     return;
   }
   if (
@@ -763,6 +843,14 @@ export function startAdminTelegramPoller(): void {
           const uid = Number(upd?.update_id || 0);
           if (uid > maxUpdateId) {
             maxUpdateId = uid;
+          }
+          if (uid > 0) {
+            const claimed = await tryClaimAdminTelegramUpdateId(uid).catch(
+              () => true
+            );
+            if (!claimed) {
+              continue;
+            }
           }
           await handleTelegramUpdate(settings.botToken, allowedChats, upd).catch(
             (e) => console.error("[AdminTelegram] Handle update error:", e)

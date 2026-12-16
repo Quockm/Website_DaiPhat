@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import JSZip from "jszip";
+import { requireAuth } from "@/lib/auth";
+import { isTienThanhOtoScopedRole } from "@/lib/permissions";
+import { assertTienThanhOtoCourseOwnership } from "@/lib/rbac-server";
 import { buildOtoDocxBuffer, buildOtoXlsxBuffer } from "@/lib/exportOto";
 import { uploadBuffer } from "@/lib/storage";
 import { recordPrintLog } from "@/actions/records";
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await requireAuth();
     const payload = await req.json();
     const maKhoa = String(payload.ma_khoa || "").trim();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      await assertTienThanhOtoCourseOwnership(maKhoa);
+    }
     if (!maKhoa || !payload.wordTemplate || !payload.excelTemplate) {
       return NextResponse.json(
         { error: "Thiếu mã khóa hoặc biểu mẫu Word / Excel" },

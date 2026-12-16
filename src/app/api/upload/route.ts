@@ -1,12 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
+import { isTienThanhOtoScopedRole } from "@/lib/permissions";
+import { assertTienThanhOtoCourseOwnership } from "@/lib/rbac-server";
 import { uploadFile } from "@/lib/storage";
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await requireAuth();
     const formData = await req.formData();
     const file = formData.get("file") as File;
     const objectId = formData.get("objectId") as string; // Teacher or Car ID / Name
     const docType = formData.get("docType") as string; // CCCD, GPLX, etc.
+    const courseCode = String(formData.get("courseCode") || "").trim();
+
+    if (isTienThanhOtoScopedRole(session.role)) {
+      if (docType !== "DT_DAT" || !objectId?.startsWith("HV_")) {
+        return NextResponse.json(
+          { error: "Tài khoản Tiến Thành (Ô tô) chỉ được tải lên tệp DAT trong Giáo án Ô tô." },
+          { status: 403 }
+        );
+      }
+      await assertTienThanhOtoCourseOwnership(courseCode);
+    }
 
     if (!file) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 });

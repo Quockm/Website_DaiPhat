@@ -480,6 +480,75 @@ function normalizeCccdText(raw: unknown): string {
   return cleaned;
 }
 
+function normalizePhotoStem(raw: string): string {
+  return String(raw || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[_\s–—]+/g, "-");
+}
+
+function inferCourseHintsFromFileName(fileName?: string): {
+  cleanTitle: string;
+  hangHint: string;
+  candidates: string[];
+} {
+  const rawBase = String(fileName || "")
+    .replace(/\.(xlsx|xls|csv|xml)$/i, "")
+    .replace(/^[.,;\s_-]+|[.,;\s_-]+$/g, "")
+    .replace(/[.,;]+$/g, "")
+    .trim();
+  if (!rawBase) {
+    return { cleanTitle: "", hangHint: "", candidates: [] };
+  }
+
+  const candidates = new Set<string>([rawBase]);
+  const fptMatch = rawBase.match(/(\d{5}K\d{2}[A-Z0-9_-]*)/i);
+  if (fptMatch?.[1]) {
+    candidates.add(fptMatch[1].toUpperCase());
+  }
+
+  const parenMatch = rawBase.match(/\(([^)]+)\)/);
+  if (parenMatch?.[1]) {
+    const inside = parenMatch[1].replace(/^[.,;\s]+|[.,;\s]+$/g, "").trim();
+    if (inside) candidates.add(inside);
+  }
+
+  const shortCourseMatch = rawBase.match(
+    /\b(A1|A2|A|B01|B1|B2|B|C1|C|D2|D)[-_.\s]*(K\d{1,3})\b/i
+  );
+  let hangHint = "";
+  let cleanTitle = rawBase;
+
+  if (shortCourseMatch) {
+    const rawHangPart = shortCourseMatch[1].toUpperCase();
+    const kPart = shortCourseMatch[2].toUpperCase();
+    hangHint = normalizeCardHang(rawHangPart, "");
+    const stdPrefix = rawHangPart === "B1" ? "B01" : rawHangPart;
+    const canonicalShort = `${stdPrefix}_${kPart}`;
+    const rawShort = `${rawHangPart}_${kPart}`;
+    cleanTitle = rawShort;
+    candidates.add(rawShort);
+    candidates.add(canonicalShort);
+    candidates.add(`DK26_${canonicalShort}`);
+    candidates.add(`DK26_${rawShort}`);
+    candidates.add(`DK25_${canonicalShort}`);
+  } else {
+    const prefixHang = rawBase.match(/^(A1|A2|A|B01|B1|B2|B|C1|C|D2|D)(?:[-_\s]|$)/i);
+    if (prefixHang?.[1]) {
+      hangHint = normalizeCardHang(prefixHang[1], "");
+    }
+    if (!/^DK\d+_/i.test(rawBase)) {
+      candidates.add(`DK26_${rawBase.replace(/\s+/g, "_")}`);
+    }
+  }
+
+  return {
+    cleanTitle,
+    hangHint,
+    candidates: Array.from(candidates).filter(Boolean),
+  };
+}
+
 /**
  * Đọc tệp danh sách học viên (.xls, .xlsx, .csv) kết xuất từ phần mềm FPT (khi khóa chưa có XML BC1)
  * và ánh xạ theo cột "Mã đăng ký" (VD: 79106-20261202-000009) sang "Họ và tên", "Ngày sinh", "Số CMND/ HC".
@@ -702,12 +771,17 @@ async function ensureTrainingCardTables(pool: sql.ConnectionPool): Promise<void>
       CREATE TABLE dbo.App_TrainingCard_XmlMeta (
         NasFolderCode NVARCHAR(80) NOT NULL PRIMARY KEY,
         MaKhoa NVARCHAR(80) NULL,
+        TenKhoa NVARCHAR(120) NULL,
         SourceFile NVARCHAR(260) NULL,
         CourseHang NVARCHAR(20) NULL,
         TenCsdt NVARCHAR(255) NULL,
         StudentCount INT NOT NULL DEFAULT 0,
         UpdatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
       );
+    END
+    ELSE IF COL_LENGTH('dbo.App_TrainingCard_XmlMeta', 'TenKhoa') IS NULL
+    BEGIN
+      ALTER TABLE dbo.App_TrainingCard_XmlMeta ADD TenKhoa NVARCHAR(120) NULL;
     END;
 
     IF OBJECT_ID(N'dbo.App_TrainingCard_StudentMap', N'U') IS NULL
@@ -734,6 +808,7 @@ async function persistParsedStudentsToDb(params: {
   pool: sql.ConnectionPool;
   folderCodes: string[];
   maKhoa: string;
+  tenKhoa?: string;
   sourceFile: string;
   courseHang: string;
   tenCsdt: string;
@@ -760,6 +835,7 @@ async function persistParsedStudentsToDb(params: {
       .request()
       .input("NasFolderCode", sql.NVarChar(80), folderCode)
       .input("MaKhoa", sql.NVarChar(80), params.maKhoa)
+      .input("TenKhoa", sql.NVarChar(120), params.tenKhoa || params.maKhoa)
       .input("SourceFile", sql.NVarChar(260), params.sourceFile)
       .input("CourseHang", sql.NVarChar(20), params.courseHang)
       .input("TenCsdt", sql.NVarChar(255), params.tenCsdt)
@@ -771,14 +847,15 @@ async function persistParsedStudentsToDb(params: {
         WHEN MATCHED THEN
           UPDATE SET
             MaKhoa = @MaKhoa,
+            TenKhoa = CASE WHEN @TenKhoa <> N'' THEN @TenKhoa ELSE target.TenKhoa END,
             SourceFile = @SourceFile,
             CourseHang = @CourseHang,
             TenCsdt = @TenCsdt,
             StudentCount = @StudentCount,
             UpdatedAt = SYSDATETIME()
         WHEN NOT MATCHED THEN
-          INSERT (NasFolderCode, MaKhoa, SourceFile, CourseHang, TenCsdt, StudentCount, UpdatedAt)
-          VALUES (@NasFolderCode, @MaKhoa, @SourceFile, @CourseHang, @TenCsdt, @StudentCount, SYSDATETIME());
+          INSERT (NasFolderCode, MaKhoa, TenKhoa, SourceFile, CourseHang, TenCsdt, StudentCount, UpdatedAt)
+          VALUES (@NasFolderCode, @MaKhoa, @TenKhoa, @SourceFile, @CourseHang, @TenCsdt, @StudentCount, SYSDATETIME());
       `);
 
     const BATCH = 25;
@@ -1282,20 +1359,34 @@ export async function listCoursesForTrainingCards(): Promise<{
   nasError?: string;
 }> {
   const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
-  const dbRes = await pool.request().query(`
-    SELECT
-      LTRIM(RTRIM(MaKhoa)) as MaKhoa,
-      ISNULL(LTRIM(RTRIM(TenKhoa)), LTRIM(RTRIM(MaKhoa))) as TenKhoa,
-      ISNULL(LTRIM(RTRIM(Hang)), N'') as Hang,
-      ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') as TrungTam,
-      ISNULL(LTRIM(RTRIM(TinhTrang)), N'') as TinhTrang,
-      ISNULL(LTRIM(RTRIM(NgayKhaiGiang)), N'') as NgayKhaiGiang
-    FROM App_Khoa
-    WHERE LTRIM(RTRIM(MaKhoa)) != N'79106K26B00XX'
-    ORDER BY Id DESC
-  `);
+  await ensureTrainingCardTables(pool);
+  const [dbRes, metaRes] = await Promise.all([
+    pool.request().query(`
+      SELECT
+        LTRIM(RTRIM(MaKhoa)) as MaKhoa,
+        ISNULL(LTRIM(RTRIM(TenKhoa)), LTRIM(RTRIM(MaKhoa))) as TenKhoa,
+        ISNULL(LTRIM(RTRIM(Hang)), N'') as Hang,
+        ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') as TrungTam,
+        ISNULL(LTRIM(RTRIM(TinhTrang)), N'') as TinhTrang,
+        ISNULL(LTRIM(RTRIM(NgayKhaiGiang)), N'') as NgayKhaiGiang
+      FROM App_Khoa
+      WHERE LTRIM(RTRIM(MaKhoa)) != N'79106K26B00XX'
+      ORDER BY Id DESC
+    `),
+    pool.request().query(`
+      SELECT
+        LTRIM(RTRIM(NasFolderCode)) AS NasFolderCode,
+        ISNULL(LTRIM(RTRIM(MaKhoa)), N'') AS MaKhoa,
+        ISNULL(LTRIM(RTRIM(TenKhoa)), N'') AS TenKhoa,
+        ISNULL(LTRIM(RTRIM(CourseHang)), N'') AS CourseHang,
+        StudentCount
+      FROM dbo.App_TrainingCard_XmlMeta
+      ORDER BY UpdatedAt DESC
+    `),
+  ]);
 
   const nasFoldersSet = new Set<string>();
+  const nasFoldersByUpper = new Map<string, string>();
   let aliasByTenKhoa = new Map<string, string>();
   let nasOnline = false;
   let nasError: string | undefined;
@@ -1309,7 +1400,9 @@ export async function listCoursesForTrainingCards(): Promise<{
         const list = await sftp.list(anhCmRemote);
         for (const item of list) {
           if (item.type === "d" && item.name && !item.name.startsWith(".") && !item.name.startsWith("#")) {
-            nasFoldersSet.add(item.name.trim());
+            const clean = item.name.trim();
+            nasFoldersSet.add(clean);
+            nasFoldersByUpper.set(clean.toUpperCase(), clean);
           }
         }
       }
@@ -1320,14 +1413,32 @@ export async function listCoursesForTrainingCards(): Promise<{
     nasError = err?.message || "Không thể kết nối tới thư mục ANH_CM trên NAS.";
   }
 
+  // Bổ sung ánh xạ đã lưu từ các lần Nạp File Học Viên (.xls/.xlsx) / XML vào CSDL
+  const metaFolderByKey = new Map<string, string>();
+  for (const m of metaRes.recordset) {
+    const folderUp = String(m.NasFolderCode || "").trim().toUpperCase();
+    const actualNasFolder = nasFoldersByUpper.get(folderUp);
+    if (!actualNasFolder) continue;
+    const mkUp = String(m.MaKhoa || "").trim().toUpperCase();
+    const tkUp = String(m.TenKhoa || "").trim().toUpperCase();
+    if (mkUp && !metaFolderByKey.has(mkUp)) metaFolderByKey.set(mkUp, actualNasFolder);
+    if (tkUp && !metaFolderByKey.has(tkUp)) metaFolderByKey.set(tkUp, actualNasFolder);
+  }
+
   const referencedFolders = new Set<string>();
+  const existingCourseCodesUpper = new Set<string>();
   const courses: TrainingCardCourseOption[] = [];
 
   for (const r of dbRes.recordset) {
     const maKhoa = String(r.MaKhoa || "").trim();
     const tenKhoa = String(r.TenKhoa || maKhoa);
+    existingCourseCodesUpper.add(maKhoa.toUpperCase());
+    existingCourseCodesUpper.add(tenKhoa.trim().toUpperCase());
     const isMoto = isMotoCardCourseOrFolder(r.Hang, maKhoa, tenKhoa);
-    const aliasFpt = aliasByTenKhoa.get(tenKhoa.trim().toUpperCase());
+    const aliasFpt =
+      aliasByTenKhoa.get(tenKhoa.trim().toUpperCase()) ||
+      metaFolderByKey.get(maKhoa.toUpperCase()) ||
+      metaFolderByKey.get(tenKhoa.trim().toUpperCase());
     const candidates = Array.from(
       new Set([
         ...getNasFolderCandidates(maKhoa),
@@ -1335,7 +1446,9 @@ export async function listCoursesForTrainingCards(): Promise<{
       ])
     );
 
-    const matchedNasFolder = candidates.find((cand) => nasFoldersSet.has(cand));
+    const matchedNasFolder = candidates
+      .map((cand) => nasFoldersByUpper.get(cand.toUpperCase()) || (nasFoldersSet.has(cand) ? cand : ""))
+      .find(Boolean);
     const hasNasFolder = Boolean(matchedNasFolder);
     const nasFolderCode = matchedNasFolder || extractBaseNasCourseCode(maKhoa);
     if (matchedNasFolder) {
@@ -1351,6 +1464,35 @@ export async function listCoursesForTrainingCards(): Promise<{
       tinhTrang: String(r.TinhTrang || ""),
       ngayKhaiGiang: String(r.NgayKhaiGiang || ""),
       hasNasFolder,
+    });
+  }
+
+  // Hiển thị cả các khóa mới nạp từ File Excel (đã có thư mục ANH_CM trên NAS nhưng chưa tạo dòng trong App_Khoa, VD: B1_K24 -> 79106K260039)
+  for (const m of metaRes.recordset) {
+    const folderUp = String(m.NasFolderCode || "").trim().toUpperCase();
+    const actualNasFolder = nasFoldersByUpper.get(folderUp);
+    if (!actualNasFolder || referencedFolders.has(actualNasFolder)) continue;
+    if (existingCourseCodesUpper.has(actualNasFolder.toUpperCase())) continue;
+
+    const rawLabel = String(m.TenKhoa || m.MaKhoa || actualNasFolder).trim();
+    const displayTen =
+      rawLabel && rawLabel.toUpperCase() !== actualNasFolder.toUpperCase()
+        ? `${rawLabel} (${actualNasFolder})`
+        : actualNasFolder;
+    const isMoto = isMotoCardCourseOrFolder(m.CourseHang, actualNasFolder, rawLabel);
+    referencedFolders.add(actualNasFolder);
+    existingCourseCodesUpper.add(actualNasFolder.toUpperCase());
+
+    courses.push({
+      maKhoa: actualNasFolder,
+      tenKhoa: displayTen,
+      nasFolderCode: actualNasFolder,
+      hang: inferDefaultCourseHang(m.CourseHang, actualNasFolder, rawLabel, isMoto),
+      isMoto,
+      trungTam: actualNasFolder.startsWith("79029") ? "Tiến Thành" : "Đại Phát",
+      tinhTrang: "Đã đồng bộ File HV",
+      ngayKhaiGiang: "",
+      hasNasFolder: true,
     });
   }
 
@@ -1381,6 +1523,155 @@ export async function listCoursesForTrainingCards(): Promise<{
   };
 }
 
+const SYSTEM_ANH_CM_FOLDERS = new Set([
+  "BÁO CÁO 2",
+  "GIAOVIEN",
+  "KẾT XUẤT BC2",
+  "KQSH",
+  "XETAP",
+]);
+
+function populatePhotoMapFromFiles(
+  targetMap: Map<string, { fileName: string; ext: string; remoteFile: string }>,
+  candRemote: string,
+  files: any[]
+) {
+  targetMap.clear();
+  for (const f of files) {
+    if (f.type !== "-") continue;
+    const ext = path.posix.extname(f.name).toLowerCase();
+    if (![".jp2", ".j2k", ".jpg", ".jpeg", ".png"].includes(ext)) continue;
+    const stem = f.name.slice(0, -ext.length).trim();
+    targetMap.set(stem.toUpperCase(), {
+      fileName: f.name,
+      ext,
+      remoteFile: path.posix.join(candRemote, f.name),
+    });
+  }
+}
+
+function findPhotoEntryByStem(
+  photoMap: Map<string, { fileName: string; ext: string; remoteFile: string }>,
+  rawStem: string
+) {
+  const up = String(rawStem || "").trim().toUpperCase();
+  if (!up) return undefined;
+  return (
+    photoMap.get(up) ||
+    photoMap.get(normalizePhotoStem(up)) ||
+    photoMap.get(up.replace(/-/g, "_"))
+  );
+}
+
+async function autoDiscoverNasFolderByMaDks(params: {
+  sftp: any;
+  anhCmRemote: string;
+  maDkList: string[];
+}): Promise<{
+  folderName: string;
+  folderRemote: string;
+  files: any[];
+  matchedCount: number;
+  allDirsSorted: Array<{ name: string; modifyTime: number }>;
+} | null> {
+  const normTargets = new Set(
+    params.maDkList.map((m) => normalizePhotoStem(m)).filter(Boolean)
+  );
+  if (normTargets.size === 0) return null;
+
+  let rootList: any[] = [];
+  try {
+    rootList = await params.sftp.list(params.anhCmRemote);
+  } catch {
+    return null;
+  }
+
+  const csdtPrefixes = new Set<string>();
+  for (const m of normTargets) {
+    const pm = m.match(/^(\d{5})-/);
+    if (pm?.[1]) csdtPrefixes.add(pm[1]);
+  }
+
+  const dirs = rootList
+    .filter(
+      (item: any) =>
+        item.type === "d" &&
+        item.name &&
+        !item.name.startsWith(".") &&
+        !item.name.startsWith("#") &&
+        !SYSTEM_ANH_CM_FOLDERS.has(item.name.trim().toUpperCase())
+    )
+    .map((item: any) => ({
+      name: item.name.trim(),
+      modifyTime: Number(item.modifyTime) || 0,
+    }));
+
+  dirs.sort((a, b) => {
+    const aPref =
+      csdtPrefixes.size > 0 &&
+      Array.from(csdtPrefixes).some((p) => a.name.toUpperCase().startsWith(p))
+        ? 1
+        : 0;
+    const bPref =
+      csdtPrefixes.size > 0 &&
+      Array.from(csdtPrefixes).some((p) => b.name.toUpperCase().startsWith(p))
+        ? 1
+        : 0;
+    if (aPref !== bPref) return bPref - aPref;
+    return b.modifyTime - a.modifyTime;
+  });
+
+  const maxScan = Math.min(dirs.length, 90);
+  const strongThreshold = Math.max(
+    1,
+    Math.min(Math.ceil(normTargets.size * 0.45), Math.max(3, Math.floor(normTargets.size * 0.6)))
+  );
+
+  let best: {
+    folderName: string;
+    folderRemote: string;
+    files: any[];
+    matchedCount: number;
+  } | null = null;
+
+  const BATCH = 6;
+  for (let i = 0; i < maxScan; i += BATCH) {
+    const slice = dirs.slice(i, i + BATCH);
+    const batchResults = await Promise.all(
+      slice.map(async (d) => {
+        const folderRemote = path.posix.join(params.anhCmRemote, d.name);
+        try {
+          const files = await params.sftp.list(folderRemote);
+          let hits = 0;
+          for (const f of files) {
+            if (f.type !== "-") continue;
+            const ext = path.posix.extname(f.name).toLowerCase();
+            if (![".jp2", ".j2k", ".jpg", ".jpeg", ".png"].includes(ext)) continue;
+            const stemNorm = normalizePhotoStem(f.name.slice(0, -ext.length));
+            if (normTargets.has(stemNorm)) hits++;
+          }
+          return { folderName: d.name, folderRemote, files, matchedCount: hits };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    for (const r of batchResults) {
+      if (!r || r.matchedCount === 0) continue;
+      if (!best || r.matchedCount > best.matchedCount) {
+        best = r;
+      }
+    }
+
+    if (best && best.matchedCount >= strongThreshold) {
+      break;
+    }
+  }
+
+  return best ? { ...best, allDirsSorted: dirs } : null;
+}
+
 export async function prepareCourseTrainingCards(params: {
   maKhoa: string;
   forceRefresh?: boolean;
@@ -1391,38 +1682,141 @@ export async function prepareCourseTrainingCards(params: {
   };
 }): Promise<PreparedCourseCardsResult> {
   const rawInput = String(params.maKhoa || "").trim();
-  if (!rawInput) {
-    throw new Error("Vui lòng chọn khóa học cần tạo thẻ.");
+  const hasUploadedSource = Boolean(params.uploadedStudentFile || params.uploadedXmlText);
+  if (!rawInput && !hasUploadedSource) {
+    throw new Error("Vui lòng chọn khóa học hoặc nạp File Học Viên (.xls/.xlsx) cần tạo thẻ.");
   }
 
   const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
-  // Luôn ánh xạ về đúng Mã khóa (MaKhoa) chuẩn trong App_Khoa kể cả khi đầu vào truyền vào là Tên khóa (TenKhoa)
-  const courseRes = await pool
-    .request()
-    .input("InputCode", sql.NVarChar(100), rawInput)
-    .query(`
-      SELECT TOP 1
-        LTRIM(RTRIM(MaKhoa)) as MaKhoa,
-        ISNULL(NULLIF(LTRIM(RTRIM(TenKhoa)), N''), LTRIM(RTRIM(MaKhoa))) as TenKhoa,
-        ISNULL(LTRIM(RTRIM(Hang)), N'') as Hang,
-        ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') as TrungTam
-      FROM App_Khoa
-      WHERE LTRIM(RTRIM(MaKhoa)) = @InputCode
-         OR LTRIM(RTRIM(TenKhoa)) = @InputCode
-      ORDER BY
-        CASE WHEN LTRIM(RTRIM(MaKhoa)) = @InputCode THEN 0 ELSE 1 END ASC,
-        CASE WHEN LTRIM(RTRIM(MaKhoa)) LIKE N'79%' THEN 0 ELSE 1 END ASC,
-        Id DESC
-    `);
+  await ensureTrainingCardTables(pool);
 
-  const courseRow = courseRes.recordset[0];
-  const maKhoa = courseRow ? String(courseRow.MaKhoa).trim() : rawInput;
-  const tenKhoa = courseRow ? String(courseRow.TenKhoa) : maKhoa;
-  const trungTam = courseRow ? String(courseRow.TrungTam || "Đại Phát") : "Đại Phát";
-  let isMotoCourse = isMotoCardCourseOrFolder(courseRow?.Hang, maKhoa, tenKhoa);
+  const fileHints = inferCourseHintsFromFileName(params.uploadedStudentFile?.fileName);
+  let xmlText = params.uploadedXmlText || "";
+  const preParsedXml = xmlText ? parseBc1XmlContent(xmlText) : null;
+  let parsedStudentFile = params.uploadedStudentFile
+    ? parseStudentListFileBuffer(
+        params.uploadedStudentFile.buffer,
+        fileHints.hangHint || ""
+      )
+    : null;
+
+  // Xây dựng danh sách mã ứng viên để ánh xạ về đúng khóa trong App_Khoa (hỗ trợ cả khi nạp trực tiếp từ nút ngoài chưa chọn khóa)
+  const lookupCodes = Array.from(
+    new Set(
+      [
+        rawInput,
+        ...(rawInput ? [] : [parsedStudentFile?.maKhoaHoc || "", preParsedXml?.maKhoaHoc || ""]),
+        ...(rawInput ? [] : fileHints.candidates),
+      ]
+        .map((s) => String(s || "").trim())
+        .filter(Boolean)
+    )
+  );
+
+  let courseRow: any = null;
+  for (const codeCand of lookupCodes) {
+    const courseRes = await pool
+      .request()
+      .input("InputCode", sql.NVarChar(100), codeCand)
+      .query(`
+        SELECT TOP 1
+          LTRIM(RTRIM(MaKhoa)) as MaKhoa,
+          ISNULL(NULLIF(LTRIM(RTRIM(TenKhoa)), N''), LTRIM(RTRIM(MaKhoa))) as TenKhoa,
+          ISNULL(LTRIM(RTRIM(Hang)), N'') as Hang,
+          ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') as TrungTam
+        FROM App_Khoa
+        WHERE LTRIM(RTRIM(MaKhoa)) = @InputCode
+           OR LTRIM(RTRIM(TenKhoa)) = @InputCode
+        ORDER BY
+          CASE WHEN LTRIM(RTRIM(MaKhoa)) = @InputCode THEN 0 ELSE 1 END ASC,
+          CASE WHEN LTRIM(RTRIM(MaKhoa)) LIKE N'79%' THEN 0 ELSE 1 END ASC,
+          Id DESC
+      `);
+    if (courseRes.recordset[0]) {
+      courseRow = courseRes.recordset[0];
+      break;
+    }
+  }
+
+  // Nếu nạp file từ nút ngoài và tên file chưa khớp trực tiếp App_Khoa -> thử đối chiếu theo CCCD trong App_HocVien_V2
+  const sourceStudentsForMatch =
+    parsedStudentFile?.students || preParsedXml?.students || [];
+  if (!courseRow && !rawInput && sourceStudentsForMatch.length > 0) {
+    const sampleCccds = Array.from(
+      new Set(
+        sourceStudentsForMatch
+          .map((s) => String(s.cccd || "").trim())
+          .filter((c) => c.length >= 9)
+      )
+    ).slice(0, 30);
+    if (sampleCccds.length >= 3) {
+      const hintIsMoto = isMotoCardCourseOrFolder(
+        fileHints.hangHint || parsedStudentFile?.courseHang || preParsedXml?.courseHang,
+        fileHints.cleanTitle,
+        fileHints.cleanTitle
+      );
+      const reqHv = pool.request();
+      const cccdParams = sampleCccds.map((val, idx) => {
+        reqHv.input(`c${idx}`, sql.NVarChar(40), val);
+        return `@c${idx}`;
+      });
+      const hvScope = hintIsMoto
+        ? "UPPER(ISNULL(LTRIM(RTRIM(h.HangDangKy)), N'')) LIKE N'A%'"
+        : "UPPER(ISNULL(LTRIM(RTRIM(h.HangDangKy)), N'')) NOT LIKE N'A%'";
+      const hvCourseRes = await reqHv.query(`
+        SELECT TOP 1
+          LTRIM(RTRIM(k.MaKhoa)) AS MaKhoa,
+          ISNULL(NULLIF(LTRIM(RTRIM(k.TenKhoa)), N''), LTRIM(RTRIM(k.MaKhoa))) AS TenKhoa,
+          ISNULL(LTRIM(RTRIM(k.Hang)), N'') AS Hang,
+          ISNULL(LTRIM(RTRIM(k.TrungTam)), N'Đại Phát') AS TrungTam,
+          COUNT(*) AS HitCount
+        FROM dbo.App_HocVien_V2 h
+        INNER JOIN dbo.App_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
+        WHERE LTRIM(RTRIM(h.CCCD)) IN (${cccdParams.join(",")})
+          AND LTRIM(RTRIM(h.MaKhoa)) <> N'HANG_CHO'
+          AND ${hvScope}
+        GROUP BY k.MaKhoa, k.TenKhoa, k.Hang, k.TrungTam, k.Id
+        HAVING COUNT(*) >= 3
+        ORDER BY COUNT(*) DESC, k.Id DESC
+      `);
+      if (hvCourseRes.recordset[0]) {
+        courseRow = hvCourseRes.recordset[0];
+      }
+    }
+  }
+
+  let maKhoa = courseRow
+    ? String(courseRow.MaKhoa).trim()
+    : rawInput ||
+      parsedStudentFile?.maKhoaHoc ||
+      preParsedXml?.maKhoaHoc ||
+      fileHints.cleanTitle ||
+      "KHOA_MOI";
+  let tenKhoa = courseRow
+    ? String(courseRow.TenKhoa)
+    : fileHints.cleanTitle || maKhoa;
+  let trungTam = courseRow
+    ? String(courseRow.TrungTam || "Đại Phát")
+    : maKhoa.startsWith("79029")
+      ? "Tiến Thành"
+      : "Đại Phát";
+  let isMotoCourse = isMotoCardCourseOrFolder(
+    courseRow?.Hang || fileHints.hangHint || parsedStudentFile?.courseHang || preParsedXml?.courseHang,
+    maKhoa,
+    tenKhoa
+  );
   const dbCourseHang = courseRow?.Hang
     ? normalizeCardHang(courseRow.Hang, isMotoCourse ? "A1" : "B")
-    : "";
+    : fileHints.hangHint
+      ? normalizeCardHang(fileHints.hangHint, isMotoCourse ? "A1" : "B")
+      : "";
+
+  if (parsedStudentFile && dbCourseHang) {
+    parsedStudentFile = parseStudentListFileBuffer(
+      params.uploadedStudentFile!.buffer,
+      dbCourseHang
+    );
+  }
 
   const hangFilterSql = isMotoCourse
     ? "(ISNULL(LTRIM(RTRIM(HangDangKy)), N'') = N'' OR UPPER(LTRIM(RTRIM(HangDangKy))) LIKE N'A%')"
@@ -1449,7 +1843,35 @@ export async function prepareCourseTrainingCards(params: {
     `);
   const dbStudents = dbStudentsRes.recordset;
 
-  const nasCandidates = getNasFolderCandidates(maKhoa);
+  // Tra cứu thêm NasFolderCode đã lưu trước đó trong App_TrainingCard_XmlMeta (VD: DK26_C1_K16 -> 79106K260038)
+  const savedMetaFoldersRes = await pool
+    .request()
+    .input("MaKhoa", sql.NVarChar(80), maKhoa)
+    .input("TenKhoa", sql.NVarChar(120), tenKhoa)
+    .query(`
+      SELECT LTRIM(RTRIM(NasFolderCode)) AS NasFolderCode, ISNULL(LTRIM(RTRIM(TenKhoa)), N'') AS TenKhoa
+      FROM dbo.App_TrainingCard_XmlMeta
+      WHERE UPPER(LTRIM(RTRIM(MaKhoa))) = UPPER(@MaKhoa)
+         OR (@TenKhoa <> N'' AND UPPER(LTRIM(RTRIM(TenKhoa))) = UPPER(@TenKhoa))
+         OR UPPER(LTRIM(RTRIM(NasFolderCode))) = UPPER(@MaKhoa)
+      ORDER BY CASE WHEN NasFolderCode LIKE N'79%' THEN 0 ELSE 1 END ASC, UpdatedAt DESC
+    `);
+  const savedMetaFolderCodes = savedMetaFoldersRes.recordset
+    .map((r: any) => String(r.NasFolderCode || "").trim())
+    .filter(Boolean);
+  if (!courseRow && savedMetaFoldersRes.recordset[0]?.TenKhoa) {
+    const savedTen = String(savedMetaFoldersRes.recordset[0].TenKhoa).trim();
+    if (savedTen && savedTen.toUpperCase() !== maKhoa.toUpperCase()) {
+      tenKhoa = savedTen;
+    }
+  }
+
+  const nasCandidates = Array.from(
+    new Set([
+      ...savedMetaFolderCodes.flatMap((c: string) => getNasFolderCandidates(c)),
+      ...getNasFolderCandidates(maKhoa),
+    ])
+  );
   const baseCode = extractBaseNasCourseCode(maKhoa);
   const backupRoot = getBackupRootRemote();
 
@@ -1463,17 +1885,13 @@ export async function prepareCourseTrainingCards(params: {
     }
   }
 
-  let resolvedNasFolder = baseCode;
+  let resolvedNasFolder = savedMetaFolderCodes[0] || baseCode;
   let nasFolderFound = false;
   let xmlSourceFile: string | null = params.uploadedStudentFile
     ? `File HV: ${params.uploadedStudentFile.fileName}`
     : params.uploadedXmlText
       ? "XML tải lên thủ công"
       : null;
-  let xmlText = params.uploadedXmlText || "";
-  let parsedStudentFile = params.uploadedStudentFile
-    ? parseStudentListFileBuffer(params.uploadedStudentFile.buffer, dbCourseHang)
-    : null;
 
   // Map lưu thông tin file ảnh trên NAS theo stem (VD: "79106-20261106-000003")
   const nasPhotoFiles = new Map<
@@ -1483,6 +1901,7 @@ export async function prepareCourseTrainingCards(params: {
 
   try {
     await withPooledNasSftp(async (sftp) => {
+      const anhCmRemote = path.posix.join(backupRoot, ANH_CM_REL_DIR);
       const aliasMap = await readCourseCodeAliasesFromNas(sftp, backupRoot);
       const aliasFpt =
         aliasMap.get(tenKhoa.trim().toUpperCase()) ||
@@ -1507,30 +1926,68 @@ export async function prepareCourseTrainingCards(params: {
       let matchedAnhRemote: string | null = null;
       // 1. Dò thư mục ảnh trong GPLX_DATA/GPLX_ANH/CSDT/ANH_CM theo Mã khóa & bí danh Báo cáo mở khóa
       for (const cand of allCandidates) {
-        const candRemote = path.posix.join(backupRoot, ANH_CM_REL_DIR, cand);
+        const candRemote = path.posix.join(anhCmRemote, cand);
         const kind = await sftp.exists(candRemote);
         if (kind === "d") {
           resolvedNasFolder = cand;
           nasFolderFound = true;
           matchedAnhRemote = candRemote;
           const files = await sftp.list(candRemote);
-          for (const f of files) {
-            if (f.type !== "-") continue;
-            const ext = path.posix.extname(f.name).toLowerCase();
-            if (![".jp2", ".j2k", ".jpg", ".jpeg", ".png"].includes(ext)) continue;
-            const stem = f.name.slice(0, -ext.length).trim();
-            nasPhotoFiles.set(stem.toUpperCase(), {
-              fileName: f.name,
-              ext,
-              remoteFile: path.posix.join(candRemote, f.name),
-            });
-          }
+          populatePhotoMapFromFiles(nasPhotoFiles, candRemote, files);
           break;
         }
       }
 
       if (!nasFolderFound && aliasFpt) {
         resolvedNasFolder = aliasFpt;
+      }
+
+      // 1b. Tự động dò thư mục ảnh trên NAS theo danh sách Mã đăng ký (79106-...) khi khóa chưa xuất BC1 / Báo cáo mở khóa
+      // hoặc khi nạp trực tiếp từ nút ngoài mà chưa chọn khóa!
+      const uploadedSourceObj = parsedStudentFile || preParsedXml;
+      const candidateMaDksForDiscovery = (
+        uploadedSourceObj?.students.map((s) => s.maDangKy) ||
+        dbStudents
+          .map((s: any) => String(s.MaDK || "").trim())
+          .filter((m: string) => /^\d{4,6}[-_]\d{6,8}[-_]\d{2,8}$/i.test(m))
+      ).filter(Boolean);
+
+      const initialMatchHits = uploadedSourceObj
+        ? uploadedSourceObj.students.filter((st) =>
+            Boolean(findPhotoEntryByStem(nasPhotoFiles, st.maDangKy))
+          ).length
+        : nasPhotoFiles.size;
+
+      let cachedDirsSorted: Array<{ name: string; modifyTime: number }> | null = null;
+      if (
+        candidateMaDksForDiscovery.length > 0 &&
+        (!nasFolderFound || (uploadedSourceObj && initialMatchHits === 0))
+      ) {
+        const discovered = await autoDiscoverNasFolderByMaDks({
+          sftp,
+          anhCmRemote,
+          maDkList: candidateMaDksForDiscovery,
+        });
+        if (discovered && discovered.matchedCount > 0) {
+          resolvedNasFolder = discovered.folderName;
+          nasFolderFound = true;
+          matchedAnhRemote = discovered.folderRemote;
+          cachedDirsSorted = discovered.allDirsSorted;
+          populatePhotoMapFromFiles(
+            nasPhotoFiles,
+            discovered.folderRemote,
+            discovered.files
+          );
+          if (!courseRow && (!rawInput || maKhoa === "KHOA_MOI" || maKhoa === fileHints.cleanTitle)) {
+            maKhoa = discovered.folderName;
+            if (!tenKhoa || tenKhoa === "KHOA_MOI") {
+              tenKhoa = fileHints.cleanTitle || discovered.folderName;
+            }
+            if (discovered.folderName.startsWith("79029")) {
+              trungTam = "Tiến Thành";
+            }
+          }
+        }
       }
 
       // 2. Nếu chưa truyền File HV hoặc XML thủ công -> tự động tìm file XML BC1/DKKH/BC2 hoặc file .xls/.xlsx DS học viên trên NAS
@@ -1620,15 +2077,17 @@ export async function prepareCourseTrainingCards(params: {
       const queuedPhotoKeys = new Set<string>();
 
       if (parsedFromSource && parsedFromSource.students.length > 0) {
+        const missingTransferStems = new Map<string, string>();
         for (const st of parsedFromSource.students) {
           const key = st.maDangKy.trim().toUpperCase();
+          const normKey = normalizePhotoStem(st.maDangKy);
           if (!key) continue;
           const cachedJpg = getCachedJpgPath(resolvedNasFolder, st.maDangKy);
           if (fs.existsSync(cachedJpg) && fs.statSync(cachedJpg).size > 200) {
             queuedPhotoKeys.add(key);
             continue;
           }
-          const nasFile = nasPhotoFiles.get(key);
+          const nasFile = findPhotoEntryByStem(nasPhotoFiles, st.maDangKy);
           if (nasFile) {
             queuedPhotoKeys.add(key);
             conversionQueue.push({
@@ -1641,6 +2100,68 @@ export async function prepareCourseTrainingCards(params: {
               photoKey: st.maDangKy,
               embeddedBase64: st.embeddedBase64,
             });
+          } else if (hasUploadedSource && /^\d{4,6}[-_]\d{6,8}[-_]\d{2,8}$/i.test(st.maDangKy)) {
+            missingTransferStems.set(normKey, st.maDangKy);
+          }
+        }
+
+        // Nếu khóa có vài học viên đăng ký từ đợt cũ ghép sang (ảnh .jp2 nằm ở thư mục ANH_CM đợt trước), tự động tìm bù
+        if (nasFolderFound && missingTransferStems.size > 0 && missingTransferStems.size <= 10) {
+          try {
+            const dirsToSearch =
+              cachedDirsSorted ||
+              (await sftp.list(anhCmRemote))
+                .filter(
+                  (item: any) =>
+                    item.type === "d" &&
+                    item.name &&
+                    !item.name.startsWith(".") &&
+                    !item.name.startsWith("#") &&
+                    !SYSTEM_ANH_CM_FOLDERS.has(item.name.trim().toUpperCase())
+                )
+                .map((item: any) => ({
+                  name: item.name.trim(),
+                  modifyTime: Number(item.modifyTime) || 0,
+                }))
+                .sort((a: any, b: any) => b.modifyTime - a.modifyTime);
+
+            const prefixFilter = Array.from(missingTransferStems.keys())[0]?.split("-")[0] || "";
+            const otherDirs = dirsToSearch
+              .filter(
+                (d) =>
+                  d.name !== resolvedNasFolder &&
+                  (!prefixFilter || d.name.toUpperCase().startsWith(prefixFilter))
+              )
+              .slice(0, 35);
+
+            for (const d of otherDirs) {
+              if (missingTransferStems.size === 0) break;
+              const subRemote = path.posix.join(anhCmRemote, d.name);
+              const subFiles = await sftp.list(subRemote).catch(() => []);
+              for (const f of subFiles) {
+                if (f.type !== "-") continue;
+                const ext = path.posix.extname(f.name).toLowerCase();
+                if (![".jp2", ".j2k", ".jpg", ".jpeg", ".png"].includes(ext)) continue;
+                const stemNorm = normalizePhotoStem(f.name.slice(0, -ext.length));
+                const origMdk = missingTransferStems.get(stemNorm);
+                if (origMdk) {
+                  const remoteFile = path.posix.join(subRemote, f.name);
+                  nasPhotoFiles.set(origMdk.trim().toUpperCase(), {
+                    fileName: f.name,
+                    ext,
+                    remoteFile,
+                  });
+                  queuedPhotoKeys.add(origMdk.trim().toUpperCase());
+                  conversionQueue.push({
+                    photoKey: origMdk,
+                    remoteFile,
+                  });
+                  missingTransferStems.delete(stemNorm);
+                }
+              }
+            }
+          } catch {
+            // ignore fallback scan errors
           }
         }
       }
@@ -1737,8 +2258,9 @@ export async function prepareCourseTrainingCards(params: {
       pool,
       folderCodes: [resolvedNasFolder, baseCode, maKhoa, parsedXml.maKhoaHoc],
       maKhoa,
+      tenKhoa,
       sourceFile: xmlSourceFile || "XML BC1",
-      courseHang: parsedXml.courseHang,
+      courseHang: dbCourseHang || parsedXml.courseHang,
       tenCsdt: parsedXml.tenCsdt,
       students: parsedXml.students,
       isMotoCourse,

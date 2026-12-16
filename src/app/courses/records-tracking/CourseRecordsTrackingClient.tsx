@@ -25,6 +25,7 @@ import {
   Layers,
   Sparkles,
 } from "lucide-react";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { saveCourseRecordsChecklist } from "@/actions/course-records-tracking";
 import {
   DECISION_TEMPLATES,
@@ -753,32 +754,40 @@ export default function CourseRecordsTrackingClient({
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => openInspector(r)}
-                      className="px-2.5 py-1 rounded-md bg-indigo-600 text-white text-xs font-bold cursor-pointer"
+                      className="h-8 px-3 rounded-lg bg-indigo-600 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
                     >
+                      <ClipboardCheck className="w-3.5 h-3.5" />
                       Kiểm tra &amp; Bổ sung
                     </button>
-                    <Link
-                      href={`/records/exam-archive?tab=BC1&course=${encodeURIComponent(r.maKhoa)}`}
-                      className="px-2 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold"
-                    >
-                      BC1 ({r.decisionsCount}/{REQUIRED_DECISION_COUNT})
-                    </Link>
-                    <Link
-                      href={lpHref}
-                      className="px-2 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-semibold"
-                    >
-                      Giáo án
-                    </Link>
-                    <Link
-                      href={`/records/contracts?course=${encodeURIComponent(r.maKhoa)}`}
-                      className="px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-semibold"
-                    >
-                      HĐ ({r.contractsPrinted}/{r.siSo})
-                    </Link>
+                    <ActionMenu
+                      label="Mở nhanh"
+                      items={[
+                        {
+                          key: "bc1",
+                          label: `Quyết định / BC1 (${r.decisionsCount}/${REQUIRED_DECISION_COUNT})`,
+                          icon: <FileText className="w-3.5 h-3.5 text-slate-600" />,
+                          href: `/records/exam-archive?tab=BC1&course=${encodeURIComponent(r.maKhoa)}`,
+                        },
+                        {
+                          key: "lesson-plan",
+                          label: "Mở Giáo án & Sổ",
+                          icon: <BookOpen className="w-3.5 h-3.5 text-indigo-600" />,
+                          tone: "primary",
+                          href: lpHref,
+                        },
+                        {
+                          key: "contracts",
+                          label: `Hợp đồng (${r.contractsPrinted}/${r.siSo})`,
+                          icon: <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />,
+                          tone: "success",
+                          href: `/records/contracts?course=${encodeURIComponent(r.maKhoa)}`,
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
               );
@@ -787,7 +796,7 @@ export default function CourseRecordsTrackingClient({
         </div>
 
         {/* Giao diện Bảng Desktop */}
-        <div className="hidden md:block w-full overflow-x-auto max-h-[72dvh] overflow-y-auto">
+        <div className="hidden md:block isolate w-full overflow-x-auto max-h-[72dvh] overflow-y-auto">
           <table className="w-max min-w-full text-left text-xs text-slate-700 border-separate border-spacing-0">
             <thead className="sticky top-0 z-20 bg-slate-50 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
               <tr>
@@ -1108,38 +1117,43 @@ export default function CourseRecordsTrackingClient({
 
                       {/* Cột Mở nhanh để bổ sung */}
                       <td className="px-3.5 py-3 border-b border-slate-100 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => openInspector(r)}
                             className="h-7 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs cursor-pointer"
                           >
                             <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
-                            <span>Kiểm tra &amp; Tick sổ</span>
+                            <span>Kiểm tra &amp; Tick</span>
                           </button>
 
-                          <Link
-                            href={`/records/decisions?course=${encodeURIComponent(r.maKhoa)}`}
-                            className="h-7 px-2 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold inline-flex items-center"
-                            title="Mở nhanh Quyết định khóa"
-                          >
-                            QĐ
-                          </Link>
-                          <Link
-                            href={lpHref}
-                            className="h-7 px-2 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-semibold inline-flex items-center"
-                            title="Mở nhanh Giáo án & Sổ"
-                          >
-                            Giáo án
-                          </Link>
-                          <Link
-                            href={`/records/contracts?course=${encodeURIComponent(r.maKhoa)}`}
-                            className="h-7 px-2 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold inline-flex items-center gap-0.5"
-                            title="Mở nhanh Hợp đồng & Thanh lý"
-                          >
-                            <span>HĐ</span>
-                            <ExternalLink className="w-2.5 h-2.5" />
-                          </Link>
+                          <ActionMenu
+                            iconOnly
+                            variant="ghost"
+                            label="Mở nhanh phân hệ"
+                            items={[
+                              {
+                                key: "decisions",
+                                label: "Quyết định khóa",
+                                icon: <FileText className="w-3.5 h-3.5 text-slate-600" />,
+                                href: `/records/decisions?course=${encodeURIComponent(r.maKhoa)}`,
+                              },
+                              {
+                                key: "lesson-plans",
+                                label: "Giáo án & Sổ theo dõi",
+                                icon: <BookOpen className="w-3.5 h-3.5 text-indigo-600" />,
+                                tone: "primary",
+                                href: lpHref,
+                              },
+                              {
+                                key: "contracts",
+                                label: "Hợp đồng & Thanh lý",
+                                icon: <ExternalLink className="w-3.5 h-3.5 text-emerald-600" />,
+                                tone: "success",
+                                href: `/records/contracts?course=${encodeURIComponent(r.maKhoa)}`,
+                              },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { updateSessionEdge as updateSession } from "@/lib/auth-edge";
-import { canAccessApiPath, canAccessPath } from "@/lib/permissions";
+import {
+  canAccessApiPath,
+  canAccessPath,
+  getDefaultHomePathForRole,
+  isTienThanhOtoScopedRole,
+} from "@/lib/permissions";
 import { getLiveRbacMatrix } from "@/lib/rbac-server";
 import {
   DEVICE_COOKIE_NAME,
@@ -98,7 +103,9 @@ export async function proxy(request: NextRequest) {
       const deviceOk = await verifyDeviceTrustForSession(request, authState.user);
       if (deviceOk) {
         return withSecurityHeaders(
-          NextResponse.redirect(new URL("/", request.url))
+          NextResponse.redirect(
+            new URL(getDefaultHomePathForRole(authState.user.role), request.url)
+          )
         );
       }
       // Nếu phiên cũ thuộc máy chưa xác thực OTP hoặc đã bị thu hồi -> xóa session cũ để hiện trang đăng nhập
@@ -184,6 +191,13 @@ export async function proxy(request: NextRequest) {
     if (!canAccessPath(authState.user.role, fullPathWithSearch, rbacMatrix)) {
       if (request.headers.has("next-action")) {
         return withSecurityHeaders(authState.response);
+      }
+      if (path === "/" && isTienThanhOtoScopedRole(authState.user.role)) {
+        return withSecurityHeaders(
+          NextResponse.redirect(
+            new URL(getDefaultHomePathForRole(authState.user.role), request.url)
+          )
+        );
       }
       const deniedUrl = new URL("/forbidden", request.url);
       deniedUrl.searchParams.set("from", path);

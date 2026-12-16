@@ -61,10 +61,12 @@ export default function EditCourseModal({
   course,
   onClose,
   onSaved,
+  isTienThanhOtoOnly = false,
 }: {
   course: EditableCourseValues | null;
   onClose: () => void;
   onSaved?: (updated: EditableCourseValues) => void;
+  isTienThanhOtoOnly?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -99,7 +101,7 @@ export default function EditCourseModal({
     setForm({
       TenKhoa: course.name || course.id,
       Hang: course.hangXe || "B-SS",
-      TrungTam: course.trungTam || "Đại Phát",
+      TrungTam: isTienThanhOtoOnly ? "Tiến Thành" : course.trungTam || "Đại Phát",
       LuuLuong: Number(course.hv) || 0,
       TinhTrang: course.rawStatus || "Đang đào tạo",
       NgayKhaiGiang: course.khaiGiang || "",
@@ -273,7 +275,10 @@ export default function EditCourseModal({
                   onChange={(e) => setForm({ ...form, Hang: e.target.value })}
                   className="w-full h-9 px-2.5 rounded-lg border border-slate-200/90 bg-white text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500"
                 >
-                  {["B-SS", "B-TD", "C1", "C", "D2", "D", "A1", "A"].map((h) => (
+                  {(isTienThanhOtoOnly
+                    ? ["B-SS", "B-TD", "C1", "C", "D2", "D"]
+                    : ["B-SS", "B-TD", "C1", "C", "D2", "D", "A1", "A"]
+                  ).map((h) => (
                     <option key={h} value={h}>
                       Hạng {h}
                     </option>
@@ -285,14 +290,20 @@ export default function EditCourseModal({
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Cơ sở đào tạo
                 </label>
-                <select
-                  value={form.TrungTam}
-                  onChange={(e) => setForm({ ...form, TrungTam: e.target.value })}
-                  className="w-full h-9 px-2.5 rounded-lg border border-slate-200/90 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
-                >
-                  <option value="Đại Phát">Đại Phát</option>
-                  <option value="Tiến Thành">Tiến Thành</option>
-                </select>
+                {isTienThanhOtoOnly ? (
+                  <div className="w-full h-9 px-3 rounded-lg border border-cyan-200 bg-cyan-50/70 flex items-center text-sm font-extrabold text-cyan-800">
+                    Tiến Thành
+                  </div>
+                ) : (
+                  <select
+                    value={form.TrungTam}
+                    onChange={(e) => setForm({ ...form, TrungTam: e.target.value })}
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-200/90 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="Đại Phát">Đại Phát</option>
+                    <option value="Tiến Thành">Tiến Thành</option>
+                  </select>
+                )}
               </div>
 
               <div>
@@ -535,14 +546,16 @@ export default function EditCourseModal({
 
         {/* Footer — Tách rõ Lưu Ngày Khóa vs Chuyển sang Phân công Xe/GV */}
         <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <Link
-            href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
-            onClick={onClose}
-            className="text-xs font-bold text-slate-600 hover:text-indigo-700 inline-flex items-center gap-1.5"
-          >
-            <Car className="w-4 h-4 text-indigo-600" />
-            <span>Chuyển sang Phân công Xe &amp; Giáo viên &rarr;</span>
-          </Link>
+          {!isTienThanhOtoOnly && (
+            <Link
+              href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
+              onClick={onClose}
+              className="text-xs font-bold text-slate-600 hover:text-indigo-700 inline-flex items-center gap-1.5"
+            >
+              <Car className="w-4 h-4 text-indigo-600" />
+              <span>Chuyển sang Phân công Xe &amp; Giáo viên &rarr;</span>
+            </Link>
+          )}
 
           <div className="flex items-center gap-2 ml-auto">
             <button

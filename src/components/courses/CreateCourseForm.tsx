@@ -55,7 +55,11 @@ function courseLicenseLevel(hang: string): number | null {
   return licenseLevel(h);
 }
 
-export default function CreateCourseForm() {
+export default function CreateCourseForm({
+  isTienThanhOtoOnly = false,
+}: {
+  isTienThanhOtoOnly?: boolean;
+}) {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -71,7 +75,7 @@ export default function CreateCourseForm() {
     MaKhoa: '',
     Hang: 'B-SS',
     LuuLuong: 0,
-    TrungTam: 'Đại Phát',
+    TrungTam: isTienThanhOtoOnly ? 'Tiến Thành' : 'Đại Phát',
     NgayKhaiGiang: '',
     NgayBeGiang: '',
     NgayTotNghiep: '',
@@ -233,6 +237,11 @@ export default function CreateCourseForm() {
     if (res.success) {
       if (isEnoughCarsAndTeachers) {
         setDecisionExportMaKhoa(cleanMaKhoa);
+      } else if (isTienThanhOtoOnly) {
+        alert("Khởi tạo khóa học Ô tô Tiến Thành thành công! Chuyển sang màn hình Nhập hồ sơ tuyển sinh Ô tô.");
+        router.push(
+          `/admissions/oto?center=${encodeURIComponent("Tiến Thành")}&courseId=${encodeURIComponent(cleanMaKhoa)}`
+        );
       } else {
         alert("Khởi tạo khóa học thành công! Khóa học đang ở trạng thái chờ duyệt. (Bạn có thể gán đủ Xe & Giáo viên ở mục Phân công để xuất Quyết định mở khóa).");
         router.push('/courses/approval');
@@ -296,14 +305,20 @@ export default function CreateCourseForm() {
           {step === 1 && (
             <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-2xs self-start sm:self-auto">
               <span className="text-xs sm:text-sm font-semibold text-slate-600">Trung tâm:</span>
-              <select
-                value={formData.TrungTam}
-                onChange={e => setFormData({...formData, TrungTam: e.target.value})}
-                className="w-[150px] h-8 px-2 bg-slate-50 text-slate-900 text-sm font-bold border border-slate-200 rounded-md outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="Đại Phát" className="text-slate-900">Đại Phát</option>
-                <option value="Tiến Thành" className="text-slate-900">Tiến Thành</option>
-              </select>
+              {isTienThanhOtoOnly ? (
+                <span className="px-2.5 py-1 rounded-md bg-cyan-50 text-cyan-800 border border-cyan-200 text-xs sm:text-sm font-extrabold">
+                  Tiến Thành (Ô tô)
+                </span>
+              ) : (
+                <select
+                  value={formData.TrungTam}
+                  onChange={e => setFormData({...formData, TrungTam: e.target.value})}
+                  className="w-[150px] h-8 px-2 bg-slate-50 text-slate-900 text-sm font-bold border border-slate-200 rounded-md outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="Đại Phát" className="text-slate-900">Đại Phát</option>
+                  <option value="Tiến Thành" className="text-slate-900">Tiến Thành</option>
+                </select>
+              )}
             </div>
           )}
         </div>
@@ -344,32 +359,34 @@ export default function CreateCourseForm() {
         {step === 1 && (
           <div className="space-y-6">
             {/* Toggle Chế độ */}
-            <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl w-full max-w-md mx-auto mb-2 border border-slate-200 gap-1">
-              <button
-                type="button"
-                className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-sm font-semibold leading-snug transition-all cursor-pointer ${courseType === 'OTO' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
-                onClick={() => {
-                  setCourseType('OTO');
-                  if (formData.Hang === 'A' || formData.Hang === 'A1') {
-                    setFormData(prev => ({...prev, Hang: 'B-SS'}));
-                  }
-                }}
-              >
-                Khóa Ô tô
-              </button>
-              <button
-                type="button"
-                className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-sm font-semibold leading-snug transition-all cursor-pointer ${courseType === 'MOTO' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
-                onClick={() => {
-                  setCourseType('MOTO');
-                  if (formData.Hang !== 'A' && formData.Hang !== 'A1') {
-                    setFormData(prev => ({...prev, Hang: 'A1'}));
-                  }
-                }}
-              >
-                Khóa Mô tô (A1, A)
-              </button>
-            </div>
+            {!isTienThanhOtoOnly && (
+              <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl w-full max-w-md mx-auto mb-2 border border-slate-200 gap-1">
+                <button
+                  type="button"
+                  className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-sm font-semibold leading-snug transition-all cursor-pointer ${courseType === 'OTO' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
+                  onClick={() => {
+                    setCourseType('OTO');
+                    if (formData.Hang === 'A' || formData.Hang === 'A1') {
+                      setFormData(prev => ({...prev, Hang: 'B-SS'}));
+                    }
+                  }}
+                >
+                  Khóa Ô tô
+                </button>
+                <button
+                  type="button"
+                  className={`flex-1 min-w-[130px] py-2 px-3 rounded-lg text-sm font-semibold leading-snug transition-all cursor-pointer ${courseType === 'MOTO' ? 'bg-white shadow-sm text-indigo-700' : 'text-slate-500 hover:text-slate-700'}`}
+                  onClick={() => {
+                    setCourseType('MOTO');
+                    if (formData.Hang !== 'A' && formData.Hang !== 'A1') {
+                      setFormData(prev => ({...prev, Hang: 'A1'}));
+                    }
+                  }}
+                >
+                  Khóa Mô tô (A1, A)
+                </button>
+              </div>
+            )}
 
             <div className="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
               <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -952,14 +969,36 @@ export default function CreateCourseForm() {
         open={Boolean(decisionExportMaKhoa)}
         maKhoa={decisionExportMaKhoa}
         autoDownloadOnLoad={autoExportDecision}
-        doneButtonLabel="Sang Danh Sách Khóa Chờ Duyệt"
+        doneButtonLabel={
+          isTienThanhOtoOnly
+            ? "Sang Nhập Hồ Sơ Tuyển Sinh Ô Tô"
+            : "Sang Danh Sách Khóa Chờ Duyệt"
+        }
         onDone={() => {
+          const targetId = decisionExportMaKhoa;
           setDecisionExportMaKhoa(null);
-          router.push('/courses/approval');
+          if (isTienThanhOtoOnly) {
+            router.push(
+              `/admissions/oto?center=${encodeURIComponent("Tiến Thành")}${
+                targetId ? `&courseId=${encodeURIComponent(targetId)}` : ""
+              }`
+            );
+          } else {
+            router.push('/courses/approval');
+          }
         }}
         onClose={() => {
+          const targetId = decisionExportMaKhoa;
           setDecisionExportMaKhoa(null);
-          router.push('/courses/approval');
+          if (isTienThanhOtoOnly) {
+            router.push(
+              `/admissions/oto?center=${encodeURIComponent("Tiến Thành")}${
+                targetId ? `&courseId=${encodeURIComponent(targetId)}` : ""
+              }`
+            );
+          } else {
+            router.push('/courses/approval');
+          }
         }}
       />
     </Card>

@@ -7,6 +7,32 @@ import {
   refreshZaloToken,
   buildSanitizedTemplateData,
 } from "@/actions/zalo";
+import { runCourseGroupAutoLifecycle } from "@/actions/zalo-groups";
+
+const GROUP_SYNC_INTERVAL_MS = 15 * 60 * 1000;
+let lastGroupLifecycleSyncAt = 0;
+
+async function maybeRunGroupLifecycle() {
+  const now = Date.now();
+  if (now - lastGroupLifecycleSyncAt < GROUP_SYNC_INTERVAL_MS) {
+    return null;
+  }
+  lastGroupLifecycleSyncAt = now;
+  try {
+    const res = await runCourseGroupAutoLifecycle({ dryRun: false });
+    if (res.createdCount > 0 || res.closedCount > 0 || res.errors.length > 0) {
+      return {
+        createdCount: res.createdCount,
+        closedCount: res.closedCount,
+        errors: res.errors,
+      };
+    }
+    return null;
+  } catch (err: any) {
+    console.error("[ZaloWorker] Group lifecycle error:", err?.message || err);
+    return { createdCount: 0, closedCount: 0, errors: [err?.message || "Unknown"] };
+  }
+}
 
 /**
  * GET /api/zalo/process-queue
@@ -45,10 +71,12 @@ export async function GET(request: Request) {
     const dueItems = dueItemsResult.recordset;
 
     if (dueItems.length === 0) {
+      const groupSync = await maybeRunGroupLifecycle();
       return NextResponse.json({
         success: true,
         message: "Không có tin nhắn nào trong hàng đợi cần gửi.",
         processed: 0,
+        ...(groupSync ? { groupSync } : {}),
       });
     }
 
@@ -231,6 +259,8 @@ export async function GET(request: Request) {
       }
     }
 
+    const groupSync = await maybeRunGroupLifecycle();
+
     return NextResponse.json({
       success: true,
       message: `Đã xử lý ${dueItems.length} tin nhắn trong hàng đợi.`,
@@ -238,6 +268,7 @@ export async function GET(request: Request) {
       sent: results.sent,
       failed: results.failed,
       errors: results.errors.length > 0 ? results.errors : undefined,
+      ...(groupSync ? { groupSync } : {}),
     });
   } catch (err: any) {
     console.error("[ZaloWorker] Fatal error in process-queue API:", err);

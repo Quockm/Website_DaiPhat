@@ -56,6 +56,19 @@ export default function DisplayScaleControl() {
   }, []);
 
   useEffect(() => {
+    const onOtherPopover = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail && detail !== "scale") {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("dp-header-popover-open", onOtherPopover);
+    return () => {
+      window.removeEventListener("dp-header-popover-open", onOtherPopover);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -95,8 +108,16 @@ export default function DisplayScaleControl() {
     <div ref={containerRef} className="relative shrink-0">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+        onClick={() => {
+          const nextOpen = !open;
+          setOpen(nextOpen);
+          if (nextOpen) {
+            window.dispatchEvent(
+              new CustomEvent("dp-header-popover-open", { detail: "scale" })
+            );
+          }
+        }}
+        className={`inline-flex items-center h-8 gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors cursor-pointer ${
           isCustom
             ? "border-indigo-200 bg-indigo-50/90 text-indigo-700 hover:bg-indigo-100/80"
             : "border-slate-200/90 bg-slate-50/80 text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"

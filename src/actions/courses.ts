@@ -3,8 +3,22 @@
 import { revalidatePath } from 'next/cache';
 import sql from 'mssql';
 import { getDbConnection } from '@/lib/db';
-import { requireModulePermission } from '@/lib/auth';
+import { getSession, requireAuth, requireModulePermission } from '@/lib/auth';
+import {
+  isMotoLicenseHang,
+  isTienThanhOtoScopedRole,
+  TIEN_THANH_CENTER_NAME,
+} from '@/lib/permissions';
 import { toDmyDash } from '@/lib/date-utils';
+
+async function requireCourseManagementOrTienThanhOto() {
+  const session = await requireAuth();
+  if (isTienThanhOtoScopedRole(session.role)) {
+    return { session, isTienThanhOtoOnly: true };
+  }
+  await requireModulePermission("dao_tao_khoa");
+  return { session, isTienThanhOtoOnly: false };
+}
 
 export async function getConfigRates(_trungTam?: string) {
   try {
@@ -24,6 +38,13 @@ export async function getConfigRates(_trungTam?: string) {
 
 export async function getAvailableResources(hangKhoa: string, ngayKhaiGiang?: string, ngayBeGiang?: string, trungTam: string = 'Đại Phát') {
   try {
+    const session = await getSession();
+    if (session && isTienThanhOtoScopedRole(session.role)) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+      if (isMotoLicenseHang(hangKhoa)) {
+        return { cars: [], teachers: [] };
+      }
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
     const activeCourseFilter = `
@@ -171,14 +192,53 @@ export async function createCourse(data: {
     toDmyDash(dateStr || "", true);
 
   try {
-    await requireModulePermission("dao_tao_khoa");
+    const { isTienThanhOtoOnly } = await requireCourseManagementOrTienThanhOto();
     const cleanMaKhoa = (data.MaKhoa || '').trim();
     const cleanTenKhoa = (data.TenKhoa || '').trim();
     if (!cleanMaKhoa || !cleanTenKhoa) {
       return { success: false, error: "Vui lòng nhập đầy đủ Mã khóa và Tên khóa." };
     }
+    if (isTienThanhOtoOnly && isMotoLicenseHang(data.Hang)) {
+      return {
+        success: false,
+        error: "Tài khoản này chỉ được phép tạo khóa Ô tô cho Trung tâm Tiến Thành!",
+      };
+    }
+    const effectiveTrungTam = isTienThanhOtoOnly
+      ? TIEN_THANH_CENTER_NAME
+      : (data.TrungTam || 'Đại Phát').trim();
 
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+
+    let allowedCars = Array.isArray(data.cars) ? data.cars : [];
+    let allowedTeachers = Array.isArray(data.teachers) ? data.teachers : [];
+
+    if (isTienThanhOtoOnly) {
+      if (allowedCars.length > 0) {
+        const carCheck = await pool
+          .request()
+          .input('TT', sql.NVarChar, TIEN_THANH_CENTER_NAME)
+          .query(
+            `SELECT LTRIM(RTRIM(BienSo)) AS BienSo FROM App_PhuongTien WHERE ISNULL(TrungTam, N'Đại Phát') = @TT AND BienSo IS NOT NULL`
+          );
+        const validPlates = new Set(
+          carCheck.recordset.map((r: any) => String(r.BienSo || '').trim())
+        );
+        allowedCars = allowedCars.filter((bs) => validPlates.has(String(bs || '').trim()));
+      }
+      if (allowedTeachers.length > 0) {
+        const gvCheck = await pool
+          .request()
+          .input('TT', sql.NVarChar, TIEN_THANH_CENTER_NAME)
+          .query(
+            `SELECT Id FROM App_GiaoVien WHERE ISNULL(TrungTam, N'Đại Phát') = @TT`
+          );
+        const validTeacherIds = new Set(
+          gvCheck.recordset.map((r: any) => Number(r.Id))
+        );
+        allowedTeachers = allowedTeachers.filter((id) => validTeacherIds.has(Number(id)));
+      }
+    }
     const dupRes = await pool.request()
       .input('CheckMaKhoa', sql.NVarChar, cleanMaKhoa)
       .query(`
@@ -199,6 +259,10 @@ export async function createCourse(data: {
     try {
       const request = new sql.Request(transaction);
       
+      const initialTinhTrang = isTienThanhOtoOnly ? 'Đang tuyển sinh' : 'Chờ duyệt';
+      const initialDuyetXe = isTienThanhOtoOnly && allowedCars.length > 0 ? 1 : 0;
+      const initialDuyetGv = isTienThanhOtoOnly && allowedTeachers.length > 0 ? 1 : 0;
+
       // 1. Insert App_Khoa
       request.input('MaKhoa', sql.NVarChar, cleanMaKhoa);
       request.input('TenKhoa', sql.NVarChar, cleanTenKhoa);
@@ -208,12 +272,15 @@ export async function createCourse(data: {
       request.input('NgayBeGiang', sql.NVarChar, formatToDMY(data.NgayBeGiang));
       request.input('NgayTotNghiep', sql.NVarChar, formatToDMY(data.NgayTotNghiep));
       request.input('NgaySatHach', sql.NVarChar, formatToDMY(data.NgaySatHach));
-      request.input('TrungTam', sql.NVarChar, data.TrungTam || 'Đại Phát');
+      request.input('TinhTrang', sql.NVarChar, initialTinhTrang);
+      request.input('TrungTam', sql.NVarChar, effectiveTrungTam);
       request.input('GhiChu', sql.NVarChar, data.GhiChu || '');
+      request.input('DuyetXe', sql.Bit, initialDuyetXe);
+      request.input('DuyetGV', sql.Bit, initialDuyetGv);
       
       await request.query(`
         INSERT INTO App_Khoa (MaKhoa, TenKhoa, Hang, LuuLuong, NgayKhaiGiang, NgayBeGiang, NgayTotNghiep, NgaySatHach, TinhTrang, TrungTam, GhiChu, DuyetXe, DuyetGV, DuyetHoSo, CreatedAt)
-        VALUES (@MaKhoa, @TenKhoa, @Hang, @LuuLuong, @NgayKhaiGiang, @NgayBeGiang, @NgayTotNghiep, @NgaySatHach, N'Chờ duyệt', @TrungTam, @GhiChu, 0, 0, 0, GETDATE())
+        VALUES (@MaKhoa, @TenKhoa, @Hang, @LuuLuong, @NgayKhaiGiang, @NgayBeGiang, @NgayTotNghiep, @NgaySatHach, @TinhTrang, @TrungTam, @GhiChu, @DuyetXe, @DuyetGV, 0, GETDATE())
       `);
       
       // 2. Insert App_DieuChinh_Khoa (Schedule details)
@@ -233,7 +300,7 @@ export async function createCourse(data: {
       `);
       
       // 3. Insert App_PhanCong_Xe
-      for (const car of data.cars) {
+      for (const car of allowedCars) {
         const carReq = new sql.Request(transaction);
         carReq.input('MaKhoa', sql.NVarChar, cleanMaKhoa);
         carReq.input('BienSoXe', sql.NVarChar, car);
@@ -241,7 +308,7 @@ export async function createCourse(data: {
       }
       
       // 4. Insert App_PhanCong_GV
-      for (const gv of data.teachers) {
+      for (const gv of allowedTeachers) {
         const gvReq = new sql.Request(transaction);
         gvReq.input('MaKhoa', sql.NVarChar, cleanMaKhoa);
         gvReq.input('MaGV', sql.NVarChar, gv.toString());
@@ -253,9 +320,20 @@ export async function createCourse(data: {
       await emitSystemNotification({
         category: 'new_course',
         title: `Khóa đào tạo mới: ${cleanTenKhoa} (Hạng ${data.Hang})`,
-        message: `Khóa ${cleanTenKhoa} [${cleanMaKhoa}] tại cơ sở ${data.TrungTam || 'Đại Phát'} vừa được khởi tạo (${data.LuuLuong} HV), đang chờ xét duyệt.`,
+        message: `Khóa ${cleanTenKhoa} [${cleanMaKhoa}] tại cơ sở ${effectiveTrungTam} vừa được khởi tạo (${data.LuuLuong} HV).`,
         linkUrl: '/courses/approval',
         moduleIds: ['dao_tao_khoa', 'dao_tao'],
+      });
+
+      const isMotoCourse = data.Hang === 'A1' || data.Hang === 'A' || data.Hang === 'A2';
+      await emitSystemNotification({
+        category: 'new_course',
+        title: `Tạo nhóm Zalo & gắn link: ${cleanTenKhoa} (Hạng ${data.Hang})`,
+        message: `Khóa ${cleanTenKhoa} [${cleanMaKhoa}] tại cơ sở ${effectiveTrungTam} vừa được mở. Phòng Tuyển sinh vui lòng tạo nhóm Zalo lớp và gắn link tại trang Tuyển sinh ${isMotoCourse ? 'Mô tô' : 'Ô tô'}.`,
+        linkUrl: isMotoCourse
+          ? `/admissions/moto?course=${encodeURIComponent(cleanMaKhoa)}`
+          : `/admissions/oto?course=${encodeURIComponent(cleanMaKhoa)}`,
+        moduleIds: ['tuyen_sinh'],
       });
 
       revalidatePath('/');
@@ -303,14 +381,47 @@ export async function updateCourseScheduleAndInfo(data: {
     toDmyDash(dateStr || "", true);
 
   try {
-    await requireModulePermission("dao_tao_khoa");
+    const { isTienThanhOtoOnly } = await requireCourseManagementOrTienThanhOto();
     const cleanMaKhoa = (data.MaKhoa || "").trim();
     const cleanTenKhoa = (data.TenKhoa || "").trim() || cleanMaKhoa;
     if (!cleanMaKhoa) {
       return { success: false, error: "Không xác định được Mã khóa cần cập nhật." };
     }
+    if (isTienThanhOtoOnly && isMotoLicenseHang(data.Hang)) {
+      return {
+        success: false,
+        error: "Tài khoản này chỉ được phép cập nhật khóa Ô tô của Trung tâm Tiến Thành!",
+      };
+    }
 
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+    if (isTienThanhOtoOnly) {
+      const targetCheck = await pool
+        .request()
+        .input("CheckMaKhoa", sql.NVarChar, cleanMaKhoa)
+        .query(`
+          SELECT TOP 1
+            LTRIM(RTRIM(ISNULL(NULLIF(LTRIM(RTRIM(TrungTam)), N''), N'Đại Phát'))) AS TrungTam,
+            LTRIM(RTRIM(ISNULL(Hang, N''))) AS Hang
+          FROM App_Khoa
+          WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@CheckMaKhoa))
+        `);
+      const targetRow = targetCheck.recordset[0];
+      if (
+        !targetRow ||
+        targetRow.TrungTam !== TIEN_THANH_CENTER_NAME ||
+        isMotoLicenseHang(targetRow.Hang)
+      ) {
+        return {
+          success: false,
+          error: "Bạn chỉ được phép điều chỉnh ngày của các khóa Ô tô thuộc Trung tâm Tiến Thành!",
+        };
+      }
+    }
+
+    const effectiveTrungTam = isTienThanhOtoOnly
+      ? TIEN_THANH_CENTER_NAME
+      : (data.TrungTam || "Đại Phát").trim();
     const transaction = new sql.Transaction(pool);
     await transaction.begin();
 
@@ -333,7 +444,7 @@ export async function updateCourseScheduleAndInfo(data: {
       req.input("TenKhoa", sql.NVarChar, cleanTenKhoa);
       req.input("Hang", sql.NVarChar, (data.Hang || "B-SS").trim());
       req.input("LuuLuong", sql.Int, Math.max(0, Number(data.LuuLuong) || 0));
-      req.input("TrungTam", sql.NVarChar, (data.TrungTam || "Đại Phát").trim());
+      req.input("TrungTam", sql.NVarChar, effectiveTrungTam);
       req.input("NgayKhaiGiang", sql.NVarChar, kg);
       req.input("NgayBeGiang", sql.NVarChar, bg);
       req.input("NgayTotNghiep", sql.NVarChar, tn);
@@ -482,6 +593,14 @@ function determineCourseStatus(r: any): string {
 
 export async function getCourses(trungTam?: string) {
   try {
+    const session = await getSession();
+    const isTienThanhOtoOnly = Boolean(
+      session && isTienThanhOtoScopedRole(session.role)
+    );
+    if (isTienThanhOtoOnly) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+    }
+
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
     let queryStr = `
@@ -534,10 +653,13 @@ export async function getCourses(trungTam?: string) {
       queryStr += ` AND LTRIM(RTRIM(ISNULL(NULLIF(LTRIM(RTRIM(a.TrungTam)), N''), N'Đại Phát'))) = @TrungTam`;
       request.input('TrungTam', sql.NVarChar, trungTam.trim());
     }
+    if (isTienThanhOtoOnly) {
+      queryStr += ` AND LTRIM(RTRIM(ISNULL(a.Hang, N''))) NOT IN (N'A1', N'A', N'A2')`;
+    }
 
     const result = await request.query(queryStr);
     
-    return result.recordset.map(r => {
+    const mapped = result.recordset.map(r => {
       const khaiGiang = toDmyDash(r.khaiGiang || '', true);
       const beGiang = toDmyDash(r.beGiang || '', true);
       const totNghiep = toDmyDash(r.totNghiep || '', true);
@@ -592,6 +714,12 @@ export async function getCourses(trungTam?: string) {
         trungTam: r.TrungTam,
       };
     });
+    if (isTienThanhOtoOnly) {
+      return mapped.filter(
+        (c) => c.trungTam === TIEN_THANH_CENTER_NAME && c.type === 'OTO'
+      );
+    }
+    return mapped;
   } catch (err) {
     console.error("Error fetching courses:", err);
     return [];
@@ -635,6 +763,15 @@ export async function getCourseDetails(courseId: string) {
     if (courseResult.recordset.length === 0) return null;
     
     const rawCourse = courseResult.recordset[0];
+    const session = await getSession();
+    if (
+      session &&
+      isTienThanhOtoScopedRole(session.role) &&
+      (rawCourse.TrungTam !== TIEN_THANH_CENTER_NAME ||
+        isMotoLicenseHang(rawCourse.HangXe))
+    ) {
+      return null;
+    }
     const course = {
       ...rawCourse,
       KhaiGiang: toDmyDash(rawCourse.KhaiGiang || '', true),
@@ -716,6 +853,13 @@ export async function getCourseDetails(courseId: string) {
 
 export async function getCurrentCapacity(trungTam: string = 'Đại Phát', hang: string = '') {
   try {
+    const session = await getSession();
+    if (session && isTienThanhOtoScopedRole(session.role)) {
+      trungTam = TIEN_THANH_CENTER_NAME;
+      if (hang === 'A1' || hang === 'A' || hang === 'MOTO') {
+        return 0;
+      }
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
     
     let condition = "LTRIM(RTRIM(ISNULL(a.Hang, N''))) NOT IN ('A1', 'A', 'A2')"; // Default for OTO

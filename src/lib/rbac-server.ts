@@ -6,8 +6,11 @@ import { getDbConnection } from "@/lib/db";
 import {
   DEFAULT_ROLE_MATRIX,
   getDefaultRbacMatrixMap,
+  isMotoLicenseHang,
+  isTienThanhOtoScopedRole,
   normalizeRole,
   ROLES,
+  TIEN_THANH_CENTER_NAME,
   type RbacMatrixMap,
 } from "@/lib/permissions";
 
@@ -123,7 +126,7 @@ function sanitizeRoleList(rawRoles: unknown, adminOnly?: boolean): string[] {
   if (Array.isArray(rawRoles)) {
     for (const r of rawRoles) {
       const norm = normalizeRole(String(r || ""));
-      if (validSet.has(norm)) {
+      if (validSet.has(norm) && !isTienThanhOtoScopedRole(norm)) {
         next.add(norm);
       }
     }
@@ -275,4 +278,63 @@ export async function resetRbacMatrixToDefault(actorLabel: string) {
   };
   writeLocalSnapshot(result);
   return result;
+}
+
+/**
+ * Kiểm tra khóa học có thuộc Trung tâm Tiến Thành (hệ Ô tô) hay không.
+ * Dùng để khóa cứng dữ liệu cho vai trò TIEN_THANH_OTO_ROLE trên Server Actions & API Routes.
+ */
+export async function assertTienThanhOtoCourseOwnership(
+  rawMaKhoa: string
+): Promise<void> {
+  const code = String(rawMaKhoa || "").trim();
+  if (!code || code === "HANG_CHO") {
+    throw new Error("Mã khóa học không hợp lệ.");
+  }
+  const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+  const res = await pool
+    .request()
+    .input("MaKhoa", sql.NVarChar(100), code)
+    .query(`
+      SELECT TOP 1
+        ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') AS TrungTam,
+        ISNULL(LTRIM(RTRIM(Hang)), N'') AS Hang
+      FROM dbo.App_Khoa
+      WHERE LTRIM(RTRIM(MaKhoa)) = @MaKhoa
+         OR LTRIM(RTRIM(TenKhoa)) = @MaKhoa
+      ORDER BY CASE WHEN LTRIM(RTRIM(MaKhoa)) = @MaKhoa THEN 0 ELSE 1 END ASC
+    `);
+  const row = res.recordset[0];
+  if (!row || row.TrungTam !== TIEN_THANH_CENTER_NAME || isMotoLicenseHang(row.Hang)) {
+    throw new Error(
+      "Tài khoản Tiến Thành (Ô tô) chỉ được phép thao tác trên các khóa Ô tô thuộc Trung tâm Tiến Thành."
+    );
+  }
+}
+
+export async function assertTienThanhOtoStudentOwnership(
+  rawMaDk: string
+): Promise<void> {
+  const maDk = String(rawMaDk || "").trim();
+  if (!maDk) {
+    throw new Error("Mã học viên không hợp lệ.");
+  }
+  const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
+  const res = await pool
+    .request()
+    .input("MaDK", sql.NVarChar(100), maDk)
+    .query(`
+      SELECT TOP 1
+        ISNULL(LTRIM(RTRIM(k.TrungTam)), ISNULL(LTRIM(RTRIM(h.TrungTamDangKy)), N'Đại Phát')) AS TrungTam,
+        ISNULL(LTRIM(RTRIM(k.Hang)), ISNULL(LTRIM(RTRIM(h.HangDangKy)), N'')) AS Hang
+      FROM dbo.App_HocVien_V2 h
+      LEFT JOIN dbo.App_Khoa k ON LTRIM(RTRIM(k.MaKhoa)) = LTRIM(RTRIM(h.MaKhoa))
+      WHERE LTRIM(RTRIM(h.MaDK)) = @MaDK
+    `);
+  const row = res.recordset[0];
+  if (!row || row.TrungTam !== TIEN_THANH_CENTER_NAME || isMotoLicenseHang(row.Hang)) {
+    throw new Error(
+      "Tài khoản Tiến Thành (Ô tô) chỉ được phép thao tác trên học viên Ô tô thuộc Trung tâm Tiến Thành."
+    );
+  }
 }

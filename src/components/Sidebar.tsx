@@ -1,6 +1,11 @@
 "use client";
 
-import { hasPermission, type RbacMatrixMap } from "@/lib/permissions";
+import {
+  getDefaultHomePathForRole,
+  hasPermission,
+  isTienThanhOtoScopedRole,
+  type RbacMatrixMap,
+} from "@/lib/permissions";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect, useMemo } from "react";
@@ -340,6 +345,7 @@ const navItems: NavItem[] = [
     icon: BellRing,
     subItems: [
       { name: "Lộ trình ZNS 6 Giai đoạn", href: "/zalo-oa/journey", implemented: true },
+      { name: "Nhóm Zalo khóa học", href: "/zalo-oa/groups", implemented: true },
       {
         name: "Chiến dịch đơn lẻ",
         href: "/zalo-oa/campaigns",
@@ -582,8 +588,9 @@ export default function Sidebar({
   const currentTab = searchParams?.get("tab") || null;
   const currentDept = searchParams?.get("dept") || null;
   const currentCenter = searchParams?.get("center");
+  const isTienThanhOtoOnly = isTienThanhOtoScopedRole(userRole);
   const centerSuffix =
-    currentCenter === "Tiến Thành"
+    isTienThanhOtoOnly || currentCenter === "Tiến Thành"
       ? `?center=${encodeURIComponent("Tiến Thành")}`
       : "";
 
@@ -592,16 +599,20 @@ export default function Sidebar({
       navItems
         .map((item) => {
           if (item.subItems) {
-            const allowedSubs = item.subItems.filter((sub) =>
-              hasPermission(userRole, sub.href, rbacMatrix)
-            );
+            const allowedSubs = item.subItems
+              .filter((sub) => hasPermission(userRole, sub.href, rbacMatrix))
+              .map((sub) =>
+                isTienThanhOtoOnly && sub.href === "/courses"
+                  ? { ...sub, name: "Lịch & Điều chỉnh ngày khóa" }
+                  : sub
+              );
             if (allowedSubs.length === 0) return null;
             return { ...item, subItems: allowedSubs };
           }
           return hasPermission(userRole, item.href || item.name, rbacMatrix) ? item : null;
         })
         .filter((item): item is NavItem => item !== null),
-    [userRole, rbacMatrix]
+    [userRole, rbacMatrix, isTienThanhOtoOnly]
   );
 
   const sections = useMemo(() => {
@@ -707,7 +718,7 @@ export default function Sidebar({
       {/* Thương hiệu */}
       <div className="flex h-14 items-center justify-between border-b border-slate-800/80 px-4 shrink-0">
         <Link
-          href="/"
+          href={getDefaultHomePathForRole(userRole)}
           className="flex items-center gap-2.5 hover:opacity-90 transition-opacity min-w-0"
         >
           <div className="w-8 h-8 rounded-lg bg-white/95 p-0.5 flex items-center justify-center shrink-0 shadow-xs">
@@ -719,10 +730,12 @@ export default function Sidebar({
           </div>
           <div className="flex flex-col min-w-0 leading-tight">
             <span className="text-sm font-bold text-white tracking-tight truncate">
-              Đại Phát
+              {isTienThanhOtoOnly ? "Tiến Thành" : "Đại Phát"}
             </span>
             <span className="text-[11px] text-slate-500 font-medium truncate">
-              Quản trị Theo Phòng Ban
+              {isTienThanhOtoOnly
+                ? "Khóa & Tuyển sinh Ô tô"
+                : "Quản trị Theo Phòng Ban"}
             </span>
           </div>
         </Link>

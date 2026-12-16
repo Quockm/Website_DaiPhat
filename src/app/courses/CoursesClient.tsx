@@ -10,12 +10,14 @@ import {
   CalendarClock,
   RotateCcw,
   Layers,
+  Share2,
 } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState, useRef, useCallback, useMemo, useEffect } from "react";
 import EditCourseModal, {
   type EditableCourseValues,
 } from "@/components/courses/EditCourseModal";
+import CourseShareModal from "@/components/courses/CourseShareModal";
 
 type Course = {
   id: string;
@@ -198,11 +200,13 @@ export default function CoursesClient({
   initialCourses,
   initialCenter = "Đại Phát",
   canManageCourse = false,
+  isTienThanhOtoOnly = false,
   hideHeader = false,
 }: {
   initialCourses: Course[];
   initialCenter?: string;
   canManageCourse?: boolean;
+  isTienThanhOtoOnly?: boolean;
   title?: string;
   description?: string;
   hideHeader?: boolean;
@@ -210,11 +214,12 @@ export default function CoursesClient({
   const [activeTab, setActiveTab] = useState<"OTO" | "MOTO">("OTO");
   const [coursesState, setCoursesState] = useState<Course[]>(initialCourses);
   const [editingCourse, setEditingCourse] = useState<EditableCourseValues | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [hideGraduated, setHideGraduated] = useState(false);
   // "ALL": Hiển thị mọi khóa đang mở (+ bế giảng <= 2 tháng); "MONTH": Lọc các khóa diễn ra trong Tháng đang chọn
   const [monthScope, setMonthScope] = useState<"ALL" | "MONTH">("ALL");
   const [trungTamFilter, setTrungTamFilter] = useState(
-    initialCenter === "Tiến Thành" ? "Tiến Thành" : "Đại Phát"
+    isTienThanhOtoOnly || initialCenter === "Tiến Thành" ? "Tiến Thành" : "Đại Phát"
   );
   const [hangFilter, setHangFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -225,10 +230,13 @@ export default function CoursesClient({
   }, [initialCourses]);
 
   useEffect(() => {
-    setTrungTamFilter(initialCenter === "Tiến Thành" ? "Tiến Thành" : "Đại Phát");
-  }, [initialCenter]);
+    setTrungTamFilter(
+      isTienThanhOtoOnly || initialCenter === "Tiến Thành" ? "Tiến Thành" : "Đại Phát"
+    );
+  }, [initialCenter, isTienThanhOtoOnly]);
 
   const handleSelectCenter = (cName: string) => {
+    if (isTienThanhOtoOnly) return;
     setTrungTamFilter(cName);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
@@ -589,90 +597,85 @@ export default function CoursesClient({
           {/* Hàng 1: Tab Ô tô / Mô tô + Cơ sở + Bộ lọc chi tiết */}
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("OTO");
-                    setHangFilter("ALL");
-                    setPhaseFilter("ALL");
-                  }}
-                  className={`px-3 py-1.5 font-semibold rounded-md text-xs sm:text-sm transition-all cursor-pointer tabular-nums ${
-                    activeTab === "OTO"
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  Ô tô ({otoTabCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("MOTO");
-                    setHangFilter("ALL");
-                    setPhaseFilter("ALL");
-                  }}
-                  className={`px-3 py-1.5 font-semibold rounded-md text-xs sm:text-sm transition-all cursor-pointer tabular-nums ${
-                    activeTab === "MOTO"
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  Mô tô ({motoTabCount})
-                </button>
-              </div>
-
-              {!hideHeader && (
-                <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
-                  {["Đại Phát", "Tiến Thành"].map((cName) => (
+              {isTienThanhOtoOnly ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-900 text-xs sm:text-sm font-extrabold tabular-nums">
+                  <span>Khóa Ô tô — Trung tâm Tiến Thành ({otoTabCount})</span>
+                </div>
+              ) : (
+                <>
+                  <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
                     <button
-                      key={cName}
                       type="button"
-                      onClick={() => handleSelectCenter(cName)}
-                      className={`px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-md transition-all cursor-pointer ${
-                        trungTamFilter === cName
-                          ? "bg-white text-indigo-700 shadow-2xs"
+                      onClick={() => {
+                        setActiveTab("OTO");
+                        setHangFilter("ALL");
+                        setPhaseFilter("ALL");
+                      }}
+                      className={`px-3 py-1.5 font-semibold rounded-md text-xs sm:text-sm transition-all cursor-pointer tabular-nums ${
+                        activeTab === "OTO"
+                          ? "bg-white text-slate-900 shadow-2xs"
                           : "text-slate-500 hover:text-slate-800"
                       }`}
                     >
-                      {cName}
+                      Ô tô ({otoTabCount})
                     </button>
-                  ))}
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("MOTO");
+                        setHangFilter("ALL");
+                        setPhaseFilter("ALL");
+                      }}
+                      className={`px-3 py-1.5 font-semibold rounded-md text-xs sm:text-sm transition-all cursor-pointer tabular-nums ${
+                        activeTab === "MOTO"
+                          ? "bg-white text-slate-900 shadow-2xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      Mô tô ({motoTabCount})
+                    </button>
+                  </div>
+
+                  {!hideHeader && (
+                    <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+                      {["Đại Phát", "Tiến Thành"].map((cName) => (
+                        <button
+                          key={cName}
+                          type="button"
+                          onClick={() => handleSelectCenter(cName)}
+                          className={`px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-md transition-all cursor-pointer ${
+                            trungTamFilter === cName
+                              ? "bg-white text-indigo-700 shadow-2xs"
+                              : "text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          {cName}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
-            {/* Cụm phải: Tìm kiếm + Lọc Hạng + Lọc giai đoạn + Tick Đã bế giảng + Xóa lọc */}
-            <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto">
-              <div className="relative flex-1 sm:flex-initial">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+            {/* Cụm phải: Tìm kiếm + Lọc giai đoạn + Tick Đã bế giảng + Xóa lọc */}
+            <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto [scrollbar-width:none] w-full xl:w-auto">
+              <div className="relative w-40 xl:w-48 shrink-0">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm tên khóa (B_K22), mã khóa..."
-                  className="h-9 pl-9 pr-3 border border-slate-200/90 bg-white rounded-lg text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 w-full sm:w-52 transition-all"
+                  placeholder="Tìm tên/mã khóa..."
+                  className="h-8 pl-8 pr-2.5 border border-slate-200/90 bg-white rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 w-full transition-all"
                 />
               </div>
-
-              <select
-                value={hangFilter}
-                onChange={(e) => setHangFilter(e.target.value)}
-                aria-label="Lọc theo hạng đào tạo"
-                className="h-9 w-full sm:w-auto border border-slate-200/90 bg-white hover:border-slate-300 text-slate-700 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer"
-              >
-                {hangOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label} ({opt.count})
-                  </option>
-                ))}
-              </select>
 
               <select
                 value={phaseFilter}
                 onChange={(e) => setPhaseFilter(e.target.value)}
                 aria-label="Lọc theo giai đoạn"
-                className="h-9 w-full sm:w-auto border border-slate-200/90 bg-white hover:border-slate-300 text-slate-700 px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer"
+                className="h-8 shrink-0 border border-slate-200/90 bg-white hover:border-slate-300 text-slate-700 px-2.5 rounded-lg text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer"
               >
                 <option value="ALL">Tất cả giai đoạn</option>
                 <option value="CHUA_KG">Chưa khai giảng / Tuyển sinh</option>
@@ -684,7 +687,7 @@ export default function CoursesClient({
               </select>
 
               <label
-                className={`inline-flex items-center gap-2 h-9 text-xs font-semibold cursor-pointer px-3 rounded-lg select-none border transition-colors ${
+                className={`inline-flex items-center gap-1.5 h-8 text-xs font-semibold cursor-pointer px-2.5 rounded-lg select-none border transition-colors whitespace-nowrap shrink-0 ${
                   hideGraduated
                     ? "bg-indigo-50 text-indigo-700 border-indigo-200"
                     : "text-slate-600 hover:text-slate-900 bg-slate-50/80 border-slate-200/80"
@@ -703,20 +706,30 @@ export default function CoursesClient({
                   }}
                   className="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
                 />
-                Ẩn đã bế giảng
+                Ẩn bế giảng
               </label>
 
               {hasActiveFilter && (
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="h-9 px-2.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   title="Đặt lại toàn bộ bộ lọc"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Xóa lọc
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => setShareModalOpen(true)}
+                className="h-8 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center gap-1 shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                title="Lấy link chung chia sẻ tiến độ đào tạo cho Giáo viên (nhập hậu tố Mã khóa)"
+              >
+                <Share2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Link GV</span>
+              </button>
             </div>
           </div>
 
@@ -903,12 +916,22 @@ export default function CoursesClient({
                       <div key={course.id} className="p-3 bg-white">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <Link
-                              href={`/courses/${course.id}`}
-                              className="font-bold text-indigo-700 hover:underline break-all"
-                            >
-                              {idx + 1}. {course.name || course.id}
-                            </Link>
+                            {isTienThanhOtoOnly ? (
+                              <button
+                                type="button"
+                                onClick={() => setEditingCourse(course)}
+                                className="font-bold text-indigo-700 hover:underline break-all text-left cursor-pointer"
+                              >
+                                {idx + 1}. {course.name || course.id}
+                              </button>
+                            ) : (
+                              <Link
+                                href={`/courses/${course.id}`}
+                                className="font-bold text-indigo-700 hover:underline break-all"
+                              >
+                                {idx + 1}. {course.name || course.id}
+                              </Link>
+                            )}
                             <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 whitespace-nowrap">
                               {course.status}
                             </span>
@@ -917,29 +940,35 @@ export default function CoursesClient({
                             {course.hangXe || grp.hangKey}
                           </span>
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500 mt-1 flex items-center gap-2">
-                          <span>Mã: {course.id}</span>
-                          <span className="font-sans text-slate-400">&bull; {course.trungTam}</span>
-                        </div>
-                        {canManageCourse && (
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setEditingCourse(course)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold transition-colors cursor-pointer"
-                            >
-                              <Edit className="w-3 h-3 shrink-0" />
-                              <span>Sửa ngày</span>
-                            </button>
-                            <Link
-                              href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[11px] font-bold transition-colors"
-                            >
-                              <Car className="w-3 h-3 shrink-0" />
-                              <span>Phân công Xe &amp; GV</span>
-                            </Link>
+                        <div className="text-[11px] font-mono text-slate-500 mt-1 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span>Mã: {course.id}</span>
+                            <span className="font-sans text-slate-400">&bull; {course.trungTam}</span>
                           </div>
-                        )}
+                          {canManageCourse && (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setEditingCourse(course)}
+                                title="Sửa ngày đào tạo"
+                                className="h-7 px-2 rounded-md text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 inline-flex items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                                <span>Ngày</span>
+                              </button>
+                              {!isTienThanhOtoOnly && (
+                                <Link
+                                  href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
+                                  title="Phân công Xe & Giáo viên"
+                                  className="h-7 px-2 rounded-md text-slate-500 hover:text-teal-700 hover:bg-teal-50 inline-flex items-center gap-1 text-[11px] font-semibold transition-colors"
+                                >
+                                  <Car className="w-3.5 h-3.5" />
+                                  <span>Xe/GV</span>
+                                </Link>
+                              )}
+                            </div>
+                          )}
+                        </div>
                         <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-slate-600 tabular-nums">
                           {isOto && (
                             <div>
@@ -1002,7 +1031,7 @@ export default function CoursesClient({
           {/* Giao diện Bảng Desktop — Chia rõ theo từng Hạng & Sắp xếp theo Ngày Khai Giảng */}
           <div
             ref={tableScrollRef}
-            className="hidden md:block w-full min-w-0 max-w-full max-h-[74dvh] overflow-auto bg-white overscroll-x-contain"
+            className="hidden md:block isolate w-full min-w-0 max-w-full max-h-[74dvh] overflow-auto bg-white overscroll-x-contain"
           >
             <table className="w-max min-w-full text-left text-sm text-slate-600 border-separate border-spacing-0">
               <thead className="sticky top-0 z-30 text-xs font-bold text-slate-600 uppercase tracking-wider">
@@ -1230,60 +1259,78 @@ export default function CoursesClient({
                                   : "bg-white group-hover:bg-slate-50"
                               }`}
                             >
-                              <div className="flex flex-col gap-1.5 items-start">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[11px] font-bold text-slate-400 tabular-nums w-4">
-                                    {idx + 1}.
-                                  </span>
-                                  <Link
-                                    href={`/courses/${course.id}`}
-                                    title="Xem chi tiết khóa học & danh sách học viên"
-                                    className={`hover:underline inline-flex items-center gap-1 font-bold whitespace-nowrap ${
-                                      isCompleted ? "text-slate-700" : "text-indigo-700"
-                                    }`}
-                                  >
-                                    {course.name || course.id}
-                                  </Link>
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap ${statusClass}`}
-                                  >
-                                    {course.status}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1.5 pl-5 text-[11px] text-slate-500">
-                                  {course.name && course.name !== course.id && (
-                                    <span className="font-mono text-slate-400">
-                                      {course.id}
+                              <div className="flex items-center justify-between gap-2 w-full">
+                                <div className="flex flex-col gap-1 items-start min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[11px] font-bold text-slate-400 tabular-nums w-4">
+                                      {idx + 1}.
                                     </span>
-                                  )}
-                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700">
-                                    {course.hangXe || grp.hangKey}
-                                  </span>
-                                  <span className="text-[10px] font-medium text-slate-400">
-                                    &bull; {course.trungTam}
-                                  </span>
-                                  {canManageCourse && (
-                                    <>
+                                    {isTienThanhOtoOnly ? (
                                       <button
                                         type="button"
                                         onClick={() => setEditingCourse(course)}
-                                        title="Chỉnh sửa lịch ngày khai giảng, bế giảng, thi & giai đoạn học"
-                                        className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold transition-colors cursor-pointer"
+                                        title="Chỉnh sửa lịch ngày khóa học Ô tô Tiến Thành"
+                                        className={`hover:underline inline-flex items-center gap-1 font-bold whitespace-nowrap cursor-pointer ${
+                                          isCompleted ? "text-slate-700" : "text-indigo-700"
+                                        }`}
                                       >
-                                        <Edit className="w-2.5 h-2.5 shrink-0" />
-                                        <span>Sửa ngày</span>
+                                        {course.name || course.id}
                                       </button>
+                                    ) : (
+                                      <Link
+                                        href={`/courses/${course.id}`}
+                                        title="Xem chi tiết khóa học & danh sách học viên"
+                                        className={`hover:underline inline-flex items-center gap-1 font-bold whitespace-nowrap ${
+                                          isCompleted ? "text-slate-700" : "text-indigo-700"
+                                        }`}
+                                      >
+                                        {course.name || course.id}
+                                      </Link>
+                                    )}
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap ${statusClass}`}
+                                    >
+                                      {course.status}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 pl-5 text-[11px] text-slate-500">
+                                    {course.name && course.name !== course.id && (
+                                      <span className="font-mono text-slate-400">
+                                        {course.id}
+                                      </span>
+                                    )}
+                                    <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700">
+                                      {course.hangXe || grp.hangKey}
+                                    </span>
+                                    <span className="text-[10px] font-medium text-slate-400">
+                                      &bull; {course.trungTam}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {canManageCourse && (
+                                  <div className="inline-flex items-center gap-0.5 shrink-0 opacity-45 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingCourse(course)}
+                                      title="Chỉnh sửa lịch ngày khai giảng, bế giảng, thi & giai đoạn học"
+                                      aria-label="Sửa ngày khóa học"
+                                      className="w-7 h-7 rounded-md inline-flex items-center justify-center text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
+                                    >
+                                      <Edit className="w-3.5 h-3.5" />
+                                    </button>
+                                    {!isTienThanhOtoOnly && (
                                       <Link
                                         href={`/allocations?courseId=${encodeURIComponent(course.id)}`}
                                         title="Phân công Xe & Giáo viên cho khóa đào tạo"
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 text-[10px] font-bold transition-colors"
+                                        aria-label="Phân công Xe và Giáo viên"
+                                        className="w-7 h-7 rounded-md inline-flex items-center justify-center text-slate-500 hover:text-teal-700 hover:bg-teal-50 transition-colors"
                                       >
-                                        <Car className="w-2.5 h-2.5 shrink-0" />
-                                        <span>Phân công</span>
+                                        <Car className="w-3.5 h-3.5" />
                                       </Link>
-                                    </>
-                                  )}
-                                </div>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </td>
 
@@ -1475,6 +1522,7 @@ export default function CoursesClient({
 
       <EditCourseModal
         course={editingCourse}
+        isTienThanhOtoOnly={isTienThanhOtoOnly}
         onClose={() => setEditingCourse(null)}
         onSaved={(upd) => {
           setCoursesState((prev) =>
@@ -1493,6 +1541,12 @@ export default function CoursesClient({
             )
           );
         }}
+      />
+      <CourseShareModal
+        open={shareModalOpen}
+        courses={courses}
+        canManageBaseCode={canManageCourse}
+        onClose={() => setShareModalOpen(false)}
       />
     </div>
   );

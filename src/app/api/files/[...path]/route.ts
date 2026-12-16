@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { isTienThanhOtoScopedRole } from "@/lib/permissions";
+import { assertTienThanhOtoCourseOwnership } from "@/lib/rbac-server";
 import { readStorageFile, sanitizeRelativePath } from "@/lib/storage";
 
 const INLINE_SAFE_MIMES = new Set([
@@ -28,6 +30,17 @@ export async function GET(
 
     const decodedSegments = pathSegments.map((seg) => decodeURIComponent(seg));
     const relativePath = sanitizeRelativePath(decodedSegments.join("/"));
+
+    if (isTienThanhOtoScopedRole(session.role)) {
+      if (
+        relativePath.startsWith("Luu_Tru_Giao_an/Giao_an_Oto/") &&
+        decodedSegments[2]
+      ) {
+        await assertTienThanhOtoCourseOwnership(decodedSegments[2]);
+      } else if (!relativePath.startsWith("Ho_so_Hoc_vien/")) {
+        return new NextResponse("Forbidden", { status: 403 });
+      }
+    }
 
     const fileData = await readStorageFile(relativePath);
     if (!fileData) {

@@ -226,7 +226,20 @@ export default function ZaloUnreadNotifier({
     };
   }, [enabled, fetchUnread, onUnreadCountChange]);
 
-  // Đóng dropdown khi click ra ngoài
+  // Đóng dropdown khi click ra ngoài hoặc khi mở popover khác trên thanh Header
+  useEffect(() => {
+    const onOtherPopover = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail && detail !== "zalo") {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("dp-header-popover-open", onOtherPopover);
+    return () => {
+      window.removeEventListener("dp-header-popover-open", onOtherPopover);
+    };
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const onClickOutside = (e: MouseEvent) => {
@@ -279,17 +292,29 @@ export default function ZaloUnreadNotifier({
 
   if (!enabled) return null;
 
+  const stackContainer =
+    portalBody && typeof document !== "undefined"
+      ? document.getElementById("dp-floating-notifications-stack")
+      : null;
+  const floatingPortalTarget = stackContainer || portalBody;
+
   return (
     <>
       {/* 1. NÚT CHUÔNG TIN NHẮN ZALO OA TRÊN THANH HEADER */}
-      <div ref={dropdownRef} className="relative">
+      <div ref={dropdownRef} className="relative shrink-0">
         <button
           type="button"
           onClick={() => {
-            setOpen((v) => !v);
-            if (!open) fetchUnread();
+            const nextOpen = !open;
+            setOpen(nextOpen);
+            if (nextOpen) {
+              window.dispatchEvent(
+                new CustomEvent("dp-header-popover-open", { detail: "zalo" })
+              );
+              fetchUnread();
+            }
           }}
-          className={`relative inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+          className={`relative inline-flex items-center h-8 gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-all cursor-pointer ${
             unreadMessages > 0
               ? "border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 shadow-2xs"
               : "border-slate-200/90 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900"
@@ -316,7 +341,7 @@ export default function ZaloUnreadNotifier({
 
         {/* BẢNG DROPDOWN DANH SÁCH KHÁCH NHẮN CHƯA ĐỌC */}
         {open && (
-          <div className="absolute right-0 top-full mt-2 w-[calc(100vw-1.5rem)] sm:w-[380px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)] z-50 overflow-hidden">
+          <div className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[380px] rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_-12px_rgba(15,23,42,0.25)] z-50 overflow-hidden">
             <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <MessageSquareMore className="w-4 h-4 text-sky-400 shrink-0" />
@@ -438,11 +463,17 @@ export default function ZaloUnreadNotifier({
         )}
       </div>
 
-      {/* 2. THẺ THÔNG BÁO NỔI GÓC DƯỚI PHẢI KHI CÓ TIN NHẮN ZALO CHƯA ĐỌC / VỪA ĐẾN */}
+      {/* 2. THẺ THÔNG BÁO NỔI GÓC DƯỚI PHẢI KHI CÓ TIN NHẮN ZALO CHƯA ĐỌC / VỪA ĐẾN (TỰ ĐỘNG XẾP CHỒNG CÙNG TOAST ĐÀO TẠO) */}
       {floatingPopup &&
-        portalBody &&
+        floatingPortalTarget &&
         createPortal(
-          <div className="fixed bottom-5 right-5 z-[95] w-[calc(100vw-2rem)] sm:w-[370px] rounded-2xl border border-sky-200 bg-white shadow-[0_20px_48px_-10px_rgba(2,132,199,0.28)] overflow-hidden animate-ui-in">
+          <div
+            className={`${
+              stackContainer
+                ? "pointer-events-auto w-full"
+                : "fixed bottom-5 right-5 z-[95] w-[calc(100vw-2rem)] sm:w-[370px]"
+            } rounded-2xl border border-sky-200 bg-white shadow-[0_20px_48px_-10px_rgba(2,132,199,0.28)] overflow-hidden animate-ui-in`}
+          >
             <div className="px-3.5 py-2 bg-gradient-to-r from-sky-600 to-indigo-600 text-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <MessageSquareMore className="w-4 h-4 shrink-0" />
@@ -499,7 +530,7 @@ export default function ZaloUnreadNotifier({
               </div>
             </div>
           </div>,
-          portalBody
+          floatingPortalTarget
         )}
     </>
   );

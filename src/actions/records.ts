@@ -4,7 +4,15 @@ import fs from "fs";
 import path from "path";
 import sql from "mssql";
 import { getDbConnection } from "@/lib/db";
-import { getSession, requireModulePermission } from "@/lib/auth";
+import { getSession, requireAuth, requireModulePermission } from "@/lib/auth";
+import {
+  isTienThanhOtoScopedRole,
+  TIEN_THANH_CENTER_NAME,
+} from "@/lib/permissions";
+import {
+  assertTienThanhOtoCourseOwnership,
+  assertTienThanhOtoStudentOwnership,
+} from "@/lib/rbac-server";
 import { revalidatePath } from "next/cache";
 import { toDmyDash } from "@/lib/date-utils";
 
@@ -79,7 +87,16 @@ export async function getLessonPlanCourseMeta(
   mode: "MOTO" | "OTO"
 ) {
   try {
-    await requireModulePermission(["so_sach", "dao_tao"]);
+    const session = await requireAuth();
+    const isTienThanhOnly = isTienThanhOtoScopedRole(session.role);
+    if (isTienThanhOnly) {
+      if (mode !== "OTO") {
+        throw new Error("Tài khoản Tiến Thành (Ô tô) chỉ được truy cập Giáo án Ô tô.");
+      }
+      await assertTienThanhOtoCourseOwnership(maKhoa);
+    } else {
+      await requireModulePermission(["so_sach", "dao_tao"]);
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await ensureRecordsColumns(pool);
 
@@ -121,9 +138,10 @@ export async function getLessonPlanCourseMeta(
             WHERE LTRIM(RTRIM(MaKhoa)) = LTRIM(RTRIM(@MaKhoa))
           `),
         pool.request().query(`
-          SELECT DISTINCT LTRIM(RTRIM(BienSo)) AS BienSo, HangXe, HangDaoTao
+          SELECT DISTINCT LTRIM(RTRIM(BienSo)) AS BienSo, HangXe, HangDaoTao, ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') AS TrungTam
           FROM App_PhuongTien
           WHERE BienSo IS NOT NULL AND LTRIM(RTRIM(BienSo)) != N''
+          ${isTienThanhOnly ? `AND ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') = N'${TIEN_THANH_CENTER_NAME}'` : ""}
           ORDER BY BienSo ASC
         `),
       ]);
@@ -186,7 +204,12 @@ export async function saveOtoCourseStages(params: {
   datKT: string;
 }) {
   try {
-    await requireModulePermission(["so_sach", "dao_tao_khoa"]);
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      await assertTienThanhOtoCourseOwnership(params.maKhoa);
+    } else {
+      await requireModulePermission(["so_sach", "dao_tao_khoa"]);
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     const check = await pool
       .request()
@@ -232,7 +255,12 @@ export async function saveOtoCourseStages(params: {
  */
 export async function saveStudentDatSessions(maDK: string, datRecord: any) {
   try {
-    await requireModulePermission(["so_sach", "dao_tao_khoa", "dao_tao"]);
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      await assertTienThanhOtoStudentOwnership(maDK);
+    } else {
+      await requireModulePermission(["so_sach", "dao_tao_khoa", "dao_tao"]);
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await ensureRecordsColumns(pool);
     await pool
@@ -249,7 +277,12 @@ export async function saveStudentDatSessions(maDK: string, datRecord: any) {
 
 export async function getCourseStudentsWithDat(maKhoa: string) {
   try {
-    await requireModulePermission(["so_sach", "dao_tao", "tra_cuu_hoc_vien"]);
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      await assertTienThanhOtoCourseOwnership(maKhoa);
+    } else {
+      await requireModulePermission(["so_sach", "dao_tao", "tra_cuu_hoc_vien"]);
+    }
     const pool = await getDbConnection(process.env.SQL_DATABASE || "dp_system");
     await ensureRecordsColumns(pool);
     const res = await pool

@@ -1,7 +1,13 @@
 "use server";
 
 import { getDbConnection } from "@/lib/db";
-import { requireModulePermission } from "@/lib/auth";
+import { requireAuth, requireModulePermission } from "@/lib/auth";
+import {
+  isMotoLicenseHang,
+  isTienThanhOtoScopedRole,
+  TIEN_THANH_CENTER_NAME,
+} from "@/lib/permissions";
+import { assertTienThanhOtoStudentOwnership } from "@/lib/rbac-server";
 import sql from "mssql";
 import { toDmyDash } from "@/lib/date-utils";
 import { ensureEInvoiceSchema } from "./invoices";
@@ -195,7 +201,13 @@ export type StudentData = {
 
 export async function updateStudentField(maDK: string, field: string, value: any) {
   try {
-    if (field === "DaXuatHDDT") {
+    const session = await requireAuth();
+    if (isTienThanhOtoScopedRole(session.role)) {
+      if (field !== "DT_DAT") {
+        throw new Error("Tài khoản Tiến Thành (Ô tô) chỉ được cập nhật tệp DAT trên Giáo án Ô tô.");
+      }
+      await assertTienThanhOtoStudentOwnership(maDK);
+    } else if (field === "DaXuatHDDT") {
       await requireModulePermission(["hoa_don_dien_tu", "dao_tao_khoa"]);
     } else {
       await requireModulePermission("dao_tao_khoa");
@@ -604,20 +616,50 @@ export async function getAppKhoaInfo(maKhoa: string) {
 
 export async function getCoursesWithCategory() {
   try {
+    const session = await requireAuth();
+    const isTienThanhOnly = isTienThanhOtoScopedRole(session.role);
     const pool = await getDbConnection(process.env.SQL_DATABASE || 'dp_system');
+
+    if (isTienThanhOnly) {
+      const ttRes = await pool
+        .request()
+        .input("TrungTam", sql.NVarChar, TIEN_THANH_CENTER_NAME)
+        .query(`
+          SELECT
+            LTRIM(RTRIM(MaKhoa)) AS MaKhoa,
+            ISNULL(NULLIF(LTRIM(RTRIM(Hang)), N''), N'B-SS') AS Hang
+          FROM App_Khoa
+          WHERE MaKhoa IS NOT NULL
+            AND LTRIM(RTRIM(MaKhoa)) != N''
+            AND LTRIM(RTRIM(MaKhoa)) != N'HANG_CHO'
+            AND ISNULL(LTRIM(RTRIM(TrungTam)), N'Đại Phát') = @TrungTam
+          ORDER BY Id DESC
+        `);
+      const byCode = new Map<string, { MaKhoa: string; Hang: string }>();
+      for (const r of ttRes.recordset) {
+        const code = String(r.MaKhoa || "").trim();
+        if (!code || byCode.has(code) || isMotoLicenseHang(r.Hang)) continue;
+        byCode.set(code, { MaKhoa: code, Hang: r.Hang });
+      }
+      return Array.from(byCode.values());
+    }
+
     const result = await pool.request().query(`
-      SELECT DISTINCT h.MaKhoa, ISNULL(k.Hang, 'B2') as Hang
+      SELECT DISTINCT LTRIM(RTRIM(k.MaKhoa)) AS MaKhoa, ISNULL(NULLIF(LTRIM(RTRIM(k.Hang)), N''), N'B2') AS Hang
+      FROM App_Khoa k
+      WHERE k.MaKhoa IS NOT NULL AND LTRIM(RTRIM(k.MaKhoa)) != N'' AND LTRIM(RTRIM(k.MaKhoa)) != N'HANG_CHO'
+      UNION
+      SELECT DISTINCT LTRIM(RTRIM(h.MaKhoa)) AS MaKhoa, ISNULL(NULLIF(LTRIM(RTRIM(k.Hang)), N''), N'B2') AS Hang
       FROM App_HocVien_V2 h
-      LEFT JOIN App_Khoa k ON h.MaKhoa = k.MaKhoa
-      WHERE h.MaKhoa IS NOT NULL AND h.MaKhoa != '' AND LTRIM(RTRIM(h.MaKhoa)) != N'HANG_CHO'
-      ORDER BY h.MaKhoa ASC
+      LEFT JOIN App_Khoa k ON LTRIM(RTRIM(h.MaKhoa)) = LTRIM(RTRIM(k.MaKhoa))
+      WHERE h.MaKhoa IS NOT NULL AND LTRIM(RTRIM(h.MaKhoa)) != N'' AND LTRIM(RTRIM(h.MaKhoa)) != N'HANG_CHO'
     `);
     const byCode = new Map<string, { MaKhoa: string; Hang: string }>();
     for (const r of result.recordset) {
       const code = String(r.MaKhoa || "").trim();
       if (!code || byCode.has(code)) continue;
       byCode.set(code, {
-        MaKhoa: r.MaKhoa,
+        MaKhoa: code,
         Hang: r.Hang,
       });
     }
